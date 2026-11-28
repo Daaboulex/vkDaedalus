@@ -1,8 +1,8 @@
 [wrap-file]
-directory = imgui-cf53467ab0db7a783f04b32dd9160e6aa5b720ef
-source_url = https://github.com/ocornut/imgui/archive/cf53467ab0db7a783f04b32dd9160e6aa5b720ef.tar.gz
-source_filename = imgui-cf53467ab0db7a783f04b32dd9160e6aa5b720ef.tar.gz
-source_hash = d4ee73f3f993f9ddf2fafd86c1b86ecba3eebe5146c432925118bc53cba5c63a
+directory = imgui-144727fad6ded3055d388dadc4072c9c25ee1891
+source_url = https://github.com/ocornut/imgui/archive/144727fad6ded3055d388dadc4072c9c25ee1891.tar.gz
+source_filename = imgui-144727fad6ded3055d388dadc4072c9c25ee1891.tar.gz
+source_hash = 030bb83d923df2e51ab9ec0b899675ec677b7644caf93851f13994a0723b3ce5
 patch_directory = imgui
 
 [provide]

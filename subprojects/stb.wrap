@@ -1,8 +1,8 @@
 [wrap-file]
-directory = stb-9600522de53973336fa033a289858a4354cbb04c
-source_url = https://github.com/nothings/stb/archive/9600522de53973336fa033a289858a4354cbb04c.tar.gz
-source_filename = stb-9600522de53973336fa033a289858a4354cbb04c.tar.gz
-source_hash = 8546b1281cf61e4b5229e9eb05055d765f1b076f6ba03aab377df09a20fb613b
+directory = stb-6b5799bae8a1fe3792691ef4b72ae26434c3e799
+source_url = https://github.com/nothings/stb/archive/6b5799bae8a1fe3792691ef4b72ae26434c3e799.tar.gz
+source_filename = stb-6b5799bae8a1fe3792691ef4b72ae26434c3e799.tar.gz
+source_hash = 87e9ecd2d2e0cb8fa35bf5a93ea6ca3999595ea4f0a4738ed1aac0a34cbd4da9
 patch_directory = stb
 
 [provide]
