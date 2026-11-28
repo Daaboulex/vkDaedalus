@@ -21,6 +21,10 @@ PASS AspectRatio
 PASS AspectRatioComposition
 PASS AspectRatioMultiGrid
 PASS AspectRatioSuite
+PASS Azen_Digibloom
+PASS Azen_NostalgiaBait
+PASS Azen_Pixelize
+PASS Azen_PreCorrect
 PASS BAYER
 PASS BETA_ZenRCAO
 PASS BX_CurveTool

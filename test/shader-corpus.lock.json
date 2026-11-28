@@ -2,8 +2,8 @@
   "index": {
     "owner": "crosire",
     "repo": "reshade-shaders",
-    "rev": "43db9ad00584ff215f3baeb1fc5abba02b30f007",
-    "hash": "sha256-WM204+SvS135kdFCMU6019xL5JTNZ9TBqIxY+VhQa8o="
+    "rev": "e1534416da07ea2e994671d5aec437960f18e1e9",
+    "hash": "sha256-7qklzNM1HFuWQLf/nQSWC/GAWDxmhFMJBqjskdXj8JI="
   },
   "packs": [
     {
@@ -45,8 +45,8 @@
     {
       "owner": "BlueSkyDefender",
       "repo": "Depth3D",
-      "rev": "deb104bc94d138f88b2d897a09226db6e2359302",
-      "hash": "sha256-G1bvvpQLCvZpynpdddyvcvp99ZAY4Kqo1/jvJBm0UlI="
+      "rev": "18144f178c3ddfed9cd77d5e4895b98fad422365",
+      "hash": "sha256-cM9vVil+PWVp6Il9SKVXutu7yTEZrhdx+sCjJGiogSk="
     },
     {
       "owner": "brussell1",
@@ -207,8 +207,8 @@
     {
       "owner": "papadanku",
       "repo": "CShade",
-      "rev": "2b220380477c9b227acb9201e31c23f5c6669ba5",
-      "hash": "sha256-OEygUGku02tauQHrkosQZ8GdIz7fgHzNle2lRlFzoCU="
+      "rev": "da676feac3a4994f9e131c8f0506d2ef65f02838",
+      "hash": "sha256-U+kPWDkbYsD0cXv83qt1QuuuV6vchJaoasBhSXEYm/M="
     },
     {
       "owner": "prod80",
@@ -263,6 +263,12 @@
       "repo": "BFBFX",
       "rev": "51bf5d91d4bdaef677e3a47c0e8e29cee95e510b",
       "hash": "sha256-ktmonIiY2CbHF6GTJ9WXCgKY7UUOpd4AhIt83I2BJzU="
+    },
+    {
+      "owner": "Zenteon",
+      "repo": "Azen",
+      "rev": "9e5c45c0a6c51345a6d175fedaba94db1d5567cd",
+      "hash": "sha256-PqfZvRaJeK/OUsuhWZzxmC4r77dN1XovRwNR+bK/smE="
     },
     {
       "owner": "Zenteon",
