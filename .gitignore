@@ -64,3 +64,4 @@ venv/
 /subprojects/*
 !/subprojects/*.wrap
 !/subprojects/packagefiles/
+CLAUDE.local.md
