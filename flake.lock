@@ -221,11 +221,11 @@
     "reshade": {
       "flake": false,
       "locked": {
-        "lastModified": 1795743768,
-        "narHash": "sha256-/swxoGxc/3C5acAX9Upt9rsPGq8OR9pjSQCsGDxzcHU=",
+        "lastModified": 1795919060,
+        "narHash": "sha256-ZmNHmednUxsRX+KQrlgXUY3tOGuYFAZCprFoxfkWv48=",
         "owner": "crosire",
         "repo": "reshade",
-        "rev": "e8790ad19be5a8776f6e4fb311b6656b324d010c",
+        "rev": "235e69d2f6084729934918c88a4b4341f2a7aa26",
         "type": "github"
       },
       "original": {
@@ -313,11 +313,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795893592,
-        "narHash": "sha256-dUbw9xUamieW+FvbdNRuLJcZL66W8y9OtQ73UrUPdmg=",
+        "lastModified": 1795923687,
+        "narHash": "sha256-vkucxfzH9RNvhjKZROdIf6QuhmzgmBbSQtk2pJh5UkY=",
         "owner": "Daaboulex",
         "repo": "nix-packaging-standard",
-        "rev": "0a21a66d1be52ae7d9c3ca5ab7e3abbc217b5875",
+        "rev": "26760f364f8a5f526034d0931302c5b087f3026d",
         "type": "github"
       },
       "original": {
@@ -360,11 +360,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795831758,
-        "narHash": "sha256-F35PhRtm+5X9KgctIPsEnT3fddYjmXAyEDU0YhXpNNY=",
+        "lastModified": 1795901524,
+        "narHash": "sha256-HuJ1LCl5b4u8lRRJXmDXQm3HebiuZT4qIsALT6aLoRk=",
         "owner": "Daaboulex",
         "repo": "wine-cachyos-nix",
-        "rev": "9d74f88ebe2fac50cebc6a23a00a57197883b82a",
+        "rev": "f5e577b05329bc40a6449b6b1d453324b072e02f",
         "type": "github"
       },
       "original": {
