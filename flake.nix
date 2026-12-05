@@ -242,12 +242,10 @@
           ];
           pre-commit.settings.hooks.trim-trailing-whitespace.excludes = [
             "^src/"
-            "^subprojects/packagefiles/.*\\.patch$"
             "^config/"
           ];
           pre-commit.settings.hooks.end-of-file-fixer.excludes = [
             "^src/"
-            "^subprojects/packagefiles/.*\\.patch$"
           ];
           pre-commit.settings.hooks.mixed-line-endings.excludes = [
             "^src/"
