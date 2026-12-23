@@ -27,6 +27,11 @@ check's message or a test already says is not repeated here.
 - A hand-kept schema version is not used: one forgotten bump made every warm launch drop a field the
   renderer reads.
 
+## Package source
+
+- The Nix package builds from the files its build reads, and its version names no revision. A change
+  to a doc, a workflow or a check then rebuilds neither the package nor a check built from it.
+
 ## Third-party sources
 
 - lsfg-vk's source is under a Creative Commons licence that allows no derivatives and no commercial

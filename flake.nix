@@ -133,9 +133,30 @@
         pkgs': stdenv':
         stdenv'.mkDerivation {
           pname = "vkdaedalus";
-          version = "0.1.0-unstable-${self.shortRev or "dirty"}";
+          version = "0.1.0";
 
-          src = self;
+          src = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./LATENCY.md
+              ./config
+              ./meson.build
+              ./meson_options.txt
+              ./src
+              ./subprojects
+              ./test/broken
+              ./test/conflicting-layer
+              ./test/effects
+              ./test/input-hook
+              ./test/language
+              ./test/live_uniforms
+              ./test/lut
+              ./test/textures
+              ./tools
+              ./vkdaedalus-run.sh
+              (lib.fileset.fileFilter (file: lib.hasSuffix "_test.cpp" file.name) ./test)
+            ];
+          };
 
           nativeBuildInputs = with pkgs'.buildPackages; [
             meson
@@ -325,6 +346,24 @@
           '';
 
           checks.builds-with-clang = mkVkbasaltOverlayWith pkgs pkgs.clangStdenv;
+
+          checks.package-builds-from-its-own-files =
+            pkgs.runCommand "package-builds-from-its-own-files" { }
+              ''
+                src=${self'.packages.vkdaedalus.src}
+                for other in README.md AGENTS.md CONTRIBUTING.md TESTING.md SHADER-COMPATIBILITY.md docs .github scripts flake.nix flake.lock; do
+                  [ ! -e "$src/$other" ] \
+                    || { echo "the package's source holds $other, so a change to it rebuilds the package and every check built from it"; exit 1; }
+                done
+                ${lib.optionalString
+                  (lib.hasInfix (self.shortRev or self.dirtyShortRev or "dirty") self'.packages.vkdaedalus.version)
+                  ''
+                    echo "the package's version names the revision, so every commit rebuilds it"
+                    exit 1
+                  ''
+                }
+                touch $out
+              '';
 
           checks.compiler-fails-cleanly =
             pkgs.runCommand "compiler-fails-cleanly"
