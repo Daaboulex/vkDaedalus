@@ -31,7 +31,7 @@ and `nix run .#study -- show figures.tsv` print one table per GPU.
 - **Reading MAKO's status**: with MAKO scaling the game, the layer times each read of MAKO's status file and
   says how many presents lie between two reads. The figure is the median read in milliseconds, with the
   shortest and longest in brackets, and that time spread over the presents to the next read, in microseconds
-  per frame. It needs `--mako` and at least five reads that found a status file of the game's swapchain.
+  per frame. It needs `--mako`.
 
 ## Frame generation and FPS counters
 
