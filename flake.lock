@@ -108,11 +108,11 @@
     "imgui": {
       "flake": false,
       "locked": {
-        "lastModified": 1797964248,
-        "narHash": "sha256-FF5TwOf6Ia09tZJ2LkhwnQc9OtQ2uJS7+zSDrEOVwnI=",
+        "lastModified": 1798050799,
+        "narHash": "sha256-Lb37E7X6Z7V0hxZDsiTGOwlMa8b9TmuAi8cVj2w4oXw=",
         "owner": "ocornut",
         "repo": "imgui",
-        "rev": "125e86905a157c8a6008f2762b5511b11c898f58",
+        "rev": "b8287e786bd5003f5c9f6e41949a2bf9f66ed819",
         "type": "github"
       },
       "original": {
@@ -331,11 +331,11 @@
     "tomlplusplus": {
       "flake": false,
       "locked": {
-        "lastModified": 1797953950,
-        "narHash": "sha256-eQRGx0DfeoT1zyZiWZ3vbX/KOlAWYBwRKByA1dtJ8dU=",
+        "lastModified": 1798039072,
+        "narHash": "sha256-dyvqJi1REuiKdzG9/Sd6UnAQdPJYTlG3WCLVYFFgGw0=",
         "owner": "marzer",
         "repo": "tomlplusplus",
-        "rev": "5b86d1a82b52c22923159e39acda6b02c4605ac5",
+        "rev": "9a9993380b01a15039342e3fa2fd177ef708b13a",
         "type": "github"
       },
       "original": {

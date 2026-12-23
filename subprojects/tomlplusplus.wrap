@@ -1,8 +1,8 @@
 [wrap-file]
-directory = tomlplusplus-5b86d1a82b52c22923159e39acda6b02c4605ac5
-source_url = https://github.com/marzer/tomlplusplus/archive/5b86d1a82b52c22923159e39acda6b02c4605ac5.tar.gz
-source_filename = tomlplusplus-5b86d1a82b52c22923159e39acda6b02c4605ac5.tar.gz
-source_hash = 9af3d000ab70365b8f780368561564db231b9851db70867e7de83b4996193561
+directory = tomlplusplus-9a9993380b01a15039342e3fa2fd177ef708b13a
+source_url = https://github.com/marzer/tomlplusplus/archive/9a9993380b01a15039342e3fa2fd177ef708b13a.tar.gz
+source_filename = tomlplusplus-9a9993380b01a15039342e3fa2fd177ef708b13a.tar.gz
+source_hash = 8ab85a93473a3c5be81facfe39cc17523d1c4fb9959c658b8784851b8aa6662f
 
 [provide]
 tomlplusplus = tomlplusplus_dep

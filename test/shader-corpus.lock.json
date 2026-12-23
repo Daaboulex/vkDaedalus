@@ -2,7 +2,7 @@
   "index": {
     "owner": "crosire",
     "repo": "reshade-shaders",
-    "rev": "e1534416da07ea2e994671d5aec437960f18e1e9",
+    "rev": "dccbc24d851c84cd1ca0d996ac4e44e0b849bead",
     "hash": "sha256-7qklzNM1HFuWQLf/nQSWC/GAWDxmhFMJBqjskdXj8JI="
   },
   "packs": [
@@ -33,8 +33,8 @@
     {
       "owner": "BarbatosBachiko",
       "repo": "Reshade-Shaders",
-      "rev": "1adf127d81fc0fdb9941bfb32a93fb46cc594770",
-      "hash": "sha256-+h5YrcehnORRJhTvXclvxPOFUzemTjGWL2Pws3OP+gE="
+      "rev": "3ad4da7e19239dab0b14bfeeb4df7238289e328d",
+      "hash": "sha256-bNEUxUtcuVG3jaKBh5e28UMwFoli6L2k4yKuUpLsBmA="
     },
     {
       "owner": "BlueSkyDefender",
@@ -45,8 +45,8 @@
     {
       "owner": "BlueSkyDefender",
       "repo": "Depth3D",
-      "rev": "18144f178c3ddfed9cd77d5e4895b98fad422365",
-      "hash": "sha256-cM9vVil+PWVp6Il9SKVXutu7yTEZrhdx+sCjJGiogSk="
+      "rev": "faf88d9423ba764ac356e088e0ec79b439246efd",
+      "hash": "sha256-dLi5WWem+MdQAU/zD353xQbdpr+VUYO4oq4tOpbMTus="
     },
     {
       "owner": "brussell1",
@@ -243,8 +243,8 @@
     {
       "owner": "umar-afzaal",
       "repo": "LumeniteFX",
-      "rev": "a6d42fc9851b55fcb134ab8bb1199122fafbda13",
-      "hash": "sha256-1ZGQEv6MCqrKb5pOpsMbNAqqb8Cjc3QT6CPZDE8e4+A="
+      "rev": "d66d663231e62f05e7da8d5d0dabaea665b72564",
+      "hash": "sha256-WeF3Rt3s4NifZoSWN7LE3qZPgegZyRgx17rI0K6GuaE="
     },
     {
       "owner": "vertver",

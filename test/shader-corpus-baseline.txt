@@ -32,8 +32,6 @@ PASS BX_GradientMapII
 PASS BaBa_DLAA-T
 PASS BaBa_Deband
 PASS BaBa_FakeHDR
-PASS BaBa_Flow
-PASS BaBa_Flow_Lite
 PASS BaBa_GI
 PASS BaBa_Launcher
 PASS BaBa_MiAO
@@ -44,7 +42,6 @@ PASS BaBa_SSR
 PASS BaBa_SSR_Lite
 PASS BaBa_Sharpen_NIS
 PASS BaBa_Sharpen_Neural
-PASS BaBa_Sharpen_Residual
 PASS BaBa_VividTone
 PASS BaBa_XeGTAO
 PASS BasicCRT
