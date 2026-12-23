@@ -57,7 +57,6 @@ in [docs/development.md](docs/development.md) and [TESTING.md](TESTING.md).
   different cases share one run.
 - A check that passed on the identical tree is not run again.
 - Run a `test/multi-gpu-probe` pair by hand one pair at a time, and read the kernel log after each.
-- Scratch work goes into one folder per job under `.cache/`, removed when the work lands.
 
 ### Code
 
