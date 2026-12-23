@@ -38,8 +38,9 @@ in [docs/development.md](docs/development.md) and [TESTING.md](TESTING.md).
 - Do not push until the whole piece of work is done and fully tested.
 - Every commit of a stack passes `nix flake check --no-eval-cache` on its own, and every fix has a
   check or test that failed before it.
-- The full `nix run .#live` suite runs once, on the last commit of a stack, and every `Test:` line of
-  the stack names it.
+- The full suite, `nix run .#live -- --all`, runs once, on the last commit of a stack before a push,
+  and every `Test:` line of the stack names it. A run without `--all` skips the lanes that already
+  passed on the same inputs, so it is for the commits before that one.
 - A `Test:` line names the check that ran and the build systems it ran for (`aarch64-linux`,
   `x86_64-linux`).
 

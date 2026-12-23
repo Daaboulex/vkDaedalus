@@ -365,6 +365,28 @@
                 touch $out
               '';
 
+          checks.live-command-builds-from-its-own-files =
+            pkgs.runCommand "live-command-builds-from-its-own-files" { }
+              ''
+                fixtures=${self'.packages.vkdaedalus-live.fixtures}
+                helpers=${self'.packages.vkdaedalus-live.helpers.src}
+                for part in "$fixtures" "$helpers"; do
+                  for other in docs study shader-corpus-baseline.txt shader-corpus.lock.json; do
+                    [ ! -e "$part/$other" ] \
+                      || { echo "$part holds $other, which no lane reads, so a change to it would make every lane run again"; exit 1; }
+                  done
+                  [ -z "$(find "$part" -name '*_test.cpp' -print -quit)" ] \
+                    || { echo "$part holds the unit tests, which no lane reads, so a change to one would make every lane run again"; exit 1; }
+                done
+                grep -oE 'VKB_FIXTURES/[a-z-]+' ${./scripts/live.sh} | sort -u | cut -d/ -f2 > read.txt
+                [ -s read.txt ] || { echo "found no fixture folder named in the live script"; exit 1; }
+                while read -r folder; do
+                  [ -d "$fixtures/$folder" ] \
+                    || { echo "the live script reads fixtures from $folder, which the live command's fixtures do not hold"; exit 1; }
+                done < read.txt
+                touch $out
+              '';
+
           checks.compiler-fails-cleanly =
             pkgs.runCommand "compiler-fails-cleanly"
               {
@@ -1889,9 +1911,38 @@
 
             vkdaedalus-live =
               let
+                liveFixtures = lib.fileset.toSource {
+                  root = ./test;
+                  fileset = lib.fileset.unions [
+                    ./test/effects
+                    ./test/language
+                    ./test/lut
+                    ./test/must-fail
+                    ./test/slow
+                    ./test/textures
+                  ];
+                };
                 liveHelpers = pkgs.stdenv.mkDerivation {
                   name = "vkdaedalus-live-helpers";
-                  src = ./test;
+                  src = lib.fileset.toSource {
+                    root = ./test;
+                    fileset = lib.fileset.unions [
+                      ./test/api-probe
+                      ./test/close-window
+                      ./test/fault-inject
+                      ./test/focus-loss
+                      ./test/gpu-choice-probe
+                      ./test/mock-framegen
+                      ./test/multi-gpu-probe
+                      ./test/pixel-probe
+                      ./test/preload
+                      ./test/queue-race-probe
+                      ./test/queue-wait
+                      ./test/swapchain-probe
+                      ./test/two-swapchain-probe
+                      ./test/x11-input-probe
+                    ];
+                  };
                   buildInputs = [
                     pkgs.vulkan-headers
                     pkgs.vulkan-loader
@@ -1941,7 +1992,7 @@
                   VKB_FAULT = "${liveHelpers}";
                   VKB_VALIDATION = "${pkgs.vulkan-validation-layers}";
                   VKB_SCREENSHOT = "${pkgs.vulkan-tools-lunarg}";
-                  VKB_FIXTURES = "${./test}";
+                  VKB_FIXTURES = "${liveFixtures}";
                   VKB_WSI_LIBRARIES = pkgs.lib.makeLibraryPath [
                     pkgs.wayland
                     pkgs.libxcb
@@ -1957,6 +2008,10 @@
                   VKB_WINE_PROBE = "${wineInputProbe}/bin/wine-input-probe.exe";
                 };
                 text = builtins.readFile ./scripts/live.sh;
+                passthru = {
+                  fixtures = liveFixtures;
+                  helpers = liveHelpers;
+                };
               };
           }
           // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {

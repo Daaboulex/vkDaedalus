@@ -58,6 +58,20 @@ seconds after that request is the hang, and the run says so.
 Every result line ends with the seconds its case took, in brackets. A step a
 driver made carries the time since the driver's step before it.
 
+A lane that passed on a GPU is not run again while everything it reads is byte
+for byte the same: the built layer, the test helpers, the lane's own script
+with every function it reaches, the suite's shared part with its fixtures and
+the programs it runs, the GPU's driver manifest with the library it names, and
+the options with the layers they name. Its line then reads `REUSE`, and the
+run's last line counts the lanes that took a recorded pass. A lane that fails
+loses its recorded pass. `nix run .#live -- --plan` runs nothing and lists,
+for every GPU, each lane as `reuse` or as `run` with what changed.
+`nix run .#live -- --all` runs every lane whatever was recorded. Nothing is
+reused in a run through `scripts/live-host.sh`, with `--proton`, `--steam` or
+`--gallery`, or with a layer or driver whose library cannot be read by the
+path its manifest names. The passes are kept under the cache folder, in
+`vkdaedalus-live-passes`.
+
 `--gallery <folder>` keeps what the overlay showed. On the first GPU the UI
 and offload lanes save each overlay state they reach as a PNG cut to the
 overlay: the Effects card, the profile menu, an applied definition, a row's

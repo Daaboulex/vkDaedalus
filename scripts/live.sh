@@ -46,8 +46,13 @@ fi
 
 ICD_DIRS=(/run/opengl-driver/share/vulkan/icd.d "${XDG_CONFIG_HOME:-$HOME/.config}/vulkan/icd.d" /etc/xdg/vulkan/icd.d /etc/vulkan/icd.d
     "${XDG_DATA_HOME:-$HOME/.local/share}/vulkan/icd.d" /usr/local/share/vulkan/icd.d /usr/share/vulkan/icd.d)
+LANES=(lane_e2e lane_framegen lane_surfaces lane_overlay lane_ui lane_focus lane_controls lane_config lane_pixels lane_settings_reach_shaders lane_faults
+    lane_offload lane_layers)
+LANES_RUN_ALONE=(lane_measure)
 keep_logs=0
 parallel=0
+every_lane=0
+plan=0
 gallery=""
 lsfg_manifest=""
 lsfg_dll=""
@@ -75,6 +80,8 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --parallel) parallel=1 ;;
+        --all) every_lane=1 ;;
+        --plan) plan=1 ;;
         --gallery)
             if [ "$#" -lt 2 ] || [ -z "$2" ]; then
                 echo "--gallery needs the folder that keeps the overlay's frames" >&2
@@ -116,7 +123,7 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --*)
-            echo "unknown option $1: the options are --keep-logs, --parallel, --gallery <folder>, --lsfg-vk <manifest>, --lsfg-dll <dll>, --mako <manifest>, --layer <manifest>, --proton <tool folder> and --steam <Steam's folder>, then any driver manifests" >&2
+            echo "unknown option $1: the options are --keep-logs, --parallel, --all, --plan, --gallery <folder>, --lsfg-vk <manifest>, --lsfg-dll <dll>, --mako <manifest>, --layer <manifest>, --proton <tool folder> and --steam <Steam's folder>, then any driver manifests" >&2
             exit 2
             ;;
         *) break ;;
@@ -485,6 +492,100 @@ record() {
     if [ "$1" = FAIL ]; then gpu_failed=1; fi
 }
 
+manifest_library() {
+    local library
+    library=$(sed -n -E 's/.*"library_path": *"([^"]+)".*/\1/p' "$1" | sed -n 1p)
+    case "$library" in
+        /*) echo "$library" ;;
+        */*) echo "$(dirname "$1")/$library" ;;
+        *) return 1 ;;
+    esac
+}
+
+manifest_bytes() {
+    local library
+    library=$(manifest_library "$1") || return 1
+    cat "$1" "$library"
+}
+
+sha256_of() {
+    sha256sum | cut -c1-64
+}
+
+pass_file() {
+    echo "$PASSES/$(sha256_of <<<"$2|$3")/$1"
+}
+
+pass_inputs() {
+    printf 'layer %s\nhelpers %s\nsuite %s\nscript %s\ndriver %s\noptions %s\n' "$VKB_LAYER" "$VKB_MOCK" "$SUITE_INPUT" "${LANE_SCRIPT[$1]}" \
+        "$(sha256_of <<<"$3|$4|${DRIVER_BYTES[$2]}")" "$OPTIONS_INPUT"
+}
+
+why_lane_runs() {
+    local pass input now why=()
+    if [ -n "$NOTHING_REUSED" ]; then
+        echo "$NOTHING_REUSED"
+        return
+    fi
+    if [ -z "${DRIVER_BYTES[$2]}" ]; then
+        echo "$(basename "$2") names its driver's library without a path, so nothing proves the driver unchanged"
+        return
+    fi
+    pass=$(pass_file "$1" "$2" "$3")
+    if [ ! -f "$pass" ]; then
+        echo "it has no recorded pass on this GPU"
+        return
+    fi
+    while read -r input now; do
+        if [ "$(sed -n "s/^$input //p" "$pass")" != "$now" ]; then why+=("${INPUT_CHANGED[$input]}"); fi
+    done < <(pass_inputs "$@")
+    if [ "${#why[@]}" -gt 0 ]; then
+        printf -v now '%s, ' "${why[@]}"
+        echo "${now%, }"
+    fi
+}
+
+run_lane() {
+    local lane="$1" icd="$2" device="$3" driver="$4" dir="$5" pass why first line failed=0 skipped=0
+    pass=$(pass_file "$lane" "$icd" "$device")
+    why=$(why_lane_runs "$lane" "$icd" "$device" "$driver")
+    if [ -z "$why" ]; then
+        record REUSE "${lane#lane_}" "it passed on these exact inputs: $(sed -n 's/^results //p' "$pass") result(s), $(sed -n 's/^skipped //p' "$pass") of them skipped"
+        reused=$((reused + 1))
+        return
+    fi
+    first=${#results[@]}
+    case_started=${EPOCHREALTIME//[!0-9]/}
+    "$lane" "$icd" "$dir"
+    for line in "${results[@]:first}"; do
+        case "$line" in
+            "  FAIL "*) failed=1 ;;
+            "  SKIP "*) skipped=$((skipped + 1)) ;;
+        esac
+    done
+    if [ -n "$UNPINNED" ] || [ -z "${DRIVER_BYTES[$icd]}" ]; then return; fi
+    rm -f "$pass"
+    if [ "$failed" -eq 1 ] || [ "${#results[@]}" -eq "$first" ]; then return; fi
+    mkdir -p "$(dirname "$pass")"
+    {
+        pass_inputs "$lane" "$icd" "$device" "$driver"
+        printf 'results %s\nskipped %s\n' "$((${#results[@]} - first))" "$skipped"
+    } >"$pass"
+}
+
+control_ran() {
+    local control="$2/overlay-control.log" why
+    if [ -f "$control.clean" ]; then return 0; fi
+    if [ -f "$control.rc" ]; then return 1; fi
+    run "$control" "$2/overlay-control-home" "$1" "$VALIDATION" 0 1 -- vkcube --c "$FRAMES" --wsi xcb
+    if why=$(exited_cleanly "$control"); then
+        touch "$control.clean"
+        return 0
+    fi
+    record FAIL "the control without the layer" "$why"
+    return 1
+}
+
 record_ui() {
     local step name detail at before="$case_started"
     while IFS=$'\t' read -r step name detail at; do
@@ -816,19 +917,9 @@ mako_skip() {
     echo "no MAKO named: --mako <its layer manifest, VkLayer_MAKO_render.json> runs this"
 }
 
-mako_library() {
-    local library
-    library=$(sed -n 's/.*"library_path": *"\(.*\)".*/\1/p' "$mako_manifest")
-    case "$library" in
-        /*) echo "$library" ;;
-        */*) echo "$(dirname "$mako_manifest")/$library" ;;
-        *) return 1 ;;
-    esac
-}
-
 mako_fg_absent() {
     local library folder host
-    if ! library=$(mako_library); then
+    if ! library=$(manifest_library "$mako_manifest"); then
         echo "the MAKO manifest names its library with no folder, so whether mako-fg-host sits beside it, where MAKO looks for MAKO FG, is unknown"
         return 0
     fi
@@ -1813,11 +1904,7 @@ lane_overlay() {
         '^two-swapchain-probe: [0-9]+ presents alternating a format [0-9]+ and a format [0-9]+ swapchain on one device$' two-swapchain-probe "$FRAMES"
 
     local log="$dir/overlay.log" control="$dir/overlay-control.log" home="$dir/overlay-home" presser opened frames
-    run "$control" "$dir/overlay-control-home" "$icd" "$VALIDATION" 0 1 -- vkcube --c "$FRAMES" --wsi xcb
-    if ! why=$(exited_cleanly "$control"); then
-        record FAIL "overlay: control without the layer" "$why"
-        return
-    fi
+    if ! control_ran "$icd" "$dir"; then return; fi
     fresh_home "$home"
     printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
     background press_overlay_key "$log"
@@ -4660,6 +4747,7 @@ drive_techniques() {
 
 lane_ui() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" log="$2/ui.log" home="$2/ui-home" map="$2/ui.map" driver why
+    if ! control_ran "$icd" "$dir"; then return; fi
     fresh_home "$home" cas:smaa
     mkdir -p "$home/.config/vkdaedalus/configs"
     printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
@@ -4906,6 +4994,7 @@ answer() {
 lane_focus() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" log="$2/focus.log" home="$2/focus-home"
     local why presser driver probe before held freed tries=0
+    if ! control_ran "$icd" "$dir"; then return; fi
     : >"$dir/probe.out"
     mkfifo "$dir/probe.in"
     DISPLAY="$PRIVATE_DISPLAY" grab-probe <"$dir/probe.in" >"$dir/probe.out" &
@@ -5352,6 +5441,7 @@ drive_controls() {
 lane_controls() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" log="$2/controls.log" home="$2/controls-home"
     local why driver off on effects started ended
+    if ! control_ran "$icd" "$dir"; then return; fi
     fresh_home "$home"
     printf 'toggleKey = %s\nreloadKey = %s\n' "$TOGGLE_KEY" "${RELOAD_KEY,,}" >"$home/.config/vkdaedalus/settings.conf"
     background drive_controls "$log" "$home"
@@ -5428,6 +5518,7 @@ resize_with_overlay_open() {
 
 lane_config() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" log home why fx fx_name driver mode probe_control unexpected unread_window read_window timed
+    if ! control_ran "$icd" "$dir"; then return; fi
 
     log="$dir/config-empty.log" home="$dir/config-empty-home"
     mkdir -p "$home"
@@ -5916,6 +6007,7 @@ close_to() {
 
 lane_pixels() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" log home fx why name chain want shot cache presser
+    if ! control_ran "$icd" "$dir"; then return; fi
     for name in solid output-kept bindings compute-sees-writes mips-left-alone target-one-alone global-definition global-definition-empty macro-gated technique-in-place technique-chosen technique-state; do
         log="$dir/pixels-$name.log" home="$dir/pixels-$name-home" fx="$dir/pixels-$name-home-fx" shot="$dir/pixels-$name-shots"
         case "$name" in
@@ -6061,6 +6153,7 @@ frame_variance() {
 
 lane_settings_reach_shaders() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" low="" high=""
+    if ! control_ran "$icd" "$dir"; then return; fi
     if ! low=$(frame_variance "$icd" "$dir" "$control" cas-soft cas 'casSharpness = 0.0\n') \
         || ! high=$(frame_variance "$icd" "$dir" "$control" cas-sharp cas 'casSharpness = 1.0\n'); then
         record FAIL "settings reach the shader: cas" "$low$high"
@@ -6082,6 +6175,7 @@ lane_settings_reach_shaders() {
 
 lane_faults() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" call log home why presser injected opened=0 failed=0
+    if ! control_ran "$icd" "$dir"; then return; fi
     for call in "${FAULT_CALLS[@]}"; do
         log="$dir/fault-$call.log" home="$dir/fault-$call-home"
         fresh_home "$home"
@@ -6119,7 +6213,7 @@ lane_faults() {
     fail_once "$icd" "$dir" "$control" vkWaitForFences 1 acquire 'a fence wait failed' "the first frame's wait on the frame before"
     fail_once "$icd" "$dir" "$control" vkAllocateCommandBuffers 1 reload 'recording the effect command buffers failed' \
         "a reload's command buffer recording, for a chain that uploads nothing" cas
-    if [ "$(count 'the layer has a queue of its own' "$dir/overlay.log")" -ge 1 ]; then
+    if [ "$(count 'the layer has a queue of its own' "$dir/fault-${FAULT_CALLS[0]}.log")" -ge 1 ]; then
         fail_once "$icd" "$dir" "$control" vkCreateDevice 1 start 'so it is created again with the queues the game asked for' \
             "a device creation with the layer's own queue, refused below the layer after the chain moved on" "" 1
         made_then_failed "$icd" "$dir" "$control"
@@ -7071,7 +7165,7 @@ default_costs() {
     record MEAS "per-frame cost of instant ReShade sliders, $native_wsi" "$(printf '%s' "${figures[live]}" | spread) ms/frame with instant sliders, $(printf '%s' "${figures[still]}" | spread) without, uniform_smoke, median of 5 at 1800 minus 600 frames (present mode $mode)"
 }
 
-measure() {
+lane_measure() {
     local icd="$1" dir="$2" mode without=() with=() value why run_name wsi bench
     local LOG_LEVEL=warn
     if ! mode=$(present_mode_of "$icd" "$dir"); then
@@ -7163,6 +7257,7 @@ device_records() {
 finish_device() {
     printf '%s\n' "${results[@]}"
     echo "${#results[@]}" >"$1/count-$2"
+    echo "$reused" >"$1/reused-$2"
     if [ "$gpu_failed" -eq 0 ]; then echo PASS >"$1/verdict-$2"; else echo FAIL >"$1/verdict-$2"; fi
 }
 
@@ -7173,6 +7268,7 @@ test_device() {
     mkdir -m 700 "$PRIVATE_RUNTIME"
     results=()
     gpu_failed=0
+    reused=0
     case_started=${EPOCHREALTIME//[!0-9]/}
     if [ "$phase" != all ]; then tag=" [$phase]"; fi
     echo
@@ -7212,22 +7308,10 @@ test_device() {
         return
     fi
     if [ "$phase" != measure ]; then
-        lane_e2e "$icd" "$dir"
-        lane_framegen "$icd" "$dir"
-        lane_surfaces "$icd" "$dir"
-        lane_overlay "$icd" "$dir"
-        lane_ui "$icd" "$dir"
-        lane_focus "$icd" "$dir"
-        lane_controls "$icd" "$dir"
-        lane_config "$icd" "$dir"
-        lane_pixels "$icd" "$dir"
-        lane_settings_reach_shaders "$icd" "$dir"
-        lane_faults "$icd" "$dir"
-        lane_offload "$icd" "$dir"
-        lane_layers "$icd" "$dir"
+        for lane in "${LANES[@]}"; do run_lane "$lane" "$icd" "$device" "$driver" "$dir"; done
     fi
     if [ "$phase" != lanes ]; then
-        measure "$icd" "$dir"
+        for lane in "${LANES_RUN_ALONE[@]}"; do run_lane "$lane" "$icd" "$device" "$driver" "$dir"; done
     fi
     stop_session
     finish_device "$dir" "$phase"
@@ -7293,6 +7377,92 @@ for gpu in "${gpus[@]}"; do
     runs+=("$icd|$device|$driver|$WORK/gpu-$((${#runs[@]} + 1))|$filter")
 done
 
+PASSES="${XDG_CACHE_HOME:-$HOME/.cache}/vkdaedalus-live-passes"
+declare -A INPUT_CHANGED=([layer]="the layer was rebuilt" [helpers]="the test helpers were rebuilt"
+    [suite]="the suite's shared part, a fixture or a program it runs changed" [script]="the lane's own script changed"
+    [driver]="the GPU's driver changed" [options]="the options differ")
+UNPINNED="${VKB_HOST_TOOLS:-}$proton_tool$steam_root"
+NOTHING_REUSED=""
+if [ "$every_lane" -eq 1 ]; then
+    NOTHING_REUSED="--all runs every lane"
+elif [ -n "${VKB_HOST_TOOLS:-}" ]; then
+    NOTHING_REUSED="a host run pins neither its layer nor its programs, so no pass is reused"
+elif [ -n "$proton_tool$steam_root" ]; then
+    NOTHING_REUSED="a Proton tool and a Steam folder are not compared byte for byte, so no pass is reused with them"
+elif [ -n "$gallery" ]; then
+    NOTHING_REUSED="the gallery takes its frames from every lane"
+fi
+suite=$(awk '/^[A-Za-z_][A-Za-z0-9_]*\(\) \{/ { if ($0 !~ /\}$/) inside = 1; next } inside { if ($0 == "}") inside = 0; next } { print }' "$0")
+suite=${suite//"$VKB_LAYER"/}
+SUITE_INPUT=$(sha256_of <<<"${suite//"$VKB_MOCK"/}")
+declare -A LANE_SCRIPT=()
+while read -r lane functions; do
+    read -r -a functions <<<"$functions"
+    LANE_SCRIPT[$lane]=$(declare -f "${functions[@]}" | sha256_of)
+done < <(declare -f | awk -v lanes="${LANES[*]} ${LANES_RUN_ALONE[*]}" '
+    /^[A-Za-z_][A-Za-z0-9_]* \(\) $/ { current = $1; defined[current] = 1; next }
+    current != "" { body[current] = body[current] "\n" $0 }
+    END {
+        for (name in body) {
+            count = split(body[name], words, /[^A-Za-z0-9_]+/)
+            for (i = 1; i <= count; i++) if (words[i] in defined) calls[name, words[i]] = 1
+        }
+        lane_count = split(lanes, lane, " ")
+        for (l = 1; l <= lane_count; l++) {
+            delete reached
+            reached[lane[l]] = 1
+            reached["test_device"] = 1
+            do {
+                grew = 0
+                for (pair in calls) {
+                    split(pair, ends, SUBSEP)
+                    if (ends[1] in reached && !(ends[2] in reached)) { reached[ends[2]] = 1; grew = 1 }
+                }
+            } while (grew)
+            line = lane[l]
+            for (name in defined) if (name in reached) line = line " " name
+            print line
+        }
+    }' | while read -r lane functions; do echo "$lane $(tr ' ' '\n' <<<"$functions" | sort | tr '\n' ' ')"; done)
+option_layers=("mako $mako_manifest" "lsfg-vk $lsfg_manifest")
+for manifest in "${extra_layers[@]}"; do option_layers+=("layer $manifest"); done
+options="dll ${lsfg_dll:+$(sha256_of <"$lsfg_dll")}"
+for entry in "${option_layers[@]}"; do
+    manifest=${entry#* }
+    if [ -z "$manifest" ]; then continue; fi
+    if bytes=$(manifest_bytes "$manifest" | sha256_of); then
+        options+=" ${entry%% *} $bytes"
+        continue
+    fi
+    UNPINNED=1
+    if [ -z "$NOTHING_REUSED" ]; then
+        NOTHING_REUSED="the library $manifest names cannot be read by its path, so nothing proves that layer unchanged and no pass is reused"
+    fi
+done
+OPTIONS_INPUT=$(sha256_of <<<"$options")
+declare -A DRIVER_BYTES=()
+for run_entry in "${runs[@]}"; do
+    IFS='|' read -r icd device driver dir filter <<<"$run_entry"
+    if bytes=$(manifest_bytes "$icd" | sha256_of); then DRIVER_BYTES[$icd]=$bytes; else DRIVER_BYTES[$icd]=""; fi
+done
+
+if [ "$plan" -eq 1 ]; then
+    for run_entry in "${runs[@]}"; do
+        IFS='|' read -r icd device driver dir filter <<<"$run_entry"
+        echo
+        echo "=== $device ==="
+        for lane in "${LANES[@]}" "${LANES_RUN_ALONE[@]}"; do
+            why=$(why_lane_runs "$lane" "$icd" "$device" "$driver")
+            if [ -z "$why" ]; then
+                printf '  %-5s %-28s %s\n' reuse "${lane#lane_}" "it passed on these exact inputs"
+            else
+                printf '  %-5s %-28s %s\n' run "${lane#lane_}" "$why"
+            fi
+        done
+    done
+    exit 0
+fi
+
 work_stray=""
 if [ "$parallel" -eq 1 ]; then
     phases=(lanes measure)
@@ -7352,6 +7522,7 @@ fi
 
 real_gpus=${#runs[@]}
 passed_gpus=0
+reused_lanes=0
 for run_entry in "${runs[@]}"; do
     IFS='|' read -r icd device driver dir filter <<<"$run_entry"
     failed=0
@@ -7359,6 +7530,7 @@ for run_entry in "${runs[@]}"; do
     for phase in "${phases[@]}"; do
         if [ ! -f "$dir/verdict-$phase" ] || [ "$(cat "$dir/verdict-$phase")" != PASS ]; then failed=1; fi
         if [ -f "$dir/count-$phase" ]; then counted=$((counted + $(cat "$dir/count-$phase"))); fi
+        if [ -f "$dir/reused-$phase" ]; then reused_lanes=$((reused_lanes + $(cat "$dir/reused-$phase"))); fi
     done
     if [ "$counted" -eq 0 ]; then
         echo
@@ -7379,4 +7551,6 @@ if [ "$passed_gpus" -ne "$real_gpus" ] || [ -n "$work_stray" ] || [ -n "$lost_gp
     echo "LIVE FAIL: $passed_gpus of $real_gpus GPU(s) passed every lane${work_stray:+, and the parallel runs wrote outside their folders: ${work_stray% }}${lost_gpus:+, and $lost_gpus}"
     exit 1
 fi
-echo "LIVE PASS: $passed_gpus of $real_gpus GPU(s) passed every lane"
+reused_note=""
+if [ "$reused_lanes" -gt 0 ]; then reused_note=", $reused_lanes lane(s) on a pass recorded for the same inputs"; fi
+echo "LIVE PASS: $passed_gpus of $real_gpus GPU(s) passed every lane$reused_note"
