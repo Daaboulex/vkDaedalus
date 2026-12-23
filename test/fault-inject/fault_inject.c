@@ -47,6 +47,9 @@ typedef struct
     PFN_vkGetInstanceProcAddr                gipa;
     PFN_vkGetPhysicalDeviceFormatProperties  GetPhysicalDeviceFormatProperties;
     PFN_vkEnumerateDeviceExtensionProperties EnumerateDeviceExtensionProperties;
+    PFN_vkEnumeratePhysicalDevices           EnumeratePhysicalDevices;
+    PFN_vkGetPhysicalDeviceProperties        GetPhysicalDeviceProperties;
+    PFN_vkGetPhysicalDeviceProperties2       GetPhysicalDeviceProperties2;
 } InstanceRecord;
 
 typedef struct
@@ -327,6 +330,12 @@ __attribute__((destructor)) static void report_presents(void)
     fprintf(stderr, "fault_inject: counted %lu presents over %.3f ms\n", __atomic_load_n(&g_presents, __ATOMIC_SEQ_CST), span);
 }
 
+static const char* gpu_name(void)
+{
+    const char* name = getenv("FAULT_INJECT_GPU_NAME");
+    return name ? name : "";
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL fault_CreateInstance(const VkInstanceCreateInfo*  info,
                                                            const VkAllocationCallbacks* alloc,
                                                            VkInstance*                  inst)
@@ -353,6 +362,9 @@ static VKAPI_ATTR VkResult VKAPI_CALL fault_CreateInstance(const VkInstanceCreat
         *inst = VK_NULL_HANDLE;
         return VK_ERROR_TOO_MANY_OBJECTS;
     }
+    // why: asked for once the instance is made, the loader answers with the top layer's function, which calls back into this one
+    if (*gpu_name())
+        instance_record(*inst)->EnumeratePhysicalDevices = (PFN_vkEnumeratePhysicalDevices) gipa(*inst, "vkEnumeratePhysicalDevices");
     return r;
 }
 
@@ -366,6 +378,50 @@ static int hidden_linear_filter_format(void)
 {
     const char* format = getenv("FAULT_INJECT_HIDE_LINEAR_FILTER");
     return format ? atoi(format) : 0;
+}
+
+static void name_gpu(InstanceRecord* record, VkPhysicalDevice phys, char* name)
+{
+    VkPhysicalDevice gpus[MAX_RECORDS];
+    uint32_t         count  = MAX_RECORDS;
+    const VkResult   listed = record->EnumeratePhysicalDevices(record->instance, &count, gpus);
+    if (listed != VK_SUCCESS && listed != VK_INCOMPLETE)
+        count = 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (gpus[i] != phys)
+            continue;
+        snprintf(name, VK_MAX_PHYSICAL_DEVICE_NAME_SIZE, "%s %c", gpu_name(), (char) ('A' + i));
+        return;
+    }
+    fprintf(stderr, "fault_inject: a GPU outside the instance's first %u is named without a letter\n", count);
+    snprintf(name, VK_MAX_PHYSICAL_DEVICE_NAME_SIZE, "%s", gpu_name());
+}
+
+static VKAPI_ATTR void VKAPI_CALL name_GetPhysicalDeviceProperties(VkPhysicalDevice phys, VkPhysicalDeviceProperties* props)
+{
+    InstanceRecord* record = instance_record(phys);
+    if (!record)
+    {
+        fprintf(stderr, "fault_inject: vkGetPhysicalDeviceProperties reached an instance this layer never made\n");
+        memset(props, 0, sizeof(*props));
+        return;
+    }
+    record->GetPhysicalDeviceProperties(phys, props);
+    name_gpu(record, phys, props->deviceName);
+}
+
+static VKAPI_ATTR void VKAPI_CALL name_GetPhysicalDeviceProperties2(VkPhysicalDevice phys, VkPhysicalDeviceProperties2* props)
+{
+    InstanceRecord* record = instance_record(phys);
+    if (!record)
+    {
+        fprintf(stderr, "fault_inject: vkGetPhysicalDeviceProperties2 reached an instance this layer never made\n");
+        memset(&props->properties, 0, sizeof(props->properties));
+        return;
+    }
+    record->GetPhysicalDeviceProperties2(phys, props);
+    name_gpu(record, phys, props->properties.deviceName);
 }
 
 static VKAPI_ATTR void VKAPI_CALL hide_GetPhysicalDeviceFormatProperties(VkPhysicalDevice phys, VkFormat format, VkFormatProperties* props)
@@ -590,6 +646,18 @@ VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL fault_GetInstanceProcAddr(VkInstance in
     {
         record->GetPhysicalDeviceFormatProperties = (PFN_vkGetPhysicalDeviceFormatProperties) record->gipa(instance, pName);
         return record->GetPhysicalDeviceFormatProperties ? (PFN_vkVoidFunction) hide_GetPhysicalDeviceFormatProperties : NULL;
+    }
+    if (*gpu_name() && (!strcmp(pName, "vkGetPhysicalDeviceProperties") || !strcmp(pName, "vkGetPhysicalDeviceProperties2")
+                        || !strcmp(pName, "vkGetPhysicalDeviceProperties2KHR")))
+    {
+        const int plain = !strcmp(pName, "vkGetPhysicalDeviceProperties");
+        if (plain)
+            record->GetPhysicalDeviceProperties = (PFN_vkGetPhysicalDeviceProperties) record->gipa(instance, pName);
+        else
+            record->GetPhysicalDeviceProperties2 = (PFN_vkGetPhysicalDeviceProperties2) record->gipa(instance, pName);
+        if (!record->EnumeratePhysicalDevices || !(plain ? (void*) record->GetPhysicalDeviceProperties : (void*) record->GetPhysicalDeviceProperties2))
+            return NULL;
+        return plain ? (PFN_vkVoidFunction) name_GetPhysicalDeviceProperties : (PFN_vkVoidFunction) name_GetPhysicalDeviceProperties2;
     }
     if (!strcmp(pName, "vkEnumerateDeviceExtensionProperties") && *hidden_extension())
     {

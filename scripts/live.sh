@@ -59,6 +59,8 @@ parallel=0
 every_lane=0
 plan=0
 gallery=""
+gallery_gpu=1
+GALLERY_GPU_NAME="Example GPU"
 lsfg_manifest=""
 lsfg_dll=""
 mako_manifest=""
@@ -95,6 +97,14 @@ while [ "$#" -gt 0 ]; do
             gallery=$(realpath -m -- "$2")
             shift
             ;;
+        --gallery-gpu)
+            if [ "$#" -lt 2 ] || [[ ! "$2" =~ ^[1-9][0-9]*$ ]]; then
+                echo "--gallery-gpu needs the number of the GPU the gallery is shot on, counted from 1 in the order this run tests them" >&2
+                exit 2
+            fi
+            gallery_gpu=$2
+            shift
+            ;;
         --lsfg-vk)
             if [ "$#" -lt 2 ] || [ ! -f "$2" ]; then
                 echo "--lsfg-vk needs the layer manifest of an installed lsfg-vk, VkLayer_LSFGVK_frame_generation.json, to read the files the overlay writes" >&2
@@ -128,7 +138,7 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --*)
-            echo "unknown option $1: the options are --keep-logs, --parallel, --all, --plan, --gallery <folder>, --lsfg-vk <manifest>, --lsfg-dll <dll>, --mako <manifest>, --layer <manifest>, --proton <tool folder> and --steam <Steam's folder>, then any driver manifests" >&2
+            echo "unknown option $1: the options are --keep-logs, --parallel, --all, --plan, --gallery <folder>, --gallery-gpu <number>, --lsfg-vk <manifest>, --lsfg-dll <dll>, --mako <manifest>, --layer <manifest>, --proton <tool folder> and --steam <Steam's folder>, then any driver manifests" >&2
             exit 2
             ;;
         *) break ;;
@@ -411,6 +421,21 @@ lutFile = $home/.config/vkdaedalus/reshade/Textures/identity.cube
 EOF
 }
 
+with_the_fault_layer_lowest() {
+    local above="$1" below=""
+    if [[ ":$above" == *":$VALIDATION" ]]; then
+        above=${above%"$VALIDATION"}
+        above=${above%:}
+        below=":$VALIDATION"
+    fi
+    if [[ ":$above" == *":$SCREENSHOT" ]]; then
+        above=${above%"$SCREENSHOT"}
+        above=${above%:}
+        below=":$SCREENSHOT$below"
+    fi
+    echo "${above:+$above:}$FAULT$below"
+}
+
 run() {
     local log="$1" home="$2" icd="$3" layers="$4" enable="$5" validate="$6"
     shift 7
@@ -423,11 +448,19 @@ run() {
         VKDAEDALUS_LAUNCH_NOTICE=never
     )
     vars+=("${DEVICE_SELECT[@]}")
+    if [ "$enable" = 1 ] && [[ " $* " == *" VKDAEDALUS_UI_MAP="* ]] && in_the_gallery "$log"; then
+        if [[ ":$layers:" != *":$FAULT:"* ]]; then layers=$(with_the_fault_layer_lowest "$layers"); fi
+        vars+=(FAULT_INJECT_GPU_NAME="$GALLERY_GPU_NAME")
+    fi
     if [ -n "$layers" ]; then vars+=(VK_INSTANCE_LAYERS="$layers"); fi
     if [[ "$layers" == *"$MOCK"* ]]; then vars+=(MOCK_FRAMEGEN_REENTER_LOADER=1); else vars+=(DISABLE_MOCK_FRAMEGEN=1); fi
     if [ "$enable" = 1 ]; then vars+=(ENABLE_VKDAEDALUS=1); fi
     local layer_path=""
-    if [ "$validate" = 1 ]; then layer_path="$VKB_VALIDATION/share/vulkan/explicit_layer.d:$VKB_FAULT/share/vulkan/explicit_layer.d:$VKB_SCREENSHOT/share/vulkan/explicit_layer.d"; fi
+    if [ "$validate" = 1 ]; then
+        layer_path="$VKB_VALIDATION/share/vulkan/explicit_layer.d:$VKB_FAULT/share/vulkan/explicit_layer.d:$VKB_SCREENSHOT/share/vulkan/explicit_layer.d"
+    elif [[ ":$layers:" == *":$FAULT:"* ]]; then
+        layer_path="$VKB_FAULT/share/vulkan/explicit_layer.d"
+    fi
     if [[ "$layers" == *"$LSFG"* ]]; then
         layer_path="${layer_path:+$layer_path:}$LSFG_DIR"
         vars+=(LSFGVK_CONFIG="$LSFG_DIR/conf.toml")
@@ -2162,9 +2195,13 @@ ui_switch_opacity() {
     [ -n "$lowest" ] && echo "$lowest"
 }
 
+in_the_gallery() {
+    [ -n "$GALLERY_PARTIAL" ] && [[ "$1" == "$WORK/gpu-$gallery_gpu/"* ]]
+}
+
 gallery_shot() {
     local map="$1" name="$2" shot="$1.$2.xwd" box window x0 y0 x1 y1
-    if [ -z "$GALLERY_PARTIAL" ] || [[ "$map" != "$WORK/gpu-1/"* ]]; then return 0; fi
+    if ! in_the_gallery "$map"; then return 0; fi
     sleep 0.3
     box=$(awk -F'\t' 'NR > 1 && ($1 == "vkDaedalus" || $1 == "vkDaedalus notice") && $2 == $1 { printf "%d %d %d %d", ($3 < 0 ? 0 : $3), ($4 < 0 ? 0 : $4), $5, $6; exit }' "$map")
     window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || window=""
@@ -2190,7 +2227,7 @@ gallery_shot() {
 
 gallery_index() {
     local map="$1" name="$2" ui_log="$3" caption="$4" results
-    if [ -z "$GALLERY_PARTIAL" ] || [[ "$map" != "$WORK/gpu-1/"* ]]; then return 0; fi
+    if ! in_the_gallery "$map"; then return 0; fi
     if [ -z "$caption" ] && [ "$(count '' "$ui_log")" -le "$GALLERY_SEEN" ]; then
         ui_result "$ui_log" FAIL "the gallery says what each picture shows" "$name has no caption and no check recorded since the picture before it"
     fi
@@ -2322,8 +2359,29 @@ ui_state() {
     gallery_index "$map" "$name" "$ui_log" "$caption"
 }
 
+gallery_names_verdict() {
+    local ui_log="$1" log="${1%.ui}" run_entry real told named=()
+    if ! in_the_gallery "$ui_log"; then return; fi
+    if ! told=$(awk '!/^\[Vulkan Loader\]/' "$log" "$log.stdout" 2>&1); then
+        ui_result "$ui_log" FAIL "the gallery names no GPU of this machine" "what the game and the layer said could not be read: $told"
+        return
+    fi
+    for run_entry in "${runs[@]}"; do
+        real=$(cut -d'|' -f2 <<<"$run_entry")
+        if grep -qF -- "$real" <<<"$told"; then named+=("$real"); fi
+    done
+    if [ "${#named[@]}" -gt 0 ]; then
+        ui_result "$ui_log" FAIL "the gallery names no GPU of this machine" "the game or the layer was told ${named[*]}"
+    elif grep -qF -- "$GALLERY_GPU_NAME " <<<"$told"; then
+        ui_result "$ui_log" PASS "the gallery names no GPU of this machine" "the fault layer under them named it $(grep -oF -m1 -- "$GALLERY_GPU_NAME A" <<<"$told") to the game and the layer"
+    else
+        ui_result "$ui_log" FAIL "the gallery names no GPU of this machine" "neither the game nor the layer said which GPU it was told of, so nothing shows the fault layer named it"
+    fi
+}
+
 ui_states_verdict() {
     local ui_log="$1" states
+    gallery_names_verdict "$ui_log"
     states=$(count '' "$ui_log.states")
     if [ "$states" -gt 0 ] && [ "$(count '^FAIL	the overlay keeps its controls in view	' "$ui_log")" -eq 0 ]; then
         ui_result "$ui_log" PASS "the overlay keeps its controls in view" "$states states: every item inside its window, no menu over the item that opened it, every card control at a kit height, nothing almost aligned"
@@ -7600,6 +7658,11 @@ for run_entry in "${runs[@]}"; do
     if bytes=$(manifest_bytes "$icd" | sha256_of); then DRIVER_BYTES[$icd]=$bytes; else DRIVER_BYTES[$icd]=""; fi
 done
 
+if [ -n "$gallery" ] && [ "$gallery_gpu" -gt "${#runs[@]}" ]; then
+    echo "--gallery-gpu $gallery_gpu names no GPU of this run, which tests ${#runs[@]}" >&2
+    exit 2
+fi
+
 if [ "$plan" -eq 1 ]; then
     for run_entry in "${runs[@]}"; do
         IFS='|' read -r icd device driver dir filter <<<"$run_entry"
@@ -7680,7 +7743,7 @@ if [ -n "$gallery" ]; then
     mv "$GALLERY_PARTIAL" "$gallery"
     echo
     echo "gallery: $((${#GALLERY_STATES[@]} - ${#missing[@]})) of ${#GALLERY_STATES[@]} overlay states kept in $gallery"
-    if [ "${#missing[@]}" -gt 0 ]; then echo "gallery: not reached on the first GPU: ${missing[*]}"; fi
+    if [ "${#missing[@]}" -gt 0 ]; then echo "gallery: not reached on GPU $gallery_gpu: ${missing[*]}"; fi
 fi
 
 real_gpus=${#runs[@]}

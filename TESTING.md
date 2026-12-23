@@ -79,9 +79,10 @@ has room for a full run's logs on every GPU it tests. A run that lacks the room
 says so, lists the folders earlier runs kept there with their sizes, and runs
 nothing.
 
-`--gallery <folder>` keeps what the overlay showed. On the first GPU the UI
-and offload lanes save each overlay state they reach as a PNG cut to the
-overlay: the Effects card, the profile menu, an applied definition, a row's
+`--gallery <folder>` keeps what the overlay showed. On the first GPU, or the
+one `--gallery-gpu <number>` picks, the UI and offload lanes save each overlay
+state they reach as a PNG cut to the overlay: the Effects card, the profile
+menu, an applied definition, a row's
 menu, Add effects with a search typed, the new, rename and delete profile popups,
 the shader test, an open effect of every parameter type, a pack's grouped
 parameters, Settings, the HUD menu, the Frame path tab, Performance, the GPU readings, Settings in the
@@ -90,7 +91,9 @@ menu and the GPUs card, then Performance and the GPUs card again with
 Per-effect GPU timing on and a row on GPU 2, the MAKO card's states and the
 Scaling card, each state of the two layers and the tile row on each display
 shape. Each run replaces the folder whole
-and names any state it did not reach.
+and names any state it did not reach. On that GPU the fault layer sits under
+every other layer and gives each GPU a neutral name, so no picture names the
+machine it was shot on; a run whose game or layer was told a real name fails.
 
 Every state those lanes reach is checked, with or without `--gallery`: a page
 that scrolls, a control off the kit heights or outside its window, two
