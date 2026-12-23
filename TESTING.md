@@ -72,6 +72,11 @@ reused in a run through `scripts/live-host.sh`, with `--proton`, `--steam` or
 path its manifest names. The passes are kept under the cache folder, in
 `vkdaedalus-live-passes`.
 
+A run starts only when the folder it writes its logs to, `TMPDIR` or `/tmp`,
+has 1024 MB free for each GPU it tests: a full run on one GPU wrote 457 MB of
+logs when measured. A run that lacks the room says so, lists the folders
+earlier runs kept there with their sizes, and runs nothing.
+
 `--gallery <folder>` keeps what the overlay showed. On the first GPU the UI
 and offload lanes save each overlay state they reach as a PNG cut to the
 overlay: the Effects card, the profile menu, an applied definition, a row's

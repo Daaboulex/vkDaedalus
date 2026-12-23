@@ -22,6 +22,7 @@ TOGGLE_KEY=F10
 RELOAD_KEY=F11
 CONTROLS_FRAMES=900
 CLOSE_SECONDS=60
+LOG_MB_PER_GPU=1024
 CONFIG_FRAMES=120
 LAYER_FRAMES=150
 FAULT=VK_LAYER_VKBASALT_TEST_fault_inject
@@ -7461,6 +7462,15 @@ if [ "$plan" -eq 1 ]; then
         done
     done
     exit 0
+fi
+
+log_room=$(df -Pm "$WORK" | awk 'NR == 2 { print $4 }')
+if [ "$log_room" -lt "$((LOG_MB_PER_GPU * ${#runs[@]}))" ]; then
+    echo "$(dirname "$WORK") has $log_room MB free, and the logs of a run on ${#runs[@]} GPU(s) need $((LOG_MB_PER_GPU * ${#runs[@]})) MB, so nothing was run"
+    for kept in "$(dirname "$WORK")"/vkdaedalus-live.*; do
+        if [ "$kept" != "$WORK" ] && [ -d "$kept" ]; then echo "an earlier run kept $(du -sm "$kept" | cut -f1) MB in $kept"; fi
+    done
+    exit 2
 fi
 
 work_stray=""
