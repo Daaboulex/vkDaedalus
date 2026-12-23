@@ -1048,7 +1048,11 @@ mako_unscaled_case() {
     want=$unknown
     if [ "$kind" = factor-one ]; then
         name="MAKO at factor 1 is not called scaling"
-        if ! absent=$(mako_fg_absent); then want='; Scaling tile: Not scaling \(MAKO does not scale: the factor is 1x, which scales nothing\)$'; fi
+        if absent=$(mako_fg_absent); then
+            want="; Scaling tile: Not scaling \\(MAKO could not start on this swapchain and shows the game's own frames: MAKO FG is not installed: mako-fg-host is missing\\)\$"
+        else
+            want='; Scaling tile: Not scaling \(MAKO does not scale: the factor is 1x, which scales nothing\)$'
+        fi
     fi
     log="$dir/mako-$kind.log" home="$dir/mako-$kind-home" map="$dir/mako-$kind.map" config="$dir/mako-$kind-home/.config/mako-render/conf.toml"
     fresh_home "$home" cas
@@ -1080,12 +1084,12 @@ mako_unscaled_case() {
         wrong+=("MAKO wrote into its status folder though it cannot be written, so this run proves nothing: $(find "$home/.config/mako-render/runtime-state" -mindepth 1 -printf "%f ")")
     fi
     if [ "$kind" = factor-one ] && [ -n "$absent" ] && [ "$(count "$native" "$log")" -lt 1 ]; then
-        wrong+=("without MAKO FG, MAKO at factor 1 never said it keeps the game's own presentation, so why it wrote no status file is not known")
+        wrong+=("without MAKO FG, MAKO at factor 1 never said it keeps the game's own presentation, so this run proves nothing")
     fi
     if [ "${#wrong[@]}" -gt 0 ]; then
         record FAIL "$name" "$(printf '%s; ' "${wrong[@]}")"
     elif [ "$kind" = factor-one ] && [ -n "$absent" ]; then
-        record PASS "$name" "$absent, so with Scaling on at factor 1 MAKO kept the game's own presentation and wrote no status file; the card claimed nothing and the tiles said: $(cat "$log.tile"), with the switch still on"
+        record PASS "$name" "$absent, so with Scaling on at factor 1 MAKO kept the game's own presentation and its status file said its start failed; the tiles said: $(cat "$log.tile"), with the switch still on"
     elif [ "$kind" = factor-one ]; then
         record PASS "$name" "with Scaling on at factor 1 MAKO scaled nothing, its status file gave the reason and the tiles said: $(cat "$log.tile"), with the switch still on"
     else

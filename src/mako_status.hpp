@@ -33,6 +33,7 @@ namespace vkBasalt
         uint32_t                   presentationHeight = 0;
         std::optional<std::string> appliedGpu;
         std::optional<std::string> error;
+        bool                       startFailed = false;
 
         bool operator==(const MakoStatus&) const = default;
     };
@@ -84,6 +85,7 @@ namespace vkBasalt
     std::optional<std::string> makoGenerationPaused(const std::vector<MakoStatus>& ofSwapchain);
     std::string       makoScalingSizes(const MakoStatus& status);
     std::string       makoScalingInactiveWords(std::string_view reason);
+    std::string       makoStartFailedWords(const MakoStatus& status);
     std::string       makoFactorEffect(float factor, bool gamescope, uint32_t width, uint32_t height);
     MakoScalingShown  makoScalingShown(bool onInFile, bool makoRunsTheProfile, const MakoStatusRead& read);
     bool              makoStatusReadDue(uint64_t presents);

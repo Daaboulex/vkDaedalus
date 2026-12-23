@@ -242,8 +242,10 @@ check's message or a test already says is not repeated here.
 - What MAKO scales is read from the status file MAKO writes per swapchain, never from its settings:
   with Scaling on MAKO still scales nothing at factor 1 or for a game that asks for the window's full
   size. The file is named by the process and holds no swapchain handle, so the game's own is the one
-  whose source or presentation size the swapchain has. MAKO writes no file for a swapchain it does
-  nothing on, so no file is a state the card names and never reads as off.
+  whose source or presentation size the swapchain has. No file is a state the card names and never
+  reads as off. A file whose phase is failed for creating the swapchain means MAKO shows the game's
+  own frames: the card says that, with MAKO's error, and never reads it as waiting for the next
+  start.
 - MAKO's status file says per swapchain whether frame generation is active, and names a reason only
   when it cannot run at all, which MAKO writes for a game drawing to an offscreen X11 window alone. So
   the card calls frame generation paused when the file says it is not active, and gives a cause only

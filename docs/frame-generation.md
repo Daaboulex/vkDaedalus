@@ -98,9 +98,8 @@ Scaling switched on is not always scaling: MAKO scales nothing at factor 1, or w
 size. MAKO writes what it does for each swapchain into a status file in `runtime-state` beside its own file, and the
 card, its tile and the run's order read the game's own one. They call scaling on only when MAKO reports it active, with
 the size the game draws at and the size MAKO presents. When MAKO reports it inactive they give MAKO's reason on the On
-switch, and while MAKO has written no such file they say that there is no status file. MAKO writes one only for a
-swapchain it works on: where it neither scales nor can generate frames it shows the game's own frames and writes
-none.
+switch, and while MAKO has written no such file they say that there is no status file. Where MAKO could not start on
+a swapchain it shows the game's own frames and writes that into the file, and the cards say so with MAKO's error.
 
 The same file says whether MAKO's frame generation is active, so the card and its tile call it paused while MAKO
 reports it inactive, with MAKO's reason when it wrote one.

@@ -212,6 +212,22 @@ int main(int argc, char** argv)
         expect(makoScalingShown(true, true, MakoStatusRead{{unexplained}, ""})
                    == MakoScalingShown{MakoScalingRun::NotScaling, "MAKO does not scale, and names no reason", ""},
                "inactive with no reason from MAKO, it says so");
+
+        const std::string ownFrames = "MAKO could not start on this swapchain and shows the game's own frames: MAKO FG is not installed: mako-fg-host is missing";
+        const auto        failed    = parseMakoStatus(
+            swapped(swapped(swapped(statusText("frame-generation", 3, "mako-fg", false, false, "", sizesText(1280, 720, 1280, 720), "native"),
+                                    "\"phase\":\"active\",\"reason\":\"configuration\"", "\"phase\":\"failed\",\"reason\":\"swapchain-create\""),
+                            "\"frame_generation_unavailable\":{\"reason\":\"offscreen-x11-window\"}", "\"frame_generation_unavailable\":null"),
+                    "\"error\":null", "\"error\":\"MAKO FG is not installed: mako-fg-host is missing\""),
+            problem);
+        expect(failed && makoScalingShown(true, true, MakoStatusRead{{*failed}, ""}) == MakoScalingShown{MakoScalingRun::NotScaling, ownFrames, ""},
+               "when MAKO reports that its start failed, Scaling is not waiting for a next start: it says MAKO shows the game's own frames, with MAKO's error");
+        expect(failed && makoGenerationPaused({*failed}) == ownFrames, "and frame generation says the same instead of an unnamed pause");
+        const auto applying = parseMakoStatus(swapped(statusText("frame-generation", 4, "mako-fg", false, false, "", sizesText(1280, 720, 1280, 720), "native"),
+                                                      "\"phase\":\"active\",\"reason\":\"configuration\"", "\"phase\":\"failed\",\"reason\":\"configuration\""),
+                                              problem);
+        expect(applying && makoScalingShown(true, true, MakoStatusRead{{*applying}, ""}).run == MakoScalingRun::NotStarted,
+               "a live change MAKO failed to apply is not a failed start");
     }
     expect(!makoStatusReadDue(0) && !makoStatusReadDue(119) && makoStatusReadDue(120) && !makoStatusReadDue(121) && !makoStatusReadDue(719)
                && makoStatusReadDue(720) && makoStatusReadDue(1320) && !makoStatusReadDue(1321),

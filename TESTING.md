@@ -113,8 +113,9 @@ while it runs must reach MAKO's file and be rebuilt in place by MAKO, and
 DISABLE_MAKO in the launch options must keep MAKO out though its order layer is
 on. With Scaling on at factor 1 the tile must say MAKO does not scale, with
 MAKO's reason, or, where MAKO has no MAKO FG and so keeps the game's own
-presentation, that there is no status file; with MAKO's status folder closed to
-it while it scales the tile must say the same. Where MAKO has no MAKO FG, the
+presentation, that MAKO could not start, with MAKO's error; with MAKO's status
+folder closed to it while it scales the tile must say that there is no status
+file. Where MAKO has no MAKO FG, the
 tiles must say MAKO needs a model while
 MAKO says it keeps scaling with frame generation off. Where it has MAKO FG,
 the lane switches MAKO while vkcube runs cas, smaa and uniform_smoke, with one

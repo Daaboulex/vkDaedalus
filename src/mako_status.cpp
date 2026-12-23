@@ -290,8 +290,11 @@ namespace vkBasalt
             problem = "MAKO's status file is not a JSON object";
             return std::nullopt;
         }
-        MakoStatus status;
+        MakoStatus  status;
+        std::string phase;
+        std::string phaseReason;
         if (!words(root, {"role"}, status.role, problem) || !whole(root, {"context"}, status.context, problem)
+            || !words(root, {"phase"}, phase, problem) || !words(root, {"reason"}, phaseReason, problem)
             || !words(root, {"applied", "frame_generation_model"}, status.appliedModel, problem)
             || !truth(root, {"frame_generation_active"}, status.generationActive, problem)
             || !truth(root, {"applied", "scaling_enabled"}, status.appliedScalingEnabled, problem)
@@ -325,6 +328,7 @@ namespace vkBasalt
         if (!wordsOrNull(root, {"spatial_scaling", "inactive_reason"}, status.scalingInactiveReason, problem)
             || !wordsOrNull(root, {"applied", "gpu"}, status.appliedGpu, problem) || !wordsOrNull(root, {"error"}, status.error, problem))
             return std::nullopt;
+        status.startFailed = phase == "failed" && phaseReason == "swapchain-create";
         return status;
     }
 
@@ -414,11 +418,19 @@ namespace vkBasalt
         return generation != nullptr && modelAtStart == "lossless-scaling" && generation->appliedModel == "mako-fg";
     }
 
+    std::string makoStartFailedWords(const MakoStatus& status)
+    {
+        const std::string words = "MAKO could not start on this swapchain and shows the game's own frames";
+        return status.error ? words + ": " + *status.error : words;
+    }
+
     std::optional<std::string> makoGenerationPaused(const std::vector<MakoStatus>& ofSwapchain)
     {
         const MakoStatus* generation = makoGenerationStatus(ofSwapchain);
         if (generation == nullptr)
             return std::nullopt;
+        if (generation->startFailed)
+            return makoStartFailedWords(*generation);
         if (generation->generationUnavailableReason == "offscreen-x11-window")
             return "MAKO generates no frames: the game draws offscreen, where generated frames cannot reach the screen";
         if (generation->generationUnavailableReason)
@@ -475,6 +487,8 @@ namespace vkBasalt
         if (status == nullptr)
             return {MakoScalingRun::NoStatus,
                     read.problem.empty() ? "MAKO has written no status file for this swapchain, so what it scales is not known" : read.problem, ""};
+        if (status->startFailed)
+            return {MakoScalingRun::NotScaling, makoStartFailedWords(*status), ""};
         if (status->scalingInactiveReason)
             return {MakoScalingRun::NotScaling, makoScalingInactiveWords(*status->scalingInactiveReason), ""};
         if (!status->appliedScalingEnabled)
