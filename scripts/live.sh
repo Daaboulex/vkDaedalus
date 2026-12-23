@@ -21,7 +21,7 @@ OVERLAY_KEY=F9
 TOGGLE_KEY=F10
 RELOAD_KEY=F11
 CONTROLS_FRAMES=900
-UI_FRAMES=7200
+CLOSE_SECONDS=60
 CONFIG_FRAMES=120
 LAYER_FRAMES=150
 FAULT=VK_LAYER_VKBASALT_TEST_fault_inject
@@ -430,9 +430,49 @@ run() {
         echo 125 >"$log.rc"
         return 0
     fi
-    local rc=0
-    timeout -s KILL "$HANG_SECONDS" env -i "${vars[@]}" "$@" >"$log.stdout" 2>"$log" || rc=$?
+    local rc=0 game asked="" refused=""
+    rm -f "$log.hung"
+    if [ -z "${DRIVER_ENDS_RUN:-}" ]; then
+        timeout -s KILL "$HANG_SECONDS" env -i "${vars[@]}" "$@" >"$log.stdout" 2>"$log" || rc=$?
+    else
+        env -i "${vars[@]}" "$@" >"$log.stdout" 2>"$log" &
+        game=$!
+        while still_running "$game"; do
+            if ! still_running "$DRIVER_ENDS_RUN"; then
+                if [ -z "$asked" ]; then asked=$SECONDS; fi
+                if [ $((SECONDS - asked)) -ge "$CLOSE_SECONDS" ]; then
+                    echo "it was still running ${CLOSE_SECONDS}s after its driver's last step asked it to quit${refused:+, and the request itself failed: $refused}" >"$log.hung"
+                    kill -KILL "$game" 2>/dev/null || true
+                    break
+                fi
+                if refused=$(ask_game_to_quit 2>&1); then refused=""; fi
+            fi
+            sleep 0.5
+        done
+        wait "$game" || rc=$?
+    fi
     echo "$rc" >"$log.rc"
+}
+
+still_running() {
+    local state
+    state=$(awk '{ sub(/^.*\) /, ""); print $1 }' "/proc/$1/stat" 2>/dev/null) || return 1
+    [ -n "$state" ] && [ "$state" != Z ]
+}
+
+ask_game_to_quit() {
+    local window
+    window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || true
+    if [ -z "$window" ]; then
+        echo "no window is visible on $PRIVATE_DISPLAY"
+        return 1
+    fi
+    DISPLAY="$PRIVATE_DISPLAY" close-window "$window"
+}
+
+run_until_driver_ends() {
+    local DRIVER_ENDS_RUN="$driver"
+    run "$@"
 }
 
 results=()
@@ -447,7 +487,7 @@ exited_cleanly() {
     rc=$(cat "$1.rc")
     case "$rc" in
         0) return 0 ;;
-        137) echo "hung: killed after ${HANG_SECONDS}s" ;;
+        137) if [ -f "$1.hung" ]; then echo "hung: $(cat "$1.hung")"; else echo "hung: killed after ${HANG_SECONDS}s"; fi ;;
         *) echo "exit $rc: $(grep -v -E '^\[Vulkan Loader\]|^vkDaedalus (trace|debug|info)' "$1" | tail -1)" ;;
     esac
     return 1
@@ -1946,7 +1986,7 @@ ui_take_window() {
 ui_click() {
     local map="$1" label="$2" button="$3" log="$4"
     if [ -f "$log.rc" ]; then
-        echo "$label: the game had already ended, its UI_FRAMES ran out before the driver did" >>"$log.pointer"
+        echo "$label: the game had already ended" >>"$log.pointer"
         return 1
     fi
     ui_hover "$map" "$label" "$log" || return 1
@@ -4118,7 +4158,7 @@ lane_ui_layers() {
     cp "$config.seed" "$config"
     background drive_mako "$log" "$map" "$config" "$home"
     driver=$!
-    run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$config" VKDAEDALUS_LIVE_MAKO_STAND_IN=1 GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 vkcube --c "$((UI_FRAMES * 2))" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$config" VKDAEDALUS_LIVE_MAKO_STAND_IN=1 GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_mako"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -4160,8 +4200,8 @@ lane_ui_layers() {
         esac
         background drive_layer_state "$log" "$map" "$state" "$home"
         driver=$!
-        run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$home/mako.toml" LSFGVK_CONFIG="$home/lsfg-vk.toml" \
-            LSFGVK_DLL_PATH="$home/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 VKDAEDALUS_LIVE_MAKO_STAND_IN=1 "${extra[@]}" vkcube --c "$((UI_FRAMES / 2))" --wsi xcb --width 1280 --height 720
+        run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$home/mako.toml" LSFGVK_CONFIG="$home/lsfg-vk.toml" \
+            LSFGVK_DLL_PATH="$home/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 VKDAEDALUS_LIVE_MAKO_STAND_IN=1 "${extra[@]}" vkcube --wsi xcb --width 1280 --height 720
         driver_finished "drive_layer_state"
         while IFS=$'\t' read -r step name detail; do
             record "$step" "$name" "$detail"
@@ -4185,8 +4225,8 @@ lane_ui_layers() {
         write_lossless_dll "$home"
         background drive_tile_row "$log" "$map" "$tag" "$display"
         driver=$!
-        run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$home/mako.toml" LSFGVK_CONFIG="$home/lsfg-vk.toml" \
-            LSFGVK_DLL_PATH="$home/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 VKDAEDALUS_LIVE_MAKO_STAND_IN=1 vkcube --c "$((UI_FRAMES / 2))" --wsi xcb --width "$width" --height "$height"
+        run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$home/mako.toml" LSFGVK_CONFIG="$home/lsfg-vk.toml" \
+            LSFGVK_DLL_PATH="$home/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 VKDAEDALUS_LIVE_MAKO_STAND_IN=1 vkcube --wsi xcb --width "$width" --height "$height"
         driver_finished "drive_tile_row"
         while IFS=$'\t' read -r step name detail; do
             record "$step" "$name" "$detail"
@@ -4629,7 +4669,7 @@ lane_ui() {
         "$home-fx/macro_gated_parameter.fx" "$home-fx/texture_too_wide.fx" >"$home/.config/vkdaedalus/profiles/safe.conf"
     background drive_ui "$log" "$home" "$map"
     driver=$!
-    run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_ui"
     if ! why=$(exited_cleanly "$log"); then
         record FAIL "overlay interactions" "$why"
@@ -4657,7 +4697,7 @@ lane_ui() {
     cp "$fgConfig.seed" "$fgConfig"
     background drive_frame_generation "$fgLog" "$fgMap" "$fgConfig"
     driver=$!
-    run "$fgLog" "$fgHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$fgMap" LSFGVK_CONFIG="$fgConfig" LSFGVK_DLL_PATH="$fgHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$fgLog" "$fgHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$fgMap" LSFGVK_CONFIG="$fgConfig" LSFGVK_DLL_PATH="$fgHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_frame_generation"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -4671,7 +4711,7 @@ lane_ui() {
     sed -i "s/^overlayKey = .*/overlayKey = $OVERLAY_KEY/" "$fgHome/.config/vkdaedalus/settings.conf"
     background drive_next_start_frame_generation "$fgNext" "$fgMap" "$fgConfig"
     driver=$!
-    run "$fgNext" "$fgHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$fgMap" LSFGVK_CONFIG="$fgConfig" LSFGVK_DLL_PATH="$fgHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$fgNext" "$fgHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$fgMap" LSFGVK_CONFIG="$fgConfig" LSFGVK_DLL_PATH="$fgHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_next_start_frame_generation"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -4739,7 +4779,7 @@ lane_ui() {
     printf 'vkcube=vkcube\nothergame=vkcube\n' >"$efHome/.config/vkdaedalus/configs/.active_profiles"
     background drive_effects "$efLog" "$efHome" "$efMap"
     driver=$!
-    run "$efLog" "$efHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$efMap" vkcube --c "$((UI_FRAMES * 2))" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$efLog" "$efHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$efMap" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_effects"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -4757,7 +4797,7 @@ lane_ui() {
     printf 'vkcube=vkcube\n' >"$tqHome/.config/vkdaedalus/configs/.active_profiles"
     background drive_techniques "$tqLog" "$tqMap" "$tqHome/.config/vkdaedalus/profiles/vkcube.conf"
     driver=$!
-    run "$tqLog" "$tqHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$tqMap" vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$tqLog" "$tqHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$tqMap" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_techniques"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -4774,7 +4814,7 @@ lane_ui() {
     printf 'safeAntiCheat = true\n' >"$guHome/.config/vkdaedalus/configs/vkcube.conf"
     background drive_gpus_tab "$guLog" "$guMap" "$guHome/.config/vkdaedalus/profiles/default.conf"
     driver=$!
-    run "$guLog" "$guHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$guMap" vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$guLog" "$guHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$guMap" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_gpus_tab"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -4795,7 +4835,7 @@ lane_ui() {
     printf 'safeAntiCheat = true\n' >"$shHome/.config/vkdaedalus/configs/vkcube.conf"
     background drive_shaders "$shLog" "$shHome" "$shMap"
     driver=$!
-    run "$shLog" "$shHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$shMap" vkcube --c "$((UI_FRAMES * 2))" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$shLog" "$shHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$shMap" vkcube --wsi xcb --width 1280 --height 720
     chmod 755 "$shHome-locked"
     driver_finished "drive_shaders"
     while IFS=$'\t' read -r step name detail; do
@@ -4814,7 +4854,7 @@ lane_ui() {
     printf 'safeAntiCheat = false\n' >"$setHome/.config/vkdaedalus/configs/vkcube.conf"
     background drive_settings "$setLog" "$setHome" "$setMap"
     driver=$!
-    run "$setLog" "$setHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$setMap" vkcube --c "$((UI_FRAMES * 2))" --wsi xcb --width 1024 --height 768
+    run_until_driver_ends "$setLog" "$setHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$setMap" vkcube --wsi xcb --width 1024 --height 768
     driver_finished "drive_settings"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -4826,7 +4866,7 @@ lane_ui() {
     sed -i "s/^overlayKey = .*/overlayKey = $OVERLAY_KEY/" "$setHome/.config/vkdaedalus/settings.conf"
     background drive_next_start_settings "$setNext" "$setMap"
     driver=$!
-    run "$setNext" "$setHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$setMap" vkcube --c "$UI_FRAMES" --wsi xcb --width 1024 --height 768
+    run_until_driver_ends "$setNext" "$setHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$setMap" vkcube --wsi xcb --width 1024 --height 768
     driver_finished "drive_next_start_settings"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -4851,7 +4891,7 @@ lane_ui() {
         rm -f "$szMap"
         background drive_card_sizes "$szLog" "$szMap" "$szTag" "$szDisplay" "" Performance GPUs "Frame generation"
         driver=$!
-        run "$szLog" "$szHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$szMap" LSFGVK_CONFIG="$szHome/lsfg-vk.toml" LSFGVK_DLL_PATH="$szHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+        run_until_driver_ends "$szLog" "$szHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$szMap" LSFGVK_CONFIG="$szHome/lsfg-vk.toml" LSFGVK_DLL_PATH="$szHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --wsi xcb --width 1280 --height 720
         driver_finished "drive_card_sizes"
         while IFS=$'\t' read -r step name detail; do
             record "$step" "$name" "$detail"
@@ -5655,7 +5695,7 @@ lane_config() {
     printf 'safeAntiCheat = false\n' >"$home/.config/vkdaedalus/configs/vkcube.conf"
     background drive_locked_checkbox "$log" "$dir/config-anticheat.map"
     driver=$!
-    run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$dir/config-anticheat.map" "$shipped/vkcube" --c "$UI_FRAMES" --wsi xcb
+    run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$dir/config-anticheat.map" "$shipped/vkcube" --wsi xcb
     driver_finished "drive_locked_checkbox"
     while IFS=$'\t' read -r step name detail; do
         record "$step" "$name" "$detail"
@@ -6748,7 +6788,7 @@ lane_offload() {
     DEVICE_SELECT=("${pinned[@]}")
     background drive_gpu_switch "$switched" "$map"
     driver=$!
-    run "$switched" "$switchHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$switched" "$switchHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_gpu_switch"
     DEVICE_SELECT=()
     while IFS=$'\t' read -r verdict caseName detail; do
@@ -6775,7 +6815,7 @@ lane_offload() {
         DEVICE_SELECT=("${pinned[@]}")
         background drive_card_sizes "$szLog" "$szMap" "$szTag" "$szDisplay, timing a chain on two GPUs" -timed Performance GPUs
         driver=$!
-        run "$szLog" "$szHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$szMap" vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+        run_until_driver_ends "$szLog" "$szHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$szMap" vkcube --wsi xcb --width 1280 --height 720
         driver_finished "drive_card_sizes"
         DEVICE_SELECT=()
         while IFS=$'\t' read -r verdict caseName detail; do
@@ -6795,7 +6835,7 @@ lane_offload() {
     DEVICE_SELECT=("${pinned[@]}")
     background drive_first_move "$firstMove" "$firstMap"
     driver=$!
-    run "$firstMove" "$firstHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$firstMap" vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+    run_until_driver_ends "$firstMove" "$firstHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$firstMap" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_first_move"
     DEVICE_SELECT=()
     while IFS=$'\t' read -r verdict caseName detail; do
@@ -6810,7 +6850,7 @@ lane_offload() {
     DEVICE_SELECT=("${pinned[@]}")
     background drive_late_gpu "$late" "$lateHome/.config/vkdaedalus/profiles/default.conf" "$other"
     driver=$!
-    run "$late" "$lateHome" "$every" "$BASALT:$VALIDATION" 1 1 -- vkcube --c "$UI_FRAMES" --wsi xcb
+    run_until_driver_ends "$late" "$lateHome" "$every" "$BASALT:$VALIDATION" 1 1 -- vkcube --wsi xcb
     driver_finished "drive_late_gpu"
     run "$lateNext" "$lateHome" "$every" "$BASALT:$VALIDATION" 1 1 -- vkcube --c "$FRAMES" --wsi xcb
     DEVICE_SELECT=()
@@ -6847,7 +6887,7 @@ lane_offload() {
             rm -f "$szMap"
             background drive_card_sizes "$szLog" "$szMap" "$szTag" "$szDisplay, the chain on GPUs 2 and 3" -three Performance GPUs
             driver=$!
-            run "$szLog" "$szHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$szMap" vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+            run_until_driver_ends "$szLog" "$szHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$szMap" vkcube --wsi xcb --width 1280 --height 720
             driver_finished "drive_card_sizes"
             while IFS=$'\t' read -r verdict caseName detail; do
                 record "$verdict" "$caseName" "$detail"
@@ -6865,7 +6905,7 @@ lane_offload() {
         rm -f "$reorderMap"
         background drive_gpu_reorder "$reorder" "$reorderMap" "$reorderHome/.config/vkdaedalus/profiles/default.conf"
         driver=$!
-        run "$reorder" "$reorderHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$reorderMap" vkcube --c "$UI_FRAMES" --wsi xcb --width 1280 --height 720
+        run_until_driver_ends "$reorder" "$reorderHome" "$every" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$reorderMap" vkcube --wsi xcb --width 1280 --height 720
         driver_finished "drive_gpu_reorder"
         while IFS=$'\t' read -r verdict caseName detail; do
             record "$verdict" "$caseName" "$detail"

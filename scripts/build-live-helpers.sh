@@ -15,6 +15,7 @@ mkdir -p "$out/bin" "$out/lib" "$out/share/vulkan/implicit_layer.d" "$out/share/
 "$cc" -O2 -Wall -Werror -o "$out/bin/swapchain-probe" "$test/swapchain-probe/swapchain_probe.c" -lvulkan -lxcb
 "$cc" -O2 -Wall -Werror -o "$out/bin/pixel-probe" "$test/pixel-probe/pixel_probe.c"
 "$cc" -O2 -Wall -Werror -o "$out/bin/grab-probe" "$test/focus-loss/grab_probe.c" -lX11
+"$cc" -O2 -Wall -Werror -o "$out/bin/close-window" "$test/close-window/close_window.c" -lX11
 "$cc" -O2 -Wall -Werror -o "$out/bin/multi-gpu-probe" "$test/multi-gpu-probe/multi_gpu_probe.c" -lvulkan
 "$cc" -O2 -Wall -Werror -o "$out/bin/gpu-choice-probe" "$test/gpu-choice-probe/gpu_choice_probe.c" -lvulkan -lxcb
 

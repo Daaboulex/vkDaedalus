@@ -50,6 +50,11 @@ command that ends the run, one GPU's lanes or a step running beside the game
 names itself and its status, so the cases it cut short are not mistaken for
 passes.
 
+A game a driver clicks through runs until that driver has made its last step.
+The suite then asks the game's window to close and reads the game's own exit,
+so a game that draws slowly is never cut off as hung. A game still running 60
+seconds after that request is the hang, and the run says so.
+
 `--gallery <folder>` keeps what the overlay showed. On the first GPU the UI
 and offload lanes save each overlay state they reach as a PNG cut to the
 overlay: the Effects card, the profile menu, an applied definition, a row's
