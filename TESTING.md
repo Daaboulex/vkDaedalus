@@ -55,6 +55,9 @@ The suite then asks the game's window to close and reads the game's own exit,
 so a game that draws slowly is never cut off as hung. A game still running 60
 seconds after that request is the hang, and the run says so.
 
+Every result line ends with the seconds its case took, in brackets. A step a
+driver made carries the time since the driver's step before it.
+
 `--gallery <folder>` keeps what the overlay showed. On the first GPU the UI
 and offload lanes save each overlay state they reach as a PNG cut to the
 overlay: the Effects card, the profile menu, an applied definition, a row's

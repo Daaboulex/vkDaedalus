@@ -477,9 +477,20 @@ run_until_driver_ends() {
 
 results=()
 gpu_failed=0
+case_started=${EPOCHREALTIME//[!0-9]/}
 record() {
-    results+=("$(printf '  %-5s %-36s %s' "$1" "$2" "$3")")
+    local tenths=$(((${4:-$((${EPOCHREALTIME//[!0-9]/} - case_started))} + 50000) / 100000))
+    results+=("$(printf '  %-5s %-36s %s [%d.%ds]' "$1" "$2" "$3" "$((tenths / 10))" "$((tenths % 10))")")
+    case_started=${EPOCHREALTIME//[!0-9]/}
     if [ "$1" = FAIL ]; then gpu_failed=1; fi
+}
+
+record_ui() {
+    local step name detail at before="$case_started"
+    while IFS=$'\t' read -r step name detail at; do
+        record "$step" "${2:-}$name" "$detail" "$((at - before))"
+        before=$at
+    done <"$1"
 }
 
 exited_cleanly() {
@@ -2250,7 +2261,7 @@ file_holds() {
 
 ui_result() {
     local map="${1%.log.ui}.map"
-    printf '%s\t%s\t%s\n' "$2" "$3" "$4" >>"$1"
+    printf '%s\t%s\t%s\t%s\n' "$2" "$3" "$4" "${EPOCHREALTIME//[!0-9]/}" >>"$1"
     if [ "$2" = FAIL ] && [ -f "$map" ] && ! cat "$map" >"$map.fail-$(count '^FAIL	' "$1")"; then
         echo "ui_result: the item map $map could not be kept beside the failure" >&2
     fi
@@ -4149,7 +4160,7 @@ drive_tile_row() {
 }
 
 lane_ui_layers() {
-    local icd="$1" dir="$2" control="$3" log home map config step name detail state spec tag width height display why
+    local icd="$1" dir="$2" control="$3" log home map config state spec tag width height display why
     log="$dir/mako.log" home="$dir/mako-home" map="$dir/mako.map" config="$dir/mako-home/mako.toml"
     fresh_home "$home" cas
     printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
@@ -4160,9 +4171,7 @@ lane_ui_layers() {
     driver=$!
     run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$config" VKDAEDALUS_LIVE_MAKO_STAND_IN=1 GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_mako"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$log.ui"
+    record_ui "$log.ui"
     if ! why=$(plain_verdict "$log" "$control"); then
         record FAIL "MAKO's card and the Scaling card, cleanly" "$why"
     fi
@@ -4203,9 +4212,7 @@ lane_ui_layers() {
         run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$home/mako.toml" LSFGVK_CONFIG="$home/lsfg-vk.toml" \
             LSFGVK_DLL_PATH="$home/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 VKDAEDALUS_LIVE_MAKO_STAND_IN=1 "${extra[@]}" vkcube --wsi xcb --width 1280 --height 720
         driver_finished "drive_layer_state"
-        while IFS=$'\t' read -r step name detail; do
-            record "$step" "$name" "$detail"
-        done <"$log.ui"
+        record_ui "$log.ui"
         if ! why=$(plain_verdict "$log" "$control"); then
             record FAIL "frame generation, $state, cleanly" "$why"
         fi
@@ -4228,9 +4235,7 @@ lane_ui_layers() {
         run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" MAKO_CONFIG="$home/mako.toml" LSFGVK_CONFIG="$home/lsfg-vk.toml" \
             LSFGVK_DLL_PATH="$home/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 VKDAEDALUS_LIVE_MAKO_STAND_IN=1 vkcube --wsi xcb --width "$width" --height "$height"
         driver_finished "drive_tile_row"
-        while IFS=$'\t' read -r step name detail; do
-            record "$step" "$name" "$detail"
-        done <"$log.ui"
+        record_ui "$log.ui"
         if ! why=$(plain_verdict "$log" "$control"); then
             record FAIL "the tile row at $display, cleanly" "$why"
         fi
@@ -4654,7 +4659,7 @@ drive_techniques() {
 }
 
 lane_ui() {
-    local icd="$1" dir="$2" control="$2/overlay-control.log" log="$2/ui.log" home="$2/ui-home" map="$2/ui.map" driver why step name detail
+    local icd="$1" dir="$2" control="$2/overlay-control.log" log="$2/ui.log" home="$2/ui-home" map="$2/ui.map" driver why
     fresh_home "$home" cas:smaa
     mkdir -p "$home/.config/vkdaedalus/configs"
     printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
@@ -4686,9 +4691,7 @@ lane_ui() {
         record FAIL "overlay interactions" "the UI driver recorded nothing"
         return
     fi
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "overlay: $name" "$detail"
-    done <"$log.ui"
+    record_ui "$log.ui" "overlay: "
     local fgLog="$dir/frame-generation.log" fgHome="$dir/frame-generation-home" fgMap="$dir/frame-generation.map" fgConfig="$dir/frame-generation-home/lsfg-vk.toml"
     fresh_home "$fgHome" cas
     printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$fgHome/.config/vkdaedalus/settings.conf"
@@ -4699,9 +4702,7 @@ lane_ui() {
     driver=$!
     run_until_driver_ends "$fgLog" "$fgHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$fgMap" LSFGVK_CONFIG="$fgConfig" LSFGVK_DLL_PATH="$fgHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_frame_generation"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$fgLog.ui"
+    record_ui "$fgLog.ui"
     frame_order_case "$dir"
     real_lsfg_reads_case "$dir" "$fgConfig" "$icd"
     if ! why=$(plain_verdict "$fgLog" "$control"); then
@@ -4713,9 +4714,7 @@ lane_ui() {
     driver=$!
     run_until_driver_ends "$fgNext" "$fgHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$fgMap" LSFGVK_CONFIG="$fgConfig" LSFGVK_DLL_PATH="$fgHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_next_start_frame_generation"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$fgNext.ui"
+    record_ui "$fgNext.ui"
     if ! why=$(plain_verdict "$fgNext" "$control"); then
         record FAIL "frame generation's next start, cleanly" "$why"
     fi
@@ -4725,9 +4724,7 @@ lane_ui() {
     driver=$!
     run "$ntLog" "$ntHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$ntMap" VKDAEDALUS_LAUNCH_NOTICE=every vkcube --c 900 --wsi xcb --width 1280 --height 720
     driver_finished "drive_launch_notice"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$ntLog.ui"
+    record_ui "$ntLog.ui"
     drawn=$(count 'launch notice drew a frame' "$ntLog")
     left=$(awk '/launch notice left/ { gone = 1; next } gone && /launch notice drew a frame/ { after++ } END { print gone ? after + 0 : -1 }' "$ntLog")
     if ! why=$(plain_verdict "$ntLog" "$control"); then
@@ -4757,9 +4754,7 @@ lane_ui() {
     else
         record FAIL "a fixed config file is named where the profile would be" "the launch notice said: $(grep -m1 -o 'launch notice shown: .*' "$fxLog" || echo nothing)"
     fi
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$fxLog.ui"
+    record_ui "$fxLog.ui"
     if ! why=$(plain_verdict "$fxLog" "$control"); then
         record FAIL "a fixed config file runs cleanly" "$why"
     fi
@@ -4781,9 +4776,7 @@ lane_ui() {
     driver=$!
     run_until_driver_ends "$efLog" "$efHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$efMap" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_effects"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$efLog.ui"
+    record_ui "$efLog.ui"
     if ! why=$(plain_verdict "$efLog" "$control"); then
         record FAIL "the Effects page, cleanly" "$why"
     fi
@@ -4799,9 +4792,7 @@ lane_ui() {
     driver=$!
     run_until_driver_ends "$tqLog" "$tqHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$tqMap" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_techniques"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$tqLog.ui"
+    record_ui "$tqLog.ui"
     if ! why=$(plain_verdict "$tqLog" "$control"); then
         record FAIL "a file's techniques, cleanly" "$why"
     fi
@@ -4816,9 +4807,7 @@ lane_ui() {
     driver=$!
     run_until_driver_ends "$guLog" "$guHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$guMap" vkcube --wsi xcb --width 1280 --height 720
     driver_finished "drive_gpus_tab"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$guLog.ui"
+    record_ui "$guLog.ui"
     if ! why=$(plain_verdict "$guLog" "$control"); then
         record FAIL "the GPUs page, cleanly" "$why"
     fi
@@ -4838,9 +4827,7 @@ lane_ui() {
     run_until_driver_ends "$shLog" "$shHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$shMap" vkcube --wsi xcb --width 1280 --height 720
     chmod 755 "$shHome-locked"
     driver_finished "drive_shaders"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$shLog.ui"
+    record_ui "$shLog.ui"
     if ! why=$(plain_verdict "$shLog" "$control"); then
         record FAIL "the Shaders page, cleanly" "$why"
     fi
@@ -4856,9 +4843,7 @@ lane_ui() {
     driver=$!
     run_until_driver_ends "$setLog" "$setHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$setMap" vkcube --wsi xcb --width 1024 --height 768
     driver_finished "drive_settings"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$setLog.ui"
+    record_ui "$setLog.ui"
     if ! why=$(plain_verdict "$setLog" "$control"); then
         record FAIL "the Settings page, cleanly" "$why"
     fi
@@ -4868,9 +4853,7 @@ lane_ui() {
     driver=$!
     run_until_driver_ends "$setNext" "$setHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$setMap" vkcube --wsi xcb --width 1024 --height 768
     driver_finished "drive_next_start_settings"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$setNext.ui"
+    record_ui "$setNext.ui"
     depthBefore=$(count 'detected depth image' "$setLog")
     depthAfter=$(count 'detected depth image' "$setNext")
     if ! why=$(plain_verdict "$setNext" "$control"); then
@@ -4893,9 +4876,7 @@ lane_ui() {
         driver=$!
         run_until_driver_ends "$szLog" "$szHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$szMap" LSFGVK_CONFIG="$szHome/lsfg-vk.toml" LSFGVK_DLL_PATH="$szHome/lsfg-vk.dll" VKDAEDALUS_LIVE_LSFGVK_STAND_IN=1 vkcube --wsi xcb --width 1280 --height 720
         driver_finished "drive_card_sizes"
-        while IFS=$'\t' read -r step name detail; do
-            record "$step" "$name" "$detail"
-        done <"$szLog.ui"
+        record_ui "$szLog.ui"
         if ! why=$(plain_verdict "$szLog" "$control"); then
             record FAIL "the cards at $szDisplay, cleanly" "$why"
         fi
@@ -5697,9 +5678,7 @@ lane_config() {
     driver=$!
     run_until_driver_ends "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$dir/config-anticheat.map" "$shipped/vkcube" --wsi xcb
     driver_finished "drive_locked_checkbox"
-    while IFS=$'\t' read -r step name detail; do
-        record "$step" "$name" "$detail"
-    done <"$log.ui"
+    record_ui "$log.ui"
     if ! why=$(plain_verdict "$log" "$control"); then
         record FAIL "a shipped anti-cheat locks Safe Anti-Cheat on" "$why"
     elif [ "$(count 'Safe Anti-Cheat is locked on, since EasyAntiCheat ships with this game \(EasyAntiCheat/EasyAntiCheat_x64\.dll\)' "$log")" -lt 1 ]; then
@@ -7194,6 +7173,7 @@ test_device() {
     mkdir -m 700 "$PRIVATE_RUNTIME"
     results=()
     gpu_failed=0
+    case_started=${EPOCHREALTIME//[!0-9]/}
     if [ "$phase" != all ]; then tag=" [$phase]"; fi
     echo
     echo "=== $device, $driver ($icd${DEVICE_SELECT[*]:+, ${DEVICE_SELECT[*]}})$tag ==="
