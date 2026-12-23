@@ -52,6 +52,8 @@ ICD_DIRS=(/run/opengl-driver/share/vulkan/icd.d "${XDG_CONFIG_HOME:-$HOME/.confi
 LANES=(lane_e2e lane_framegen lane_surfaces lane_overlay lane_ui lane_focus lane_controls lane_config lane_pixels lane_settings_reach_shaders lane_faults
     lane_offload lane_layers)
 LANES_RUN_ALONE=(lane_measure)
+CORES_A_LANE=2
+MB_A_LANE=512
 keep_logs=0
 parallel=0
 every_lane=0
@@ -249,14 +251,21 @@ driver_finished() {
     wait "$driver" || status=$?
     if [ "$status" -ne 0 ]; then record FAIL "$1 ran to its end" "it ended with status $status before its last step"; fi
 }
-cleanup() {
-    local verdict=$? stopped_at=$BASH_COMMAND pid
-    trap '' TERM INT
-    report_early_stop "the run" "$verdict" "$stopped_at"
+stop_lane_runs() {
+    local pid
     for pid in "${lane_pids[@]}"; do
         if ! kill "$pid" 2>/dev/null && [ -e "/proc/$pid" ]; then echo "could not stop the lane run $pid" >&2; fi
+    done
+    for pid in "${lane_pids[@]}"; do
         wait "$pid" || true
     done
+    lane_pids=()
+}
+cleanup() {
+    local verdict=$? stopped_at=$BASH_COMMAND
+    trap '' TERM INT
+    report_early_stop "the run" "$verdict" "$stopped_at"
+    stop_lane_runs
     stop_session
     rm -rf "${HOME_WORK:?}"
     if ! chmod -R u+rwx "$WORK"; then echo "could not make every folder in $WORK writable again" >&2; fi
@@ -7337,8 +7346,73 @@ finish_device() {
     if [ "$gpu_failed" -eq 0 ]; then echo PASS >"$1/verdict-$2"; else echo FAIL >"$1/verdict-$2"; fi
 }
 
+open_session() {
+    local dir="$1" icd="$2" device="$3" session_device
+    if ! start_session "$dir" "$icd"; then
+        record FAIL "the private session starts on this GPU" "$session_problem"
+        return 1
+    fi
+    session_device=$(sed -n -E "s/.*Vulkan device: '(.*)'/\1/p" "$dir/weston.log" | sed -n 1p)
+    if [ "$session_device" != "$device" ]; then
+        record FAIL "the session runs on this GPU" "weston renders on ${session_device:-no GPU}, so every lane would present across GPUs"
+        return 1
+    fi
+    if [ "$(count 'Failed to initialize glamor' "$dir/xwayland.log")" -ne 0 ]; then
+        record FAIL "the session's X11 has GPU access" "Xwayland fell back to software ($(sed -n 1p "$dir/xwayland.log")), so no Vulkan X11 swapchain can present"
+        return 1
+    fi
+}
+
+lane_in_a_session_of_its_own() {
+    local lane="$1" icd="$2" device="$3" driver="$4" lane_dir="$5"
+    PRIVATE_RUNTIME="$lane_dir/runtime"
+    PRIVATE_DISPLAY=""
+    compositor_pids=()
+    lane_pids=()
+    results=()
+    trap 'exit 143' TERM
+    trap 'report_early_stop "the lane '"${lane#lane_}"'" "$?" "$BASH_COMMAND"; stop_session' EXIT
+    mkdir -m 700 "$PRIVATE_RUNTIME"
+    case_started=${EPOCHREALTIME//[!0-9]/}
+    if open_session "$lane_dir" "$icd" "$device"; then run_lane "$lane" "$icd" "$device" "$driver" "$lane_dir"; fi
+    stop_session
+    if [ "${#results[@]}" -gt 0 ]; then printf '%s\n' "${results[@]}" >"$lane_dir/results"; fi
+}
+
+lanes_side_by_side() {
+    local icd="$1" device="$2" driver="$3" dir="$4" lane lane_dir line lines
+    for lane in "${LANES[@]}"; do
+        if [ -z "$(why_lane_runs "$lane" "$icd" "$device" "$driver")" ]; then continue; fi
+        while [ "$(jobs -rp | wc -l)" -ge "$LANES_AT_ONCE" ]; do wait -n || true; done
+        lane_dir="$dir/${lane#lane_}"
+        mkdir -p "$lane_dir"
+        lane_in_a_session_of_its_own "$lane" "$icd" "$device" "$driver" "$lane_dir" >"$lane_dir/report.txt" 2>&1 &
+        lane_pids+=("$!")
+    done
+    wait
+    lane_pids=()
+    for lane in "${LANES[@]}"; do
+        lane_dir="$dir/${lane#lane_}"
+        if [ ! -d "$lane_dir" ]; then
+            run_lane "$lane" "$icd" "$device" "$driver" "$dir"
+            continue
+        fi
+        sed "s|^|${lane#lane_}: |" "$lane_dir/report.txt"
+        if [ ! -s "$lane_dir/results" ]; then
+            record FAIL "${lane#lane_} ran to its end" "its run beside the other lanes ended before it kept a result; what it said is in $lane_dir/report.txt"
+            continue
+        fi
+        mapfile -t lines <"$lane_dir/results"
+        for line in "${lines[@]}"; do
+            results+=("$line")
+            if [[ "$line" == "  FAIL "* ]]; then gpu_failed=1; fi
+        done
+    done
+    case_started=${EPOCHREALTIME//[!0-9]/}
+}
+
 test_device() {
-    local icd="$1" device="$2" driver="$3" dir="$4" phase="$5" pinned session_device tag=""
+    local icd="$1" device="$2" driver="$3" dir="$4" phase="$5" pinned lanes=() tag=""
     local PRIVATE_RUNTIME="$dir/runtime-$phase" PRIVATE_DISPLAY=""
     mkdir -p "$dir"
     mkdir -m 700 "$PRIVATE_RUNTIME"
@@ -7364,33 +7438,28 @@ test_device() {
         return
     fi
     record PASS "the layer under test is the one that loads" "the loader inserted $BASALT from $VKB_LAYER"
-    if ! start_session "$dir" "$icd"; then
-        record FAIL "the private session starts on this GPU" "$session_problem"
-        stop_session
-        finish_device "$dir" "$phase"
-        return
-    fi
-    session_device=$(sed -n -E "s/.*Vulkan device: '(.*)'/\1/p" "$dir/weston.log" | sed -n 1p)
-    if [ "$session_device" != "$device" ]; then
-        record FAIL "the session runs on this GPU" "weston renders on ${session_device:-no GPU}, so every lane would present across GPUs"
-        stop_session
-        finish_device "$dir" "$phase"
-        return
-    fi
-    if [ "$(count 'Failed to initialize glamor' "$dir/xwayland.log")" -ne 0 ]; then
-        record FAIL "the session's X11 has GPU access" "Xwayland fell back to software ($(sed -n 1p "$dir/xwayland.log")), so no Vulkan X11 swapchain can present"
-        stop_session
-        finish_device "$dir" "$phase"
-        return
-    fi
-    if [ "$phase" != measure ]; then
-        for lane in "${LANES[@]}"; do run_lane "$lane" "$icd" "$device" "$driver" "$dir"; done
-    fi
-    if [ "$phase" != lanes ]; then
-        for lane in "${LANES_RUN_ALONE[@]}"; do run_lane "$lane" "$icd" "$device" "$driver" "$dir"; done
+    case "$phase" in
+        lanes)
+            lanes_side_by_side "$icd" "$device" "$driver" "$dir"
+            finish_device "$dir" "$phase"
+            return
+            ;;
+        measure) lanes=("${LANES_RUN_ALONE[@]}") ;;
+        all) lanes=("${LANES[@]}" "${LANES_RUN_ALONE[@]}") ;;
+    esac
+    if open_session "$dir" "$icd" "$device"; then
+        for lane in "${lanes[@]}"; do run_lane "$lane" "$icd" "$device" "$driver" "$dir"; done
     fi
     stop_session
     finish_device "$dir" "$phase"
+}
+
+lanes_of_a_gpu() {
+    compositor_pids=()
+    lane_pids=()
+    trap 'exit 143' TERM
+    trap 'report_early_stop "the lanes on this GPU" "$?" "$BASH_COMMAND"; stop_lane_runs; stop_session' EXIT
+    test_device "$@" lanes
 }
 
 select_device() {
@@ -7551,16 +7620,16 @@ fi
 work_stray=""
 if [ "$parallel" -eq 1 ]; then
     phases=(lanes measure)
+    LANES_AT_ONCE=$(($(nproc) / (CORES_A_LANE * ${#runs[@]})))
+    lanes_memory_allows=$(($(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo) / (MB_A_LANE * ${#runs[@]})))
+    if [ "$lanes_memory_allows" -lt "$LANES_AT_ONCE" ]; then LANES_AT_ONCE=$lanes_memory_allows; fi
+    if [ "$LANES_AT_ONCE" -lt 1 ]; then LANES_AT_ONCE=1; fi
     lane_pids=()
     for run_entry in "${runs[@]}"; do
         IFS='|' read -r icd device driver dir filter <<<"$run_entry"
         select_device "$filter"
         mkdir -p "$dir"
-        (
-            compositor_pids=()
-            trap 'report_early_stop "the lanes on this GPU" "$?" "$BASH_COMMAND"; stop_session' EXIT
-            test_device "$icd" "$device" "$driver" "$dir" lanes
-        ) >"$dir/report-lanes.txt" 2>&1 &
+        lanes_of_a_gpu "$icd" "$device" "$driver" "$dir" >"$dir/report-lanes.txt" 2>&1 &
         lane_pids+=("$!")
     done
     for i in "${!lane_pids[@]}"; do
