@@ -200,6 +200,7 @@ keep_work=$keep_logs
 KEEP_FLAG="$WORK/keep"
 compositor_pids=()
 lane_pids=()
+game_beside_its_driver=""
 process_alive() {
     local state
     state=$(ps -o stat= -p "$1" 2>/dev/null) || return 1
@@ -224,6 +225,12 @@ stop_process() {
 
 stop_session() {
     local i pid
+    if [ -n "$game_beside_its_driver" ]; then
+        if ! kill -KILL "$game_beside_its_driver" 2>/dev/null && process_alive "$game_beside_its_driver"; then
+            echo "could not end the game $game_beside_its_driver the stopped run had started" >&2
+        fi
+        game_beside_its_driver=""
+    fi
     for ((i = ${#compositor_pids[@]} - 1; i >= 0; i--)); do
         pid=${compositor_pids[i]}
         stop_process "$pid"
@@ -456,6 +463,7 @@ run() {
     else
         env -i "${vars[@]}" "$@" >"$log.stdout" 2>"$log" &
         game=$!
+        game_beside_its_driver=$game
         while still_running "$game"; do
             if ! still_running "$DRIVER_ENDS_RUN"; then
                 if [ -z "$asked" ]; then asked=$SECONDS; fi
@@ -469,6 +477,7 @@ run() {
             sleep 0.5
         done
         wait "$game" || rc=$?
+        game_beside_its_driver=""
     fi
     echo "$rc" >"$log.rc"
 }
