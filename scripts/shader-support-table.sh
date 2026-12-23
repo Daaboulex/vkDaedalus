@@ -22,7 +22,7 @@ END='<!-- END GENERATED SUPPORT TABLE -->'
 [ -f "$BASELINE" ] || { echo "no corpus baseline at $BASELINE"; exit 1; }
 [ -f "$DOC" ] || { echo "no document at $DOC"; exit 1; }
 
-names() { awk -v v="$1" '$1 == v { print $2 }' "$BASELINE" | LC_ALL=C sort; }
+names() { awk -v v="$1" 'index(" " v " ", " " $1 " ") { print $2 }' "$BASELINE" | LC_ALL=C sort; }
 count() { names "$1" | wc -l; }
 
 section=$(
@@ -33,13 +33,13 @@ section=$(
   printf '| --- | --- | --- |\n'
   printf '| Supported | %s | Compiles, and every module it emits passes `spirv-val`. |\n' "$(count PASS)"
   printf '| Supported, untested | %s | Same, but the compiler raised a warning worth checking in a game. |\n' "$(count WARN)"
-  printf '| Unsupported | %s | Does not compile, or compiles to nothing the layer can run, for the reasons listed below. |\n' "$(count FAIL)"
+  printf '| Unsupported | %s | Does not compile, compiles to nothing the layer can run, or compiles to a module `spirv-val` rejects, for the reasons listed below. |\n' "$(count "FAIL INVALID")"
   printf '\nCompiling to valid SPIR-V is verified for every shader here by the corpus.\n'
   printf 'Rendering correctly is not: that needs the shader run against a real game,\n'
   printf 'and a shader reading depth needs the depth buffer wired to show anything.\n'
   printf '\n### Supported, untested (%s)\n\n' "$(count WARN)"
   names WARN | paste -sd', ' -
-  printf '\n### Unsupported (%s)\n\n' "$(count FAIL)"
+  printf '\n### Unsupported (%s)\n\n' "$(count "FAIL INVALID")"
   while read -r n; do
     case "$n" in
       BX_XIV_ChromakeyPlus)
@@ -50,10 +50,12 @@ section=$(
         printf -- '- `%s` from the dev pack declares no technique, so there is nothing to run; the SweetFX one of the same name is supported.\n' "$n" ;;
       smolbbsoop_HDR_Converter)
         printf -- '- `%s` declares only an empty error technique on an SDR back buffer, the one the corpus compiles for; it is meant for an HDR swapchain.\n' "$n" ;;
+      Azen_Digibloom)
+        printf -- '- `%s` passes a storage image to a function. The compiler gives the parameter an image type without the format the storage has, and `spirv-val` rejects the call for that mismatch.\n' "$n" ;;
       *)
         printf -- '- `%s`\n' "$n" ;;
     esac
-  done < <(names FAIL)
+  done < <(names "FAIL INVALID")
   printf '\n### Supported (%s)\n\n' "$(count PASS)"
   names PASS | paste -sd', ' -
   printf '\n%s\n' "$END"

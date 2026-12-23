@@ -36,15 +36,23 @@ grep -E '^(PASS|WARN|FAIL) ' "$work/report.txt" | awk '{ print $1, $2 }' | sort 
 
 : >"$work/invalid.txt"
 modules=0
+invalid=0
 while IFS= read -r -d '' spv; do
     modules=$((modules + 1))
     if err=$(spirv-val --target-env vulkan1.1 "$spv" 2>&1); then continue; fi
     if grep -q 'No OpEntryPoint instruction was found' <<<"$err"; then continue; fi
+    invalid=$((invalid + 1))
     name=$(basename "$spv" .spv)
-    printf '%s\n' "${name%__*}" >>"$work/invalid.txt"
+    printf '%s\n' "${name%%__E__*}" >>"$work/invalid.txt"
 done < <(find "$work/spv" -name '*.spv' -print0)
 sort -u -o "$work/invalid.txt" "$work/invalid.txt"
-echo "SPIR-V: $(wc -l <"$work/invalid.txt") of $modules emitted modules are invalid" >&2
+echo "SPIR-V: $invalid of $modules emitted modules are invalid, in $(wc -l <"$work/invalid.txt") shader(s)" >&2
+while read -r shader; do
+    if ! awk -v s="$shader" '$2 == s { found = 1 } END { exit found ? 0 : 1 }' "$work/raw-verdicts.txt"; then
+        echo "an invalid module is named for $shader, which has no verdict, so its shader cannot be marked INVALID" >&2
+        exit 1
+    fi
+done <"$work/invalid.txt"
 
 awk 'FILENAME == ARGV[1] { bad[$1] = 1; next } { print ($2 in bad) ? "INVALID " $2 : $0 }' \
     "$work/invalid.txt" "$work/raw-verdicts.txt" | sort
