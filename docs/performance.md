@@ -25,6 +25,13 @@ and `nix run .#study -- show figures.tsv` print one table per GPU.
   are submitted together; the over-wait is how much longer waiting for the whole queue takes than waiting
   on that fence, the time a layer that drained the queue would hold the game back.
 - **Memory of one effect image**: the size of the image an effect renders into at two resolutions.
+- **The present counter**: the per-frame cost with the layer's present counter loaded right below it, against
+  the layer without the counter. The loader's own log first has to show the counter directly below the layer,
+  or no figure is given.
+- **Reading MAKO's status**: with MAKO scaling the game, the layer times each read of MAKO's status file and
+  says how many presents lie between two reads. The figure is the median read in milliseconds, with the
+  shortest and longest in brackets, and that time spread over the presents to the next read, in microseconds
+  per frame. It needs `--mako` and at least five reads that found a status file of the game's swapchain.
 
 ## Frame generation and FPS counters
 

@@ -2547,10 +2547,15 @@ namespace vkBasalt
         if (!makoStatusReadDue(presents) || !makoLayerLoaded() || !device.offload)
             return;
         static const uint64_t startTicks = thisProcessStartTicks();
+        const auto            started    = std::chrono::steady_clock::now();
         const MakoStatusRead  read       = readMakoStatus(makoStatusFolder(makoConfigPath()), static_cast<uint64_t>(getpid()), startTicks,
                                                           swapchain.imageExtent.width, swapchain.imageExtent.height);
         const std::optional<MakoGpuClaim> claim =
             makoGpuClaim(read.ofSwapchain, makoGpusOf(instanceGpusOf(device), device.physicalDevice, effectRegistry.gpuPlan().list));
+        Logger::debug("MAKO's status read and matched in "
+                      + std::to_string(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count())
+                      + " us, " + std::to_string(read.ofSwapchain.size()) + " file(s) of this swapchain, the next read "
+                      + std::to_string(makoStatusPresentInterval) + " presents on");
         if (claim == swapchain.makoGpuClaimLogged)
             return;
         swapchain.makoGpuClaimLogged = claim;

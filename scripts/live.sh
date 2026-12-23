@@ -7082,13 +7082,14 @@ layer_frame_clock() {
 }
 
 frame_cost() {
-    local icd="$1" dir="$2" mode="$3" enable="$4" n="$5" wsi="$6" home="${7:-$2/perf-home}" notice="${8:-never}" tag="${9:-}" size="${10:-}" frames start end why log short=0 long=0
+    local icd="$1" dir="$2" mode="$3" enable="$4" n="$5" wsi="$6" home="${7:-$2/perf-home}" notice="${8:-never}" tag="${9:-}" size="${10:-}" layers="${11:-}"
+    local frames start end why log short=0 long=0
     local -a extent=()
     if [ -n "$size" ]; then extent=(--width "${size%x*}" --height "${size#*x}"); fi
     for frames in "$PERF_FRAMES" "$((PERF_FRAMES * 3))"; do
         log="$dir/perf-$wsi-$enable-$n-$frames$tag.log"
         start=$(date +%s%N)
-        run "$log" "$home" "$icd" "" "$enable" 0 -- env VKDAEDALUS_LAUNCH_NOTICE="$notice" vkcube --c "$frames" --present_mode "$mode" --wsi "$wsi" "${extent[@]}"
+        run "$log" "$home" "$icd" "$layers" "$enable" 0 -- env VKDAEDALUS_LAUNCH_NOTICE="$notice" vkcube --c "$frames" --present_mode "$mode" --wsi "$wsi" "${extent[@]}"
         end=$(date +%s%N)
         if ! why=$(exited_cleanly "$log"); then
             echo "$why"
@@ -7136,6 +7137,59 @@ frame_clock_case() {
     else
         record PASS "$name" "the layer counted one interval fewer than the $frames presents the layer above it timed, and their sums agree within $gap ms (median of 3, limit $limit ms)"
     fi
+}
+
+present_counter_cost() {
+    local icd="$1" dir="$2" mode="$3" name="per-frame cost of the present counter, $native_wsi" n value without=() with=() proof="$2/perf-counter-proof.log" chain
+    local LOG_LEVEL=warn
+    run "$proof" "$dir/perf-home" "$icd" "$BASALT:$COUNTER" 1 0 -- vkcube --c "$PERF_FRAMES" --present_mode "$mode" --wsi "$native_wsi"
+    chain=$(instance_chain_with "$proof" "$COUNTER")
+    if ! counter_below "$chain" "$BASALT"; then
+        record FAIL "$name" "the present counter did not load right below the layer, so the figure would not be its own: ${chain:-no chain holds it}"
+        return
+    fi
+    for n in 1 2 3 4 5; do
+        if ! value=$(frame_cost "$icd" "$dir" "$mode" 1 "$n" "$native_wsi" "$dir/perf-home" never -uncounted "" "$BASALT"); then
+            record FAIL "$name" "a run without the counter: $value"
+            return
+        fi
+        without+=("$value")
+        if ! value=$(frame_cost "$icd" "$dir" "$mode" 1 "$n" "$native_wsi" "$dir/perf-home" never -counted "" "$BASALT:$COUNTER"); then
+            record FAIL "$name" "a run with the counter: $value"
+            return
+        fi
+        with+=("$value")
+    done
+    record MEAS "$name" "$(printf '%s\n' "${with[@]}" | spread) ms/frame with the counter below the layer, $(printf '%s\n' "${without[@]}" | spread) without it, median of 5 at 1800 minus 600 frames (present mode $mode)"
+}
+
+mako_status_cost() {
+    local icd="$1" dir="$2" mode="$3" name="per-frame cost of reading MAKO's status" log="$2/perf-mako-status.log" home="$2/perf-mako-status-home" why reads read_count interval
+    local MAKO_DIR="$2/perf-mako" LOG_LEVEL=debug
+    if [ -z "$mako_manifest" ]; then
+        record SKIP "$name" "$(mako_skip)"
+        return
+    fi
+    rm -rf "${MAKO_DIR:?}"
+    mkdir -p "$MAKO_DIR"
+    cp "$mako_manifest" "$MAKO_DIR/"
+    fresh_home "$home" cas
+    mkdir -p "$home/.config/mako-render"
+    printf '%s\n' 'version = 2' '' '[global]' '' '[[profile]]' 'name = "vkdaedalus default"' 'active_in = "/vkcube"' 'scaling_enabled = true' \
+        'scaling_method = "mako"' 'scaling_factor = 1.5' 'scaling_sharpness = 0.8' >"$home/.config/mako-render/conf.toml"
+    run "$log" "$home" "$icd" "$BASALT:$MAKO" 1 0 -- vkcube --c "$((PERF_FRAMES * 6))" --present_mode "$mode" --wsi xcb --width 1280 --height 720
+    if ! why=$(exited_cleanly "$log"); then
+        record FAIL "$name" "$why"
+        return
+    fi
+    reads=$(sed -n -E "s/.*MAKO's status read and matched in ([0-9]+) us, [1-9][0-9]* file\\(s\\) of this swapchain, the next read [0-9]+ presents on$/\\1/p" "$log")
+    interval=$(sed -n -E "s/.*MAKO's status read and matched in .* the next read ([0-9]+) presents on$/\\1/p" "$log" | sed -n 1p)
+    read_count=$(awk 'NF { n++ } END { print n + 0 }' <<<"$reads")
+    if [ "$read_count" -lt 5 ]; then
+        record FAIL "$name" "the layer read a status file of its swapchain $read_count time(s) in $((PERF_FRAMES * 6)) presents, want at least 5: $(count "MAKO's status read" "$log") read(s) in all"
+        return
+    fi
+    record MEAS "$name" "$(awk '{ printf "%.4f\n", $1 / 1000 }' <<<"$reads" | spread) ms a read with MAKO scaling, one read every $interval presents, so $(sort -n <<<"$reads" | awk -v every="$interval" '{ v[NR] = $1 } END { printf "%.2f", v[int((NR + 1) / 2)] / every }') us/frame"
 }
 
 spread() {
@@ -7258,6 +7312,8 @@ lane_measure() {
         record MEAS "per-frame cost of the launch notice, $native_wsi" "$(printf '%s\n' "${notice[@]}" | spread) ms/frame while it shows, $(printf '%s\n' "${with[@]}" | spread) without it, median of 5 at 1800 minus 600 frames (present mode $mode)$([ "$noticeLeft" -gt 0 ] && echo ", though it left before an info-level run of the same length ended")"
     fi
     default_costs "$icd" "$dir" "$mode"
+    present_counter_cost "$icd" "$dir" "$mode"
+    mako_status_cost "$icd" "$dir" "$mode"
     if bench=$(env VK_DRIVER_FILES="$icd" "${DEVICE_SELECT[@]}" timeout -s KILL "$HANG_SECONDS" queue-wait-bench 2>&1); then
         record MEAS "queue drain vs own fence" "$(tail -1 <<<"$bench")"
     else
