@@ -16,7 +16,7 @@ check's message or a test already says is not repeated here.
 
 - `__RESHADE__` names the ReShade runtime whose behaviour the layer keeps, not the version of the
   compiler it builds.
-- The compiler follows ReShade's main branch.
+- The compiler is the one of the ReShade release the flake pins.
 - The level rises only after every FX-relevant release note up to it is checked against the layer,
   item by item.
 
