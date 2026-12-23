@@ -3751,8 +3751,8 @@ drive_mako() {
     else
         ui_result "$ui_log" FAIL "MAKO: Adaptive replaces the multiplier" "Target $( [ -n "$(ui_line "$map" "##Target")" ] && echo shown || echo missing), Multiplier $( [ -n "$(ui_line "$map" "##Multiplier")" ] && echo shown || echo hidden)"
     fi
-    ui_set_value "$map" "##Target" 90 "$log" || true
-    mako_says "$config" '^target_fps = 90$' "$ui_log" "MAKO: Target" "90 typed into it"
+    ui_set_value "$map" "##Target" 75 "$log" || true
+    mako_says "$config" '^target_fps = 75$' "$ui_log" "MAKO: Target" "75 typed into it"
     ui_click "$map" "Display refresh" 1 "$log" || true
     mako_says "$config" '^adaptive_target_refresh_rate = true$' "$ui_log" "MAKO: Display refresh" "ticked"
     greyed_says "$map" "##Target" 1 "$log" "$ui_log" "MAKO: Display refresh makes Target the fallback" "with Display refresh ticked under gamescope Target is greyed, as MAKO aims at gamescope's refresh"
@@ -3763,7 +3763,7 @@ drive_mako() {
     ui_click "$map" "Stable cadence" 1 "$log" || true
     mako_says "$config" '^adaptive_stable_cadence = false$' "$ui_log" "MAKO: Stable cadence" "unticked"
     ui_click "$map" "Auto base cap" 1 "$log" || true
-    mako_says "$config" '^adaptive_auto_base_fps_cap = true$' "$ui_log" "MAKO: Auto base cap" "ticked in Adaptive"
+    mako_says "$config" '^adaptive_auto_base_fps_cap = false$' "$ui_log" "MAKO: Auto base cap" "unticked in Adaptive"
     ui_hover "$map" "##Target" "$log" || true
     ui_state "$map" mako-03-adaptive "$ui_log" "Adaptive: target, display refresh, max multiplier, real frames and stable cadence in place of the multiplier, and the auto base cap"
     ui_pick "$map" Mode Fixed "$log" || true
