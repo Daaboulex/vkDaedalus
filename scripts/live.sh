@@ -306,7 +306,7 @@ start_x_server() {
     : >"$logs/xwayland.display"
     if [ -s "$logs/xwayland.log" ]; then cat "$logs/xwayland.log" >>"$logs/xwayland.earlier.log"; fi
     env -u DISPLAY XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" WAYLAND_DISPLAY="$PRIVATE_WAYLAND" \
-        Xwayland -displayfd 3 -geometry "$geometry" -nolisten tcp 3>"$logs/xwayland.display" >"$logs/xwayland.log" 2>&1 &
+        Xwayland -displayfd 3 -noreset -geometry "$geometry" -nolisten tcp 3>"$logs/xwayland.display" >"$logs/xwayland.log" 2>&1 &
     x_server_pid=$!
     compositor_pids+=("$x_server_pid")
     until grep -qE '^[0-9]+$' "$logs/xwayland.display" || [ "$tries" -ge 100 ]; do
