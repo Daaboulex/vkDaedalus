@@ -1,8 +1,9 @@
-diff -ruN step17/source/effect_preprocessor.cpp step18/source/effect_preprocessor.cpp
+diff --git a/source/effect_preprocessor.cpp b/source/effect_preprocessor.cpp
+index 5c026df1..13fbf858 100644
 --- a/source/effect_preprocessor.cpp
 +++ b/source/effect_preprocessor.cpp
-@@ -714,35 +714,17 @@
- 	_output += "_Pragma(\"" + pragma + "\")\n";
+@@ -769,35 +769,17 @@ bool reshadefx::preprocessor::parse_pragma()
+ 	return true;
  }
  
 -void reshadefx::preprocessor::parse_include()
@@ -40,7 +41,7 @@ diff -ruN step17/source/effect_preprocessor.cpp step18/source/effect_preprocesso
  	file_path.replace_filename(file_name);
  
  	std::error_code ec;
-@@ -752,12 +734,12 @@
+@@ -807,12 +789,12 @@ void reshadefx::preprocessor::parse_include()
  		// same pack as the file including it wins; failing that the one nearer the top of a search
  		// path wins, because a header sitting deeper is reached by its qualified name.
  		const std::filesystem::path current_path =
@@ -55,7 +56,7 @@ diff -ruN step17/source/effect_preprocessor.cpp step18/source/effect_preprocesso
  		{
  			const std::filesystem::path candidate = include_path / file_name;
  			if (!std::filesystem::exists(candidate, ec))
-@@ -809,12 +791,12 @@
+@@ -864,12 +846,12 @@ void reshadefx::preprocessor::parse_include()
  			return false;
  		};
  
@@ -70,7 +71,7 @@ diff -ruN step17/source/effect_preprocessor.cpp step18/source/effect_preprocesso
  				if (try_case_insensitive((include_path / file_name).parent_path()))
  					break;
  
-@@ -824,17 +806,44 @@
+@@ -879,19 +861,44 @@ void reshadefx::preprocessor::parse_include()
  		if (!std::filesystem::exists(file_path, ec) && file_name.has_parent_path())
  		{
  			const std::filesystem::path bare_name = file_name.filename();
@@ -87,7 +88,9 @@ diff -ruN step17/source/effect_preprocessor.cpp step18/source/effect_preprocesso
  		}
  	}
  
-+	return file_path;
+ 	// Normalize path, so that the same file is identified by the same name regardless of how it was found (e.g. for "#pragma once" and the recursion check below)
+-	file_path = file_path.lexically_normal();
++	return file_path.lexically_normal();
 +}
 +
 +void reshadefx::preprocessor::parse_include()
@@ -113,11 +116,10 @@ diff -ruN step17/source/effect_preprocessor.cpp step18/source/effect_preprocesso
 +	const std::string include_name = _token.literal_as_string;
 +	const std::filesystem::path file_path = resolve_include(std::filesystem::u8path(_output_location.source), include_name, _include_paths);
 +	_include_resolutions.push_back({ _output_location.source, include_name, file_path.u8string() });
-+
+ 
  	const std::string file_path_string = file_path.u8string();
  
- 	// Detect recursive include and abort to avoid infinite loop
-@@ -854,7 +863,7 @@
+@@ -912,7 +919,7 @@ void reshadefx::preprocessor::parse_include()
  	else
  	{
  		if (!read_file(file_path, input))
@@ -126,7 +128,7 @@ diff -ruN step17/source/effect_preprocessor.cpp step18/source/effect_preprocesso
  
  		_file_cache.emplace(file_path_string, input);
  	}
-@@ -1022,19 +1031,15 @@
+@@ -1092,19 +1099,15 @@ bool reshadefx::preprocessor::evaluate_expression()
  				if (!expect(tokenid::string_literal))
  					return false;
  
@@ -148,15 +150,17 @@ diff -ruN step17/source/effect_preprocessor.cpp step18/source/effect_preprocesso
  
 +				std::error_code ec;
  				rpn[rpn_index++] = { std::filesystem::exists(file_path, ec) ? 1 : 0, false };
- 				continue;
- 			}
-diff -ruN step17/source/effect_preprocessor.hpp step18/source/effect_preprocessor.hpp
+ 				// This evaluates to a value, so a following '+' or '-' is a binary operator
+ 				previous_token = tokenid::int_literal;
+diff --git a/source/effect_preprocessor.hpp b/source/effect_preprocessor.hpp
+index 36582833..56efb7a7 100644
 --- a/source/effect_preprocessor.hpp
 +++ b/source/effect_preprocessor.hpp
-@@ -85,6 +85,26 @@
+@@ -84,6 +84,26 @@ namespace reshadefx
+ 		/// </summary>
  		std::vector<std::filesystem::path> included_files() const;
  
- 		/// <summary>
++		/// <summary>
 +		/// One #include as it was resolved: the file that wrote it, the name it wrote, and the path it led to.
 +		/// </summary>
 +		struct include_resolution
@@ -176,11 +180,10 @@ diff -ruN step17/source/effect_preprocessor.hpp step18/source/effect_preprocesso
 +		/// </summary>
 +		const std::vector<include_resolution> &include_resolutions() const { return _include_resolutions; }
 +
-+		/// <summary>
+ 		/// <summary>
  		/// Gets a list of all defines that were used in #ifdef and #ifndef lines.
  		/// </summary>
- 		std::vector<std::pair<std::string, std::string>> used_macro_definitions() const;
-@@ -154,5 +174,6 @@
+@@ -154,5 +174,6 @@ namespace reshadefx
  
  		std::vector<std::filesystem::path> _include_paths;
  		std::unordered_map<std::string, std::string> _file_cache;

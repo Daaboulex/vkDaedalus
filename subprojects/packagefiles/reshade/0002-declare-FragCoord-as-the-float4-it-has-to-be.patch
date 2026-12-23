@@ -1,0 +1,33 @@
+diff --git a/source/effect_codegen_spirv.cpp b/source/effect_codegen_spirv.cpp
+index 8373fb93..f3431826 100644
+--- a/source/effect_codegen_spirv.cpp
++++ b/source/effect_codegen_spirv.cpp
+@@ -1291,6 +1291,16 @@ private:
+ 					else
+ 					{
+ 						assert(a == 0); // Built-in variables cannot be arrays
++
++						// FragCoord is a four-component float whatever the shader declared it as, and
++						// decorating a narrower variable with it is invalid. Declare the real thing and
++						// narrow afterwards.
++						if (builtin == spv::BuiltInFragCoord)
++						{
++							register_type.base = type::t_float;
++							register_type.rows = 4;
++							register_type.cols = 1;
++						}
+ 					}
+ 
+ 					// Extract the semantic index from the semantic name (e.g. 2 for "TEXCOORD2")
+@@ -1380,6 +1390,11 @@ private:
+ 
+ 							expression register_exp;
+ 							register_exp.reset_to_lvalue({}, it->second, register_type);
++							if (in && builtin == spv::BuiltInFragCoord && element_exp.type.rows < register_type.rows)
++							{
++								signed char narrowed[4] = { 0, 1, 2, 3 };
++								register_exp.add_swizzle_access(narrowed, element_exp.type.rows);
++							}
+ 
+ 							expression &target_exp = in ? element_exp : register_exp;
+ 							expression &source_exp = in ? register_exp : element_exp;

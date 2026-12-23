@@ -43,22 +43,22 @@ namespace vkBasalt
 
         std::atomic<int> mouseReaders{0};
 
-        const reshadefx::annotation* annotationNamed(const reshadefx::uniform& uniform, const char* name)
+        const reshadefx::effect::annotation* annotationNamed(const reshadefx::effect::uniform& uniform, const char* name)
         {
             const auto it = std::find_if(uniform.annotations.begin(), uniform.annotations.end(), [&](const auto& a) { return a.name == name; });
             return it == uniform.annotations.end() ? nullptr : &*it;
         }
 
-        std::string annotationText(const reshadefx::uniform& uniform, const char* name)
+        std::string annotationText(const reshadefx::effect::uniform& uniform, const char* name)
         {
-            const reshadefx::annotation* a = annotationNamed(uniform, name);
+            const reshadefx::effect::annotation* a = annotationNamed(uniform, name);
             return a != nullptr && a->type.base == reshadefx::type::t_string ? a->value.string_data : std::string();
         }
 
-        KeyMode modeOf(const reshadefx::uniform& uniform)
+        KeyMode modeOf(const reshadefx::effect::uniform& uniform)
         {
             const std::string            mode   = annotationText(uniform, "mode");
-            const reshadefx::annotation* toggle = annotationNamed(uniform, "toggle");
+            const reshadefx::effect::annotation* toggle = annotationNamed(uniform, "toggle");
             const bool toggleSet = toggle != nullptr && toggle->type.base != reshadefx::type::t_string
                                    && (toggle->type.is_floating_point() ? toggle->value.as_float[0] != 0.0f : toggle->value.as_int[0] != 0);
             if (mode == "toggle" || toggleSet)
@@ -67,7 +67,7 @@ namespace vkBasalt
         }
     }
 
-    void enumerateReshadeUniforms(reshadefx::effect_module module)
+    void enumerateReshadeUniforms(reshadefx::effect::effect_module module)
     {
         for (auto& uniform : module.uniforms)
         {
@@ -83,7 +83,7 @@ namespace vkBasalt
         }
     }
 
-    InstanceUniformStorage::Slot& InstanceUniformStorage::slotFor(const reshadefx::uniform& uniform)
+    InstanceUniformStorage::Slot& InstanceUniformStorage::slotFor(const reshadefx::effect::uniform& uniform)
     {
         const auto [it, made] = slots.try_emplace(uniform.name);
         if (made && uniform.has_initializer_value && !uniform.type.is_array())
@@ -108,16 +108,16 @@ namespace vkBasalt
         return it == sources.end() ? std::nullopt : std::optional(it->second);
     }
 
-    std::vector<std::shared_ptr<ReshadeUniform>> createReshadeUniforms(const reshadefx::effect_module& module, EffectRegistry* effectRegistry,
+    std::vector<std::shared_ptr<ReshadeUniform>> createReshadeUniforms(const reshadefx::effect::effect_module& module, EffectRegistry* effectRegistry,
                                                                        const std::string& effectName, bool liveUniforms,
                                                                        InstanceUniformStorage& storage)
     {
         std::vector<std::string> names;
-        for (const reshadefx::uniform& uniform : module.uniforms)
+        for (const reshadefx::effect::uniform& uniform : module.uniforms)
             names.push_back(uniform.name);
 
         std::vector<std::shared_ptr<ReshadeUniform>> uniforms;
-        for (const reshadefx::uniform& uniform : module.uniforms)
+        for (const reshadefx::effect::uniform& uniform : module.uniforms)
         {
             const std::string source = annotationText(uniform, "source");
             if (source.empty())
@@ -138,7 +138,7 @@ namespace vkBasalt
         return uniforms;
     }
 
-    ParameterUniform::ParameterUniform(reshadefx::uniform uniformInfo, EffectRegistry* effectRegistry, std::string effectName)
+    ParameterUniform::ParameterUniform(reshadefx::effect::uniform uniformInfo, EffectRegistry* effectRegistry, std::string effectName)
         : ReshadeUniform(std::move(uniformInfo)), effectRegistry(effectRegistry), effectName(std::move(effectName))
     {
     }
@@ -197,7 +197,7 @@ namespace vkBasalt
         sharedMouse.current = now;
     }
 
-    SourceUniform::SourceUniform(reshadefx::uniform uniformInfo, UniformSource source, InstanceUniformStorage::Slot& slot,
+    SourceUniform::SourceUniform(reshadefx::effect::uniform uniformInfo, UniformSource source, InstanceUniformStorage::Slot& slot,
                                  EffectRegistry* effectRegistry, std::string instance, std::vector<std::string> uniformNames)
         : ReshadeUniform(std::move(uniformInfo)), source(source), slot(slot), effectRegistry(effectRegistry), instance(std::move(instance)),
           uniformNames(std::move(uniformNames)), mode(modeOf(this->uniformInfo))
@@ -223,7 +223,7 @@ namespace vkBasalt
 
     float SourceUniform::annotationFloat(const char* name, size_t component, float otherwise) const
     {
-        const reshadefx::annotation* a = annotationNamed(uniformInfo, name);
+        const reshadefx::effect::annotation* a = annotationNamed(uniformInfo, name);
         if (a == nullptr || a->type.base == reshadefx::type::t_string)
             return otherwise;
         return a->type.is_floating_point() ? a->value.as_float[component] : static_cast<float>(a->value.as_int[component]);
@@ -231,7 +231,7 @@ namespace vkBasalt
 
     int SourceUniform::annotationInt(const char* name, int otherwise) const
     {
-        const reshadefx::annotation* a = annotationNamed(uniformInfo, name);
+        const reshadefx::effect::annotation* a = annotationNamed(uniformInfo, name);
         if (a == nullptr || a->type.base == reshadefx::type::t_string)
             return otherwise;
         return a->type.is_floating_point() ? static_cast<int>(a->value.as_float[0]) : a->value.as_int[0];

@@ -12,16 +12,16 @@
 
 namespace vkBasalt
 {
-    inline bool hasReshadeTextureAnnotation(const reshadefx::texture& texture,
+    inline bool hasReshadeTextureAnnotation(const reshadefx::effect::texture& texture,
                                             std::string_view name)
     {
         return std::any_of(texture.annotations.begin(), texture.annotations.end(),
-                           [name](const reshadefx::annotation& annotation) {
+                           [name](const reshadefx::effect::annotation& annotation) {
                                return annotation.name == name;
                            });
     }
 
-    inline bool isGeneratedSharedReshadeTexture(const reshadefx::texture& texture)
+    inline bool isGeneratedSharedReshadeTexture(const reshadefx::effect::texture& texture)
     {
         return texture.semantic.empty() && !hasReshadeTextureAnnotation(texture, "source");
     }

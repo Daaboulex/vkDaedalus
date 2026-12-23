@@ -161,7 +161,7 @@ static TestResult testShader(
             return result;
         }
 
-        const reshadefx::effect_module& module = compiled->module;
+        const reshadefx::effect::effect_module& module = compiled->module;
         if (g_requireLiveUniforms
             && (module.uniforms.empty() || !module.spec_constants.empty()
                 || module.total_uniform_size == 0))

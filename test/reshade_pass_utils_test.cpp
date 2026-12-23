@@ -7,17 +7,17 @@ using namespace vkBasalt;
 
 int main()
 {
-    reshadefx::pass compute;
+    reshadefx::effect::pass compute;
     compute.cs_entry_point = "Compute";
 
-    reshadefx::pass backbuffer;
+    reshadefx::effect::pass backbuffer;
     backbuffer.vs_entry_point = "VS";
     backbuffer.ps_entry_point = "PS";
 
-    reshadefx::pass auxiliary = backbuffer;
+    reshadefx::effect::pass auxiliary = backbuffer;
     auxiliary.render_target_names[0] = "AuxiliaryTexture";
 
-    reshadefx::technique technique;
+    reshadefx::effect::technique technique;
     technique.passes = {compute, compute, compute, compute, compute, backbuffer, auxiliary};
 
     if (writesReshadeBackBuffer(compute))

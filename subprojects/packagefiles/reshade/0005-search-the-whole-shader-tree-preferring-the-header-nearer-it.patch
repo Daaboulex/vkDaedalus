@@ -1,7 +1,8 @@
-diff -ruN step7/source/effect_preprocessor.cpp step8/source/effect_preprocessor.cpp
+diff --git a/source/effect_preprocessor.cpp b/source/effect_preprocessor.cpp
+index 9b2ea168..5c026df1 100644
 --- a/source/effect_preprocessor.cpp
 +++ b/source/effect_preprocessor.cpp
-@@ -748,12 +748,14 @@
+@@ -803,12 +803,14 @@ void reshadefx::preprocessor::parse_include()
  	std::error_code ec;
  	if (!std::filesystem::exists(file_path, ec))
  	{
@@ -18,7 +19,7 @@ diff -ruN step7/source/effect_preprocessor.cpp step8/source/effect_preprocessor.
  
  		for (const std::filesystem::path &include_path : _include_paths)
  		{
-@@ -768,10 +770,14 @@
+@@ -823,10 +825,14 @@ void reshadefx::preprocessor::parse_include()
  					a != absolute_candidate.end() && b != current_path.end() && *a == *b; ++a, ++b)
  				++shared;
  

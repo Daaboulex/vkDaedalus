@@ -4,19 +4,19 @@
 #include <string>
 
 #include "reshade/effect_codegen.hpp"
+#include "reshade/effect_parser.hpp"
 #include "reshade/effect_preprocessor.hpp"
 #include "reshade_fx_version.hpp"
 
 namespace vkBasalt
 {
-    inline reshadefx::codegen* createLayerSpirvCodegen(bool uniformsToSpecConstants, bool relaxMinPrecision)
+    inline void setLayerSpirvCodegen(reshadefx::parser& parser, bool uniformsToSpecConstants, bool relaxMinPrecision)
     {
         const bool vulkanSemantics  = true;
         const bool debugInfo        = true;
         const bool enable16BitTypes = false;
         const bool flipVertexY      = true;
-        return reshadefx::create_codegen_spirv(
-            vulkanSemantics, debugInfo, uniformsToSpecConstants, enable16BitTypes, flipVertexY, relaxMinPrecision);
+        parser.set_codegen_spirv(vulkanSemantics, debugInfo, uniformsToSpecConstants, enable16BitTypes, flipVertexY, relaxMinPrecision);
     }
 
     inline void addReshadeBaseMacros(reshadefx::preprocessor& pp, bool liveUniforms)

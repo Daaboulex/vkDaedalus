@@ -168,7 +168,7 @@ namespace vkBasalt
         std::string                           effectName;
         std::string                           effectPath;
         std::vector<PreprocessorDefinition>   customPreprocessorDefs;
-        reshadefx::effect_module                     module;
+        reshadefx::effect::effect_module                     module;
 
         std::vector<VkDeviceMemory>           textureMemory;
 
@@ -193,11 +193,11 @@ namespace vkBasalt
 
         void          createReshadeModule();
         void          destroyResources() noexcept;
-        VkFormat      convertReshadeFormat(reshadefx::texture_format texFormat);
-        VkCompareOp   convertReshadeCompareOp(reshadefx::stencil_func compareOp);
-        VkStencilOp   convertReshadeStencilOp(reshadefx::stencil_op stencilOp);
-        VkBlendOp     convertReshadeBlendOp(reshadefx::blend_op blendOp);
-        VkBlendFactor convertReshadeBlendFactor(reshadefx::blend_factor blendFactor);
+        VkFormat      convertReshadeFormat(reshadefx::effect::texture_format texFormat);
+        VkCompareOp   convertReshadeCompareOp(reshadefx::effect::stencil_func compareOp);
+        VkStencilOp   convertReshadeStencilOp(reshadefx::effect::stencil_op stencilOp);
+        VkBlendOp     convertReshadeBlendOp(reshadefx::effect::blend_op blendOp);
+        VkBlendFactor convertReshadeBlendFactor(reshadefx::effect::blend_factor blendFactor);
         bool          resourcesDestroyed = false;
     };
 }

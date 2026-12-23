@@ -1,0 +1,13 @@
+diff --git a/source/effect_parser_exp.cpp b/source/effect_parser_exp.cpp
+index 47e1660c..967b7350 100644
+--- a/source/effect_parser_exp.cpp
++++ b/source/effect_parser_exp.cpp
+@@ -1731,7 +1731,7 @@ bool reshadefx::parser::parse_expression_multary(expression &lhs_exp, unsigned i
+ 			_codegen->set_block(condition_block);
+ #else
+ 			// The conditional operator instruction expects the condition to be a boolean type (with the dimension of the result if that is a vector)
+-			lhs_exp.add_cast_operation({ type::t_bool, type.is_matrix() ? 1 : type.rows, 1 });
++			lhs_exp.add_cast_operation({ type::t_bool, static_cast<uint32_t>(type.is_matrix() ? 1 : type.rows), 1 });
+ #endif
+ 			true_exp.add_cast_operation(type);
+ 			false_exp.add_cast_operation(type);

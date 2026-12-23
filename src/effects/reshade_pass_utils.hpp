@@ -11,12 +11,12 @@
 
 namespace vkBasalt
 {
-    inline bool writesReshadeBackBuffer(const reshadefx::pass& pass)
+    inline bool writesReshadeBackBuffer(const reshadefx::effect::pass& pass)
     {
         return pass.cs_entry_point.empty() && pass.render_target_names[0].empty();
     }
 
-    inline std::size_t countReshadeBackBufferWrites(const reshadefx::technique& technique)
+    inline std::size_t countReshadeBackBufferWrites(const reshadefx::effect::technique& technique)
     {
         std::size_t count = 0;
         for (const auto& pass : technique.passes)

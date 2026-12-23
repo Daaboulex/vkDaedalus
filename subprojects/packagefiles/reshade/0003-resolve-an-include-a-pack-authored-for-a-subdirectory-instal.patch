@@ -1,7 +1,8 @@
-diff -ruN step4/source/effect_preprocessor.cpp step5/source/effect_preprocessor.cpp
+diff --git a/source/effect_preprocessor.cpp b/source/effect_preprocessor.cpp
+index 070023cd..f3544d7c 100644
 --- a/source/effect_preprocessor.cpp
 +++ b/source/effect_preprocessor.cpp
-@@ -783,6 +783,22 @@
+@@ -838,6 +838,22 @@ void reshadefx::preprocessor::parse_include()
  			for (const std::filesystem::path &include_path : _include_paths)
  				if (try_case_insensitive((include_path / file_name).parent_path()))
  					break;
@@ -23,4 +24,4 @@ diff -ruN step4/source/effect_preprocessor.cpp step5/source/effect_preprocessor.
 +		}
  	}
  
- 	const std::string file_path_string = file_path.u8string();
+ 	// Normalize path, so that the same file is identified by the same name regardless of how it was found (e.g. for "#pragma once" and the recursion check below)

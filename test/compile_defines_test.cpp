@@ -81,13 +81,13 @@ int main()
            "the HDR10 swapchain is ReShade's r10g10b10a2_unorm");
     expect(defineValue(VK_FORMAT_R16G16B16A16_SFLOAT, VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT, "BUFFER_COLOR_FORMAT") == number(reshade::api::format::r16g16b16a16_float),
            "the scRGB swapchain is ReShade's r16g16b16a16_float");
-    expect(defineValue(VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR, "BUFFER_COLOR_FORMAT") == std::to_string(static_cast<uint32_t>(reshadefx::texture_format::rgba8)),
+    expect(defineValue(VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR, "BUFFER_COLOR_FORMAT") == std::to_string(static_cast<uint32_t>(reshadefx::effect::texture_format::rgba8)),
            "on an RGBA back buffer, Format = BUFFER_COLOR_FORMAT names the RGBA8 texture format, as ReShade folds formats for");
-    for (const reshadefx::texture_format named : {reshadefx::texture_format::r8, reshadefx::texture_format::r16, reshadefx::texture_format::r16f, reshadefx::texture_format::r32f,
-                                                reshadefx::texture_format::r32u, reshadefx::texture_format::r32i, reshadefx::texture_format::rg8, reshadefx::texture_format::rg16,
-                                                reshadefx::texture_format::rg16f, reshadefx::texture_format::rg32f, reshadefx::texture_format::rgba8, reshadefx::texture_format::rgba16,
-                                                reshadefx::texture_format::rgba16f, reshadefx::texture_format::rgba32f, reshadefx::texture_format::rgba32u, reshadefx::texture_format::rgba32i,
-                                                reshadefx::texture_format::rgb10a2, reshadefx::texture_format::rg11b10f})
+    for (const reshadefx::effect::texture_format named : {reshadefx::effect::texture_format::r8, reshadefx::effect::texture_format::r16, reshadefx::effect::texture_format::r16f, reshadefx::effect::texture_format::r32f,
+                                                reshadefx::effect::texture_format::r32u, reshadefx::effect::texture_format::r32i, reshadefx::effect::texture_format::rg8, reshadefx::effect::texture_format::rg16,
+                                                reshadefx::effect::texture_format::rg16f, reshadefx::effect::texture_format::rg32f, reshadefx::effect::texture_format::rgba8, reshadefx::effect::texture_format::rgba16,
+                                                reshadefx::effect::texture_format::rgba16f, reshadefx::effect::texture_format::rgba32f, reshadefx::effect::texture_format::rgba32u, reshadefx::effect::texture_format::rgba32i,
+                                                reshadefx::effect::texture_format::rgb10a2, reshadefx::effect::texture_format::rg11b10f})
         expect(vulkanFormatOf(static_cast<reshade::api::format>(named)) != VK_FORMAT_UNDEFINED, "every texture format an effect can name has a Vulkan format");
     expect(vulkanFormatOf(static_cast<reshade::api::format>(std::stoul(defineValue(VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR, "BUFFER_COLOR_FORMAT"))))
                == VK_FORMAT_B8G8R8A8_UNORM,

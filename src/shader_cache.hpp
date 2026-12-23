@@ -23,7 +23,7 @@ namespace vkBasalt
 
     struct CompiledReshadeEffect
     {
-        reshadefx::effect_module module;
+        reshadefx::effect::effect_module module;
         std::map<std::string, std::vector<uint32_t>> entryPointSpirv;
         std::vector<std::pair<std::string, uint64_t>> includedFiles;
         std::vector<IncludeResolution> includeResolutions;
@@ -39,7 +39,7 @@ namespace vkBasalt
         {
             if (technique >= module.techniques.size())
                 return false;
-            for (const reshadefx::pass& pass : module.techniques[technique].passes)
+            for (const reshadefx::effect::pass& pass : module.techniques[technique].passes)
                 for (const std::string* entryPoint : {&pass.vs_entry_point, &pass.ps_entry_point, &pass.cs_entry_point})
                     if (!entryPoint->empty() && depthEntryPoints.count(*entryPoint) != 0)
                         return true;

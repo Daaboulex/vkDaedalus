@@ -19,9 +19,9 @@ namespace
         return type;
     }
 
-    reshadefx::uniform floatUniform(uint32_t offset, unsigned rows)
+    reshadefx::effect::uniform floatUniform(uint32_t offset, unsigned rows)
     {
-        reshadefx::uniform u;
+        reshadefx::effect::uniform u;
         u.name        = "test";
         u.offset      = offset;
         u.size        = rows * 4;

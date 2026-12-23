@@ -194,18 +194,16 @@ namespace vkBasalt
             w.u32(t.cols);
             w.u32(t.qualifiers);
             w.i32(t.array_length);
-            w.u32(t.struct_definition);
         }
 
         reshadefx::type getType(Reader& r)
         {
-            reshadefx::type t;
+            reshadefx::type t = {};
             t.base = (reshadefx::type::datatype)r.u8();
             t.rows = r.u32();
             t.cols = r.u32();
             t.qualifiers = r.u32();
             t.array_length = r.i32();
-            t.struct_definition = r.u32();
             return t;
         }
 
@@ -230,7 +228,7 @@ namespace vkBasalt
             return c;
         }
 
-        void putAnnotations(Writer& w, const std::vector<reshadefx::annotation>& v)
+        void putAnnotations(Writer& w, const std::vector<reshadefx::effect::annotation>& v)
         {
             w.u32((uint32_t)v.size());
             for (const auto& a : v)
@@ -241,10 +239,10 @@ namespace vkBasalt
             }
         }
 
-        std::vector<reshadefx::annotation> getAnnotations(Reader& r)
+        std::vector<reshadefx::effect::annotation> getAnnotations(Reader& r)
         {
             uint32_t n = r.count();
-            std::vector<reshadefx::annotation> v(n);
+            std::vector<reshadefx::effect::annotation> v(n);
             for (uint32_t i = 0; i < n; i++)
             {
                 v[i].type = getType(r);
@@ -254,7 +252,7 @@ namespace vkBasalt
             return v;
         }
 
-        void putModule(Writer& w, const reshadefx::effect_module& m)
+        void putModule(Writer& w, const reshadefx::effect::effect_module& m)
         {
 
             w.u32((uint32_t)m.entry_points.size());
@@ -267,7 +265,6 @@ namespace vkBasalt
             w.u32((uint32_t)m.textures.size());
             for (const auto& t : m.textures)
             {
-                w.u32(t.id);
                 w.str(t.name);
                 w.str(t.semantic);
                 w.str(t.unique_name);
@@ -287,7 +284,6 @@ namespace vkBasalt
             for (const auto& s : m.samplers)
             {
                 putType(w, s.type);
-                w.u32(s.id);
                 w.str(s.name);
                 w.str(s.unique_name);
                 w.str(s.texture_name);
@@ -306,14 +302,13 @@ namespace vkBasalt
             for (const auto& s : m.storages)
             {
                 putType(w, s.type);
-                w.u32(s.id);
                 w.str(s.name);
                 w.str(s.unique_name);
                 w.str(s.texture_name);
                 w.u32(s.level);
             }
 
-            auto putUniforms = [&](const std::vector<reshadefx::uniform>& v) {
+            auto putUniforms = [&](const std::vector<reshadefx::effect::uniform>& v) {
                 w.u32((uint32_t)v.size());
                 for (const auto& u : v)
                 {
@@ -372,9 +367,9 @@ namespace vkBasalt
             w.u32(m.total_uniform_size);
         }
 
-        reshadefx::effect_module getModule(Reader& r)
+        reshadefx::effect::effect_module getModule(Reader& r)
         {
-            reshadefx::effect_module m;
+            reshadefx::effect::effect_module m;
 
             uint32_t n = r.count();
             m.entry_points.resize(n);
@@ -388,7 +383,6 @@ namespace vkBasalt
             m.textures.resize(n);
             for (auto& t : m.textures)
             {
-                t.id = r.u32();
                 t.name = r.str();
                 t.semantic = r.str();
                 t.unique_name = r.str();
@@ -397,8 +391,8 @@ namespace vkBasalt
                 t.height = r.u32();
                 t.depth = (uint16_t)r.u32();
                 t.levels = (uint16_t)r.u32();
-                t.type = (reshadefx::texture_type)r.u8();
-                t.format = (reshadefx::texture_format)r.u32();
+                t.type = (reshadefx::effect::texture_type)r.u8();
+                t.format = (reshadefx::effect::texture_format)r.u32();
                 t.render_target = r.u8() != 0;
                 t.storage_access = r.u8() != 0;
                 t.semantic_binding = r.u32();
@@ -409,15 +403,14 @@ namespace vkBasalt
             for (auto& s : m.samplers)
             {
                 s.type = getType(r);
-                s.id = r.u32();
                 s.name = r.str();
                 s.unique_name = r.str();
                 s.texture_name = r.str();
                 s.annotations = getAnnotations(r);
-                s.filter = (reshadefx::filter_mode)r.u32();
-                s.address_u = (reshadefx::texture_address_mode)r.u32();
-                s.address_v = (reshadefx::texture_address_mode)r.u32();
-                s.address_w = (reshadefx::texture_address_mode)r.u32();
+                s.filter = (reshadefx::effect::filter_mode)r.u32();
+                s.address_u = (reshadefx::effect::texture_address_mode)r.u32();
+                s.address_v = (reshadefx::effect::texture_address_mode)r.u32();
+                s.address_w = (reshadefx::effect::texture_address_mode)r.u32();
                 s.min_lod = r.f32();
                 s.max_lod = r.f32();
                 s.lod_bias = r.f32();
@@ -429,14 +422,13 @@ namespace vkBasalt
             for (auto& s : m.storages)
             {
                 s.type = getType(r);
-                s.id = r.u32();
                 s.name = r.str();
                 s.unique_name = r.str();
                 s.texture_name = r.str();
                 s.level = (uint16_t)r.u32();
             }
 
-            auto getUniforms = [&](std::vector<reshadefx::uniform>& v) {
+            auto getUniforms = [&](std::vector<reshadefx::effect::uniform>& v) {
                 uint32_t k = r.count();
                 v.resize(k);
                 for (auto& u : v)
@@ -476,19 +468,19 @@ namespace vkBasalt
                     p.render_target_write_mask[0] = r.u8();
                     p.stencil_read_mask = r.u8();
                     p.stencil_write_mask = r.u8();
-                    p.color_blend_op[0] = (reshadefx::blend_op)r.u8();
-                    p.alpha_blend_op[0] = (reshadefx::blend_op)r.u8();
-                    p.source_color_blend_factor[0] = (reshadefx::blend_factor)r.u8();
-                    p.dest_color_blend_factor[0] = (reshadefx::blend_factor)r.u8();
-                    p.source_alpha_blend_factor[0] = (reshadefx::blend_factor)r.u8();
-                    p.dest_alpha_blend_factor[0] = (reshadefx::blend_factor)r.u8();
-                    p.stencil_comparison_func = (reshadefx::stencil_func)r.u8();
+                    p.color_blend_op[0] = (reshadefx::effect::blend_op)r.u8();
+                    p.alpha_blend_op[0] = (reshadefx::effect::blend_op)r.u8();
+                    p.source_color_blend_factor[0] = (reshadefx::effect::blend_factor)r.u8();
+                    p.dest_color_blend_factor[0] = (reshadefx::effect::blend_factor)r.u8();
+                    p.source_alpha_blend_factor[0] = (reshadefx::effect::blend_factor)r.u8();
+                    p.dest_alpha_blend_factor[0] = (reshadefx::effect::blend_factor)r.u8();
+                    p.stencil_comparison_func = (reshadefx::effect::stencil_func)r.u8();
                     p.stencil_reference_value = r.u32();
-                    p.stencil_pass_op = (reshadefx::stencil_op)r.u8();
-                    p.stencil_fail_op = (reshadefx::stencil_op)r.u8();
-                    p.stencil_depth_fail_op = (reshadefx::stencil_op)r.u8();
+                    p.stencil_pass_op = (reshadefx::effect::stencil_op)r.u8();
+                    p.stencil_fail_op = (reshadefx::effect::stencil_op)r.u8();
+                    p.stencil_depth_fail_op = (reshadefx::effect::stencil_op)r.u8();
                     p.num_vertices = r.u32();
-                    p.topology = (reshadefx::primitive_topology)r.u8();
+                    p.topology = (reshadefx::effect::primitive_topology)r.u8();
                     p.viewport_width = r.u32();
                     p.viewport_height = r.u32();
                     p.viewport_dispatch_z = r.u32();
@@ -501,36 +493,36 @@ namespace vkBasalt
 
         std::string entryInconsistency(const CompiledReshadeEffect& e)
         {
-            const reshadefx::effect_module& m = e.module;
+            const reshadefx::effect::effect_module& m = e.module;
             if (m.techniques.empty())
                 return "the effect has no technique";
             if (e.entryPointSpirv.empty())
                 return "the effect has no SPIR-V";
-            for (const reshadefx::uniform& u : m.uniforms)
+            for (const reshadefx::effect::uniform& u : m.uniforms)
             {
                 if (u.offset > m.total_uniform_size || u.size > m.total_uniform_size - u.offset)
                     return "uniform " + u.name + " lies outside the uniform block";
             }
 
             const auto isTexture = [&](const std::string& name) {
-                return std::any_of(m.textures.begin(), m.textures.end(), [&](const reshadefx::texture& t) { return t.unique_name == name; });
+                return std::any_of(m.textures.begin(), m.textures.end(), [&](const reshadefx::effect::texture& t) { return t.unique_name == name; });
             };
-            for (const reshadefx::sampler& s : m.samplers)
+            for (const reshadefx::effect::sampler& s : m.samplers)
             {
                 if (!isTexture(s.texture_name))
                     return "sampler " + s.unique_name + " samples " + s.texture_name + ", which is not a texture";
             }
-            for (const reshadefx::storage& s : m.storages)
+            for (const reshadefx::effect::storage& s : m.storages)
             {
                 if (!isTexture(s.texture_name))
                     return "storage " + s.unique_name + " writes " + s.texture_name + ", which is not a texture";
             }
 
-            for (const reshadefx::technique& t : m.techniques)
+            for (const reshadefx::effect::technique& t : m.techniques)
             {
                 for (size_t p = 0; p < t.passes.size(); p++)
                 {
-                    const reshadefx::pass& pass  = t.passes[p];
+                    const reshadefx::effect::pass& pass  = t.passes[p];
                     const std::string      where = "pass " + std::to_string(p) + " of technique " + t.name;
                     if (pass.cs_entry_point.empty() && (pass.vs_entry_point.empty() || pass.ps_entry_point.empty()))
                         return where + " has neither a compute shader nor a vertex and a pixel shader";
@@ -768,8 +760,38 @@ namespace vkBasalt
     constexpr uint32_t spvOpInBoundsAccessChain = 66;
     constexpr uint32_t spvOpPtrAccessChain = 67;
     constexpr uint32_t spvOpCopyObject   = 83;
+    constexpr uint32_t spvOpDecorate     = 71;
+    constexpr uint32_t spvDecorationBinding = 33;
+    constexpr uint32_t spvDecorationDescriptorSet = 34;
+    constexpr uint32_t samplerDescriptorSet = 1;
 
-    static std::set<std::string> depthReadingEntryPoints(const reshadefx::effect_module&                       module,
+    static uint32_t samplerVariableId(uint32_t samplerIndex, const std::vector<uint32_t>& code)
+    {
+        std::set<uint32_t> inSamplerSet;
+        std::set<uint32_t> atBinding;
+        size_t i = 5;
+        while (i < code.size())
+        {
+            const uint32_t wc = code[i] >> 16;
+            const uint32_t op = code[i] & 0xFFFF;
+            if (wc == 0)
+                break;
+            if (op == spvOpDecorate && wc >= 4 && (i + 3) < code.size())
+            {
+                if (code[i + 2] == spvDecorationDescriptorSet && code[i + 3] == samplerDescriptorSet)
+                    inSamplerSet.insert(code[i + 1]);
+                if (code[i + 2] == spvDecorationBinding && code[i + 3] == samplerIndex)
+                    atBinding.insert(code[i + 1]);
+            }
+            i += wc;
+        }
+        for (uint32_t id : atBinding)
+            if (inSamplerSet.count(id) != 0)
+                return id;
+        return 0;
+    }
+
+    static std::set<std::string> depthReadingEntryPoints(const reshadefx::effect::effect_module&                       module,
                                                          const std::map<std::string, std::vector<uint32_t>>& entryPointSpirv)
     {
             std::set<std::string> depthTexNames;
@@ -783,8 +805,12 @@ namespace vkBasalt
             if (depthTexNames.empty())
                 return {};
 
-            auto isSamplerUsedInOneModule = [&](uint32_t samplerId, const std::vector<uint32_t>& code) -> bool {
+            auto isSamplerUsedInOneModule = [&](uint32_t samplerIndex, const std::vector<uint32_t>& code) -> bool {
                 if (code.size() < 5)
+                    return false;
+
+                const uint32_t samplerId = samplerVariableId(samplerIndex, code);
+                if (samplerId == 0)
                     return false;
 
                 std::set<uint32_t> entryFuncIds;
@@ -864,12 +890,12 @@ namespace vkBasalt
             };
 
             std::set<std::string> readers;
-            for (const auto& samp : module.samplers)
+            for (uint32_t samplerIndex = 0; samplerIndex < module.samplers.size(); samplerIndex++)
             {
-                if (depthTexNames.count(samp.texture_name) == 0)
+                if (depthTexNames.count(module.samplers[samplerIndex].texture_name) == 0)
                     continue;
                 for (const auto& [entryPointName, code] : entryPointSpirv)
-                    if (isSamplerUsedInOneModule(samp.id, code))
+                    if (isSamplerUsedInOneModule(samplerIndex, code))
                         readers.insert(entryPointName);
             }
             return readers;
@@ -980,9 +1006,9 @@ namespace vkBasalt
             recordIncludes();
 
             reshadefx::parser parser;
-            std::unique_ptr<reshadefx::codegen> codegen(createLayerSpirvCodegen(!liveUniforms, relaxMinPrecision));
+            setLayerSpirvCodegen(parser, !liveUniforms, relaxMinPrecision);
 
-            if (!parser.parse(preprocessor.output(), codegen.get()))
+            if (!parser.parse(preprocessor.output()))
             {
                 e->error = "Parse errors: " + parser.errors();
                 return e;
@@ -992,6 +1018,7 @@ namespace vkBasalt
             if (!parseErrors.empty())
                 e->warnings = "Warnings: " + parseErrors;
 
+            const reshadefx::codegen* codegen = parser.output();
             e->module = codegen->module();
 
             for (const auto& entryPoint : e->module.entry_points)
@@ -1189,9 +1216,9 @@ namespace vkBasalt
 
         const auto sameType = [](const reshadefx::type& a, const reshadefx::type& b) {
             return a.base == b.base && a.rows == b.rows && a.cols == b.cols && a.qualifiers == b.qualifiers
-                   && a.array_length == b.array_length && a.struct_definition == b.struct_definition;
+                   && a.array_length == b.array_length;
         };
-        const auto sameAnnotations = [&](const std::vector<reshadefx::annotation>& a, const std::vector<reshadefx::annotation>& b) {
+        const auto sameAnnotations = [&](const std::vector<reshadefx::effect::annotation>& a, const std::vector<reshadefx::effect::annotation>& b) {
             if (a.size() != b.size())
                 return false;
             for (size_t i = 0; i < a.size(); i++)
@@ -1220,8 +1247,8 @@ namespace vkBasalt
         if (d->entryPointSpirv != e.entryPointSpirv)
             return "entryPointSpirv";
 
-        const reshadefx::effect_module& a = e.module;
-        const reshadefx::effect_module& b = d->module;
+        const reshadefx::effect::effect_module& a = e.module;
+        const reshadefx::effect::effect_module& b = d->module;
 
         if (b.entry_points.size() != a.entry_points.size())
             return "module.entry_points";
@@ -1235,7 +1262,7 @@ namespace vkBasalt
         {
             const auto& x = a.textures[i];
             const auto& y = b.textures[i];
-            if (x.id != y.id || x.name != y.name || x.semantic != y.semantic || x.unique_name != y.unique_name
+            if (x.name != y.name || x.semantic != y.semantic || x.unique_name != y.unique_name
                 || x.width != y.width || x.height != y.height || x.depth != y.depth || x.levels != y.levels
                 || x.type != y.type || x.format != y.format || x.render_target != y.render_target
                 || x.storage_access != y.storage_access || x.semantic_binding != y.semantic_binding
@@ -1249,7 +1276,7 @@ namespace vkBasalt
         {
             const auto& x = a.samplers[i];
             const auto& y = b.samplers[i];
-            if (x.id != y.id || x.name != y.name || x.unique_name != y.unique_name || x.texture_name != y.texture_name
+            if (x.name != y.name || x.unique_name != y.unique_name || x.texture_name != y.texture_name
                 || !sameType(x.type, y.type) || x.filter != y.filter || x.address_u != y.address_u
                 || x.address_v != y.address_v || x.address_w != y.address_w || x.min_lod != y.min_lod
                 || x.max_lod != y.max_lod || x.lod_bias != y.lod_bias || x.srgb != y.srgb
@@ -1263,12 +1290,12 @@ namespace vkBasalt
         {
             const auto& x = a.storages[i];
             const auto& y = b.storages[i];
-            if (x.id != y.id || x.name != y.name || x.unique_name != y.unique_name || x.texture_name != y.texture_name
+            if (x.name != y.name || x.unique_name != y.unique_name || x.texture_name != y.texture_name
                 || x.level != y.level || !sameType(x.type, y.type))
                 return "module.storages[" + x.unique_name + "]";
         }
 
-        const auto sameUniforms = [&](const std::vector<reshadefx::uniform>& x, const std::vector<reshadefx::uniform>& y) {
+        const auto sameUniforms = [&](const std::vector<reshadefx::effect::uniform>& x, const std::vector<reshadefx::effect::uniform>& y) {
             if (x.size() != y.size())
                 return false;
             for (size_t i = 0; i < x.size(); i++)

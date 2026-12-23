@@ -35,9 +35,13 @@ check's message or a test already says is not repeated here.
 - MAKO's source, under the GPL, is pinned at a release only so that one check compiles MAKO's own
   file reader and status writer unmodified into a test probe. It is never linked into the layer and
   never shipped.
-- The ReShade compiler carries the patches in `subprojects/packagefiles/reshade/`, applied by the Nix
-  build and the meson build alike. The file list is the record.
-- A ReShade patch that upstream absorbs stops applying and names itself.
+- The ReShade compiler is pinned at a release and carries the patches in
+  `subprojects/packagefiles/reshade/`, applied by the Nix build and the meson build alike. The file
+  list is the record.
+- A lock refresh never moves the compiler: upstream rewrites it between releases, and the patches
+  and the layer's calls into it are ported to one release at a time.
+- A ReShade patch that upstream absorbs does not always stop applying. A resync reads every patch
+  against upstream's code and drops what upstream now does itself.
 - ImGui carries no patch, and none of its backends is built: the overlay draws through the layer's
   own renderer.
 - The anti-cheat file rules are embedded at build time: a data file beside the layer is invisible

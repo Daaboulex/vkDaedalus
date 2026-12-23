@@ -9,7 +9,7 @@ int main()
     using namespace vkBasalt;
 
     std::array<uint32_t, 32> storage{};
-    reshadefx::uniform value = {};
+    reshadefx::effect::uniform value = {};
     value.offset = 8;
     value.size = 12;
     value.type.base = reshadefx::type::t_float;
@@ -50,7 +50,7 @@ int main()
         storage.data(), sizeof(storage), value, matrixWords, 4));
 
     storage.fill(0);
-    reshadefx::uniform arrayInitializer = {};
+    reshadefx::effect::uniform arrayInitializer = {};
     arrayInitializer.offset = 0;
     arrayInitializer.size = 32;
     arrayInitializer.type.base = reshadefx::type::t_float;
@@ -69,7 +69,7 @@ int main()
     assert(storage[4] == 20 && storage[5] == 21);
 
     storage.fill(0);
-    reshadefx::uniform matrixInitializer = {};
+    reshadefx::effect::uniform matrixInitializer = {};
     matrixInitializer.offset = 0;
     matrixInitializer.size = 32;
     matrixInitializer.type.base = reshadefx::type::t_float;

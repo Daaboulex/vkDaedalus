@@ -65,23 +65,23 @@ int main()
     if (checkUploadPixels() != 0)
         return 1;
 
-    reshadefx::texture frameworkTexture;
+    reshadefx::effect::texture frameworkTexture;
     frameworkTexture.unique_name = "V__SharedFramework__Albedo";
     if (!isGeneratedSharedReshadeTexture(frameworkTexture))
         return 1;
 
-    reshadefx::texture colorReference;
+    reshadefx::effect::texture colorReference;
     colorReference.semantic = "COLOR";
     if (isGeneratedSharedReshadeTexture(colorReference))
         return 1;
 
-    reshadefx::texture depthReference;
+    reshadefx::effect::texture depthReference;
     depthReference.semantic = "DEPTH";
     if (isGeneratedSharedReshadeTexture(depthReference))
         return 1;
 
-    reshadefx::texture sourceTexture;
-    reshadefx::annotation source;
+    reshadefx::effect::texture sourceTexture;
+    reshadefx::effect::annotation source;
     source.name = "source";
     sourceTexture.annotations.push_back(source);
     if (isGeneratedSharedReshadeTexture(sourceTexture))

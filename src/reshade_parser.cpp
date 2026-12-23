@@ -82,7 +82,7 @@ namespace vkBasalt
                 p.maxValue = getAnnotationInt(*maxIt);
         }
 
-        std::unique_ptr<EffectParam> typedParameter(const reshadefx::uniform& spec, const std::string& effectName, Config* pConfig)
+        std::unique_ptr<EffectParam> typedParameter(const reshadefx::effect::uniform& spec, const std::string& effectName, Config* pConfig)
         {
             auto populateFloatVector = [&](FloatVecParam& p, uint32_t componentCount) {
                 p.componentCount = componentCount;
@@ -225,22 +225,22 @@ namespace vkBasalt
             return nullptr;
         }
 
-        std::string annotationText(const reshadefx::uniform& spec, const std::string& name)
+        std::string annotationText(const reshadefx::effect::uniform& spec, const std::string& name)
         {
             auto it = findAnnotation(spec.annotations, name);
             return it != spec.annotations.end() ? it->value.string_data : "";
         }
 
-        bool annotationSet(const reshadefx::uniform& spec, const std::string& name)
+        bool annotationSet(const reshadefx::effect::uniform& spec, const std::string& name)
         {
             auto it = findAnnotation(spec.annotations, name);
             return it != spec.annotations.end() && getAnnotationInt(*it) != 0;
         }
 
-        std::vector<TechniqueInfo> techniquesOf(const reshadefx::effect_module& module)
+        std::vector<TechniqueInfo> techniquesOf(const reshadefx::effect::effect_module& module)
         {
             std::vector<TechniqueInfo> techniques;
-            for (const reshadefx::technique& technique : module.techniques)
+            for (const reshadefx::effect::technique& technique : module.techniques)
             {
                 const auto text = [&](const char* name) {
                     const auto it = findAnnotation(technique.annotations, name);
@@ -256,7 +256,7 @@ namespace vkBasalt
             return techniques;
         }
 
-        std::unique_ptr<EffectParam> convertSpecConstant(const reshadefx::uniform& spec, const std::string& effectName, Config* pConfig)
+        std::unique_ptr<EffectParam> convertSpecConstant(const reshadefx::effect::uniform& spec, const std::string& effectName, Config* pConfig)
         {
             std::unique_ptr<EffectParam> p = typedParameter(spec, effectName, pConfig);
             if (!p)
@@ -274,7 +274,7 @@ namespace vkBasalt
             return p;
         }
 
-        bool shouldSkipSpecConstant(const reshadefx::uniform& spec)
+        bool shouldSkipSpecConstant(const reshadefx::effect::uniform& spec)
         {
             if (spec.name.empty())
                 return true;
@@ -316,7 +316,7 @@ namespace vkBasalt
             return params;
         }
 
-        const reshadefx::effect_module& module = compiled->module;
+        const reshadefx::effect::effect_module& module = compiled->module;
 
         // ReShade's SPIR-V codegen emits a vector spec constant as one same-named scalar per component
         for (size_t i = 0; i < module.spec_constants.size(); i++)

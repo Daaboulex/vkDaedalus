@@ -4,9 +4,9 @@
 #include <functional>
 #include <string>
 
-static reshadefx::uniform uniformAt(const char* name, uint32_t offset, uint32_t size)
+static reshadefx::effect::uniform uniformAt(const char* name, uint32_t offset, uint32_t size)
 {
-    reshadefx::uniform u;
+    reshadefx::effect::uniform u;
     u.name   = name;
     u.offset = offset;
     u.size   = size;
@@ -23,29 +23,29 @@ static vkBasalt::CompiledReshadeEffect consistentEffect()
     effect.entryPointSpirv["ps"] = {0x07230203u};
     effect.entryPointSpirv["cs"] = {0x07230203u};
 
-    reshadefx::texture target;
+    reshadefx::effect::texture target;
     target.name = target.unique_name = "Target";
     target.render_target = true;
     target.storage_access = true;
     effect.module.textures.push_back(target);
 
-    reshadefx::sampler sampler;
+    reshadefx::effect::sampler sampler;
     sampler.name = sampler.unique_name = "TargetSampler";
     sampler.texture_name = "Target";
     effect.module.samplers.push_back(sampler);
 
-    reshadefx::storage storage;
+    reshadefx::effect::storage storage;
     storage.name = storage.unique_name = "TargetStorage";
     storage.texture_name = "Target";
     effect.module.storages.push_back(storage);
 
-    reshadefx::pass draw;
+    reshadefx::effect::pass draw;
     draw.vs_entry_point = "vs";
     draw.ps_entry_point = "ps";
     draw.render_target_names[0] = "Target";
-    reshadefx::pass dispatch;
+    reshadefx::effect::pass dispatch;
     dispatch.cs_entry_point = "cs";
-    reshadefx::technique technique;
+    reshadefx::effect::technique technique;
     technique.name = "Main";
     technique.passes = {draw, dispatch};
     effect.module.techniques.push_back(technique);

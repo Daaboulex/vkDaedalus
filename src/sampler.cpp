@@ -38,7 +38,7 @@ namespace vkBasalt
     }
 
     VkSampler createReshadeSampler(LogicalDevice*                pLogicalDevice,
-                                   const reshadefx::sampler&     samplerInfo,
+                                   const reshadefx::effect::sampler&     samplerInfo,
                                    VkFormat                      format,
                                    std::vector<std::string>&     notices)
     {
@@ -100,60 +100,60 @@ namespace vkBasalt
         return sampler;
     }
 
-    VkSamplerAddressMode convertReshadeAddressMode(const reshadefx::texture_address_mode& addressMode)
+    VkSamplerAddressMode convertReshadeAddressMode(const reshadefx::effect::texture_address_mode& addressMode)
     {
         switch (addressMode)
         {
-            case reshadefx::texture_address_mode::wrap: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
-            case reshadefx::texture_address_mode::mirror: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
-            case reshadefx::texture_address_mode::clamp: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-            case reshadefx::texture_address_mode::border: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+            case reshadefx::effect::texture_address_mode::wrap: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+            case reshadefx::effect::texture_address_mode::mirror: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+            case reshadefx::effect::texture_address_mode::clamp: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            case reshadefx::effect::texture_address_mode::border: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
         }
         return VK_SAMPLER_ADDRESS_MODE_REPEAT;
     }
 
     void
-    convertReshadeFilter(const reshadefx::filter_mode& textureFilter, VkFilter& minFilter, VkFilter& magFilter, VkSamplerMipmapMode& mipmapMode)
+    convertReshadeFilter(const reshadefx::effect::filter_mode& textureFilter, VkFilter& minFilter, VkFilter& magFilter, VkSamplerMipmapMode& mipmapMode)
     {
         switch (textureFilter)
         {
-            case reshadefx::filter_mode::min_mag_mip_point:
+            case reshadefx::effect::filter_mode::min_mag_mip_point:
                 minFilter  = VK_FILTER_NEAREST;
                 magFilter  = VK_FILTER_NEAREST;
                 mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
                 return;
-            case reshadefx::filter_mode::min_mag_point_mip_linear:
+            case reshadefx::effect::filter_mode::min_mag_point_mip_linear:
                 minFilter  = VK_FILTER_NEAREST;
                 magFilter  = VK_FILTER_NEAREST;
                 mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
                 return;
-            case reshadefx::filter_mode::min_point_mag_linear_mip_point:
+            case reshadefx::effect::filter_mode::min_point_mag_linear_mip_point:
                 minFilter  = VK_FILTER_NEAREST;
                 magFilter  = VK_FILTER_LINEAR;
                 mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
                 return;
-            case reshadefx::filter_mode::min_point_mag_mip_linear:
+            case reshadefx::effect::filter_mode::min_point_mag_mip_linear:
                 minFilter  = VK_FILTER_NEAREST;
                 magFilter  = VK_FILTER_LINEAR;
                 mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
                 return;
-            case reshadefx::filter_mode::min_linear_mag_mip_point:
+            case reshadefx::effect::filter_mode::min_linear_mag_mip_point:
                 minFilter  = VK_FILTER_LINEAR;
                 magFilter  = VK_FILTER_NEAREST;
                 mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
                 return;
-            case reshadefx::filter_mode::min_linear_mag_point_mip_linear:
+            case reshadefx::effect::filter_mode::min_linear_mag_point_mip_linear:
                 minFilter  = VK_FILTER_LINEAR;
                 magFilter  = VK_FILTER_NEAREST;
                 mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
                 return;
-            case reshadefx::filter_mode::min_mag_linear_mip_point:
+            case reshadefx::effect::filter_mode::min_mag_linear_mip_point:
                 minFilter  = VK_FILTER_LINEAR;
                 magFilter  = VK_FILTER_LINEAR;
                 mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
                 return;
-            case reshadefx::filter_mode::min_mag_mip_linear:
-            case reshadefx::filter_mode::anisotropic:
+            case reshadefx::effect::filter_mode::min_mag_mip_linear:
+            case reshadefx::effect::filter_mode::anisotropic:
                 minFilter  = VK_FILTER_LINEAR;
                 magFilter  = VK_FILTER_LINEAR;
                 mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;

@@ -30,7 +30,7 @@
       flake = false;
     };
     reshade = {
-      url = "github:crosire/reshade";
+      url = "github:crosire/reshade/v6.9.1";
       flake = false;
     };
     filedetectionrulesets = {
@@ -46,7 +46,7 @@
       flake = false;
     };
     mako = {
-      url = "github:eugeniosegala/MAKO/render-v5.0.0";
+      url = "github:eugeniosegala/MAKO/render-v5.9.0";
       flake = false;
     };
     wine-cachyos = {
@@ -907,8 +907,8 @@
                 touch $out
               '';
 
-          checks.boolean-varying-crosses-as-an-integer =
-            pkgs.runCommand "boolean-varying-crosses-as-an-integer"
+          checks.boolean-varying-crosses-as-a-number =
+            pkgs.runCommand "boolean-varying-crosses-as-a-number"
               {
                 nativeBuildInputs = [
                   self'.packages.vkdaedalus
@@ -933,23 +933,23 @@
                   echo "a boolean Input or Output variable was declared, which SPIR-V forbids"
                   exit 1
                 fi
-                grep -q 'OpINotEqual' dis.txt || { echo "a boolean varying is not converted back after being loaded"; exit 1; }
+                grep -qE 'Op(I|FOrd|FUnord)NotEqual' dis.txt || { echo "a boolean varying is not converted back after being loaded"; exit 1; }
 
                 awk '
-                  $3 == "OpConstant" && $4 == "%uint" { if ($5 == "1") one[$1] = 1; if ($5 == "0") zero[$1] = 1 }
-                  $3 == "OpConstantComposite" && $4 ~ /^%v[0-9]uint$/ {
+                  $3 == "OpConstant" && $4 ~ /^%(uint|float)$/ { if ($5 == "1") one[$1] = 1; if ($5 == "0") zero[$1] = 1 }
+                  $3 == "OpConstantComposite" && $4 ~ /^%v[0-9](uint|float)$/ {
                     all1 = 1; all0 = 1
                     for (i = 5; i <= NF; i++) { if (!($i in one)) all1 = 0; if (!($i in zero)) all0 = 0 }
                     if (all1) one[$1] = 1
                     if (all0) zero[$1] = 1
                   }
-                  $3 == "OpSelect" && $4 ~ /^%(v[0-9])?uint$/ {
+                  $3 == "OpSelect" && $4 ~ /^%(v[0-9])?(uint|float)$/ {
                     if (($6 in one) && ($7 in zero)) good++
                     else if (($6 in zero) && ($7 in one)) inverted++
                   }
                   END {
                     if (inverted > 0) { print "a stored boolean selects zero for true -- every boolean arrives inverted"; exit 1 }
-                    if (good == 0) { print "no boolean varying is converted to an integer before being stored"; exit 1 }
+                    if (good == 0) { print "no boolean varying is converted to a number before being stored"; exit 1 }
                   }' dis.txt
                 touch $out
               '';
@@ -1382,7 +1382,7 @@
                   -ldl -o ours/mako-config-probe
                 common=${inputs.mako}/engine/mako-common
                 render=${inputs.mako}/engine/mako-render/src
-                $CXX -std=c++20 -O1 -pthread -I$common/include -isystem $common/thirdparty/include -I$render -I${pkgs.vulkan-headers}/include \
+                $CXX -std=c++20 -O1 -pthread -DMAKO_BINDIR_TO_LIBDIR='"../lib"' -I$common/include -isystem $common/thirdparty/include -I$render -I${pkgs.vulkan-headers}/include \
                   ${./test/mako-config/probe_mako.cpp} $common/src/configuration/config.cpp $common/src/configuration/power_source.cpp \
                   $common/src/configuration/detection.cpp $common/src/helpers/errors.cpp $common/src/helpers/paths.cpp $render/runtime_status.cpp \
                   -o theirs/mako-config-probe

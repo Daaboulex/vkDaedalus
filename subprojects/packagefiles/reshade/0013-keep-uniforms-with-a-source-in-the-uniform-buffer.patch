@@ -1,0 +1,14 @@
+diff --git a/source/effect_codegen_spirv.cpp b/source/effect_codegen_spirv.cpp
+index d9a267e2..b6d67200 100644
+--- a/source/effect_codegen_spirv.cpp
++++ b/source/effect_codegen_spirv.cpp
+@@ -1015,7 +1015,8 @@ private:
+ 	}
+ 	id   define_uniform(const location &, effect::uniform &&info) override
+ 	{
+-		if (_uniforms_to_spec_constants && info.has_initializer_value && !info.type.is_array())
++		if (_uniforms_to_spec_constants && info.has_initializer_value && !info.type.is_array() &&
++			std::none_of(info.annotations.begin(), info.annotations.end(), [](const effect::annotation &a) { return a.name == "source"; }))
+ 		{
+ 			info.size = info.type.components() * 4;
+ 

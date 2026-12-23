@@ -45,7 +45,7 @@ namespace vkBasalt
 
     inline bool writeReshadeUniformWords(
         void* mappedBuffer, size_t bufferSize,
-        const reshadefx::uniform& variable,
+        const reshadefx::effect::uniform& variable,
         const uint32_t* words, size_t wordCount,
         size_t arrayIndex = 0)
     {
@@ -112,7 +112,7 @@ namespace vkBasalt
 
     inline bool writeReshadeUniformInitializer(
         void* mappedBuffer, size_t bufferSize,
-        const reshadefx::uniform& variable)
+        const reshadefx::effect::uniform& variable)
     {
         if (variable.type.is_unbounded_array())
             return false;

@@ -102,9 +102,9 @@ static const std::vector<KeyChange> keyChanges = {
     {"base_fps_cap", "72", [](MakoSettings& s) { s.baseFpsCap = 72; }},
     {"gpu_headroom_percent", "15", [](MakoSettings& s) { s.gpuHeadroomPercent = 15; }},
     {"adaptive", "true", [](MakoSettings& s) { s.adaptive = true; }},
-    {"adaptive_auto_base_fps_cap", "true", [](MakoSettings& s) { s.adaptiveAutoBaseFpsCap = true; }},
+    {"adaptive_auto_base_fps_cap", "false", [](MakoSettings& s) { s.adaptiveAutoBaseFpsCap = false; }},
     {"adaptive_fractional_real_frame_priority", "\"very-high\"", [](MakoSettings& s) { s.adaptiveFractionalRealFramePriority = "very-high"; }},
-    {"target_fps", "90", [](MakoSettings& s) { s.targetFps = 90; }},
+    {"target_fps", "75", [](MakoSettings& s) { s.targetFps = 75; }},
     {"adaptive_target_refresh_rate", "true", [](MakoSettings& s) { s.adaptiveTargetRefreshRate = true; }},
     {"adaptive_max_multiplier", "4", [](MakoSettings& s) { s.adaptiveMaxMultiplier = 4; }},
     {"adaptive_stable_cadence", "false", [](MakoSettings& s) { s.adaptiveStableCadence = false; }},
@@ -189,7 +189,7 @@ static void quirks()
                && file->profiles[0].activeIn == std::vector<std::string>{"a", "b"},
            "a name that is not a string is unnamed and entries that are not strings are skipped, as MAKO reads them");
     expect(
-        file && file->profiles[0].settings.multiplier == 3 && file->profiles[0].settings.targetFps == 120
+        file && file->profiles[0].settings.multiplier == 3 && file->profiles[0].settings.targetFps == MakoSettings{}.targetFps
             && file->profiles[0].settings.scalingMethod == "mako" && !file->profiles[0].settings.gpu
             && std::isnan(file->profiles[0].settings.flowScale) && file->profiles[0].settings.adaptive,
         "a whole float is an integer, a value out of its type's range or of another type takes MAKO's default, an empty GPU is none and nan passes");
@@ -315,7 +315,7 @@ static void powerSets()
 
     MakoProfile both = *makoProfileNamed(*parseMakoFile(seed, problem), "vkdaedalus default");
     expect(makoSettingsFor(both, MakoPowerSource::Handheld).targetFps == 60 && makoSettingsFor(both, MakoPowerSource::Docked).targetFps == 144
-               && makoSettingsFor(both, MakoPowerSource::Unknown).targetFps == 120,
+               && makoSettingsFor(both, MakoPowerSource::Unknown).targetFps == MakoSettings{}.targetFps,
            "on battery MAKO runs the handheld set, plugged in the docked one and with the source unknown the profile itself");
     both.power.reset();
     expect(&makoSettingsFor(both, MakoPowerSource::Handheld) == &both.settings, "a profile without power sets runs itself on any source");

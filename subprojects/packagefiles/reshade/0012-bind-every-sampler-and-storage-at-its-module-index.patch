@@ -1,7 +1,8 @@
-diff -ruN step15/source/effect_codegen_spirv.cpp step16/source/effect_codegen_spirv.cpp
+diff --git a/source/effect_codegen_spirv.cpp b/source/effect_codegen_spirv.cpp
+index dfd9c82f..d9a267e2 100644
 --- a/source/effect_codegen_spirv.cpp
 +++ b/source/effect_codegen_spirv.cpp
-@@ -471,7 +471,7 @@
+@@ -476,25 +476,13 @@ private:
  		}
  
  		// All annotation instructions
@@ -10,9 +11,8 @@ diff -ruN step15/source/effect_codegen_spirv.cpp step16/source/effect_codegen_sp
  		{
  			if (inst.op == spv::OpDecorate)
  			{
-@@ -480,18 +480,6 @@
- 					continue;
- 				if (std::find(ids_in_removed_functions.begin(), ids_in_removed_functions.end(), inst.operands[0]) != ids_in_removed_functions.end())
+ 				// Remove all decorations targeting any of the interface variables for non-matching entry points
+ 				if (ids_to_remove.count(inst.operands[0]) != 0)
  					continue;
 -
 -				// Replace bindings
@@ -29,18 +29,18 @@ diff -ruN step15/source/effect_codegen_spirv.cpp step16/source/effect_codegen_sp
  			}
  
  			inst.write(spirv);
-@@ -1053,7 +1041,7 @@
+@@ -1001,7 +989,7 @@ private:
  	{
- 		const id res = info.id = define_variable(loc, info.type, info.unique_name.c_str(), spv::StorageClassUniformConstant);
+ 		const id res = define_variable(loc, info.type, info.unique_name.c_str(), spv::StorageClassUniformConstant);
  
 -		// Default to a binding index equivalent to the entry in the sampler list (this is later overwritten in 'finalize_code_for_entry_point' to a more optimal placement)
 +		// The binding is the index in the sampler list in every entry point, which is how the layer binds its descriptor set
  		const uint32_t default_binding = static_cast<uint32_t>(_module.samplers.size());
  		add_decoration(res, spv::DecorationBinding, { default_binding });
  		add_decoration(res, spv::DecorationDescriptorSet, { 1 });
-@@ -1066,7 +1054,7 @@
+@@ -1015,7 +1003,7 @@ private:
  	{
- 		const id res = info.id = define_variable(loc, info.type, info.unique_name.c_str(), spv::StorageClassUniformConstant, format_to_image_format(tex_info.format));
+ 		const id res = define_variable(loc, info.type, info.unique_name.c_str(), spv::StorageClassUniformConstant, format_to_image_format(tex_info.format));
  
 -		// Default to a binding index equivalent to the entry in the storage list (this is later overwritten in 'finalize_code_for_entry_point' to a more optimal placement)
 +		// The binding is the index in the storage list in every entry point, which is how the layer binds its descriptor set

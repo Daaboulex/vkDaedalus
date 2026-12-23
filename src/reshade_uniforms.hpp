@@ -28,7 +28,7 @@ namespace vkBasalt
     class EffectRegistry;
     class EffectParam;
 
-    void enumerateReshadeUniforms(reshadefx::effect_module module);
+    void enumerateReshadeUniforms(reshadefx::effect::effect_module module);
 
     class InstanceUniformStorage
     {
@@ -40,7 +40,7 @@ namespace vkBasalt
             bool                     wasDown = false;
         };
 
-        Slot& slotFor(const reshadefx::uniform& uniform);
+        Slot& slotFor(const reshadefx::effect::uniform& uniform);
 
     private:
         std::map<std::string, Slot> slots;
@@ -58,7 +58,7 @@ namespace vkBasalt
     class ReshadeUniform
     {
     public:
-        explicit ReshadeUniform(reshadefx::uniform uniformInfo) : uniformInfo(std::move(uniformInfo)) {}
+        explicit ReshadeUniform(reshadefx::effect::uniform uniformInfo) : uniformInfo(std::move(uniformInfo)) {}
         virtual void update(void* mappedBuffer, size_t bufferSize, const ReshadeFrame& frame) = 0;
         virtual ~ReshadeUniform() = default;
 
@@ -74,20 +74,20 @@ namespace vkBasalt
             return false;
         }
 
-        reshadefx::uniform uniformInfo;
+        reshadefx::effect::uniform uniformInfo;
 
     private:
         bool reportedOutOfRange = false;
     };
 
-    std::vector<std::shared_ptr<ReshadeUniform>> createReshadeUniforms(const reshadefx::effect_module& module, EffectRegistry* effectRegistry,
+    std::vector<std::shared_ptr<ReshadeUniform>> createReshadeUniforms(const reshadefx::effect::effect_module& module, EffectRegistry* effectRegistry,
                                                                        const std::string& effectName, bool liveUniforms,
                                                                        InstanceUniformStorage& storage);
 
     class ParameterUniform : public ReshadeUniform
     {
     public:
-        ParameterUniform(reshadefx::uniform uniformInfo, EffectRegistry* effectRegistry, std::string effectName);
+        ParameterUniform(reshadefx::effect::uniform uniformInfo, EffectRegistry* effectRegistry, std::string effectName);
         void update(void* mappedBuffer, size_t bufferSize, const ReshadeFrame& frame) override;
 
     private:
@@ -133,7 +133,7 @@ namespace vkBasalt
     class SourceUniform : public ReshadeUniform
     {
     public:
-        SourceUniform(reshadefx::uniform uniformInfo, UniformSource source, InstanceUniformStorage::Slot& slot, EffectRegistry* effectRegistry,
+        SourceUniform(reshadefx::effect::uniform uniformInfo, UniformSource source, InstanceUniformStorage::Slot& slot, EffectRegistry* effectRegistry,
                       std::string instance, std::vector<std::string> uniformNames);
         void update(void* mappedBuffer, size_t bufferSize, const ReshadeFrame& frame) override;
 
@@ -160,7 +160,7 @@ namespace vkBasalt
     class DepthUniform : public ReshadeUniform
     {
     public:
-        explicit DepthUniform(reshadefx::uniform uniformInfo) : ReshadeUniform(std::move(uniformInfo)) {}
+        explicit DepthUniform(reshadefx::effect::uniform uniformInfo) : ReshadeUniform(std::move(uniformInfo)) {}
         void update(void* mappedBuffer, size_t bufferSize, const ReshadeFrame& frame) override;
         void setDepthAvailable(bool available) { depthAvailable = available; }
 

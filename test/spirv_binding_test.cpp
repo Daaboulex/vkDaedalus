@@ -1,11 +1,13 @@
 #include "shader_cache.hpp"
 
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <string>
 
 namespace
 {
+    constexpr uint32_t opName            = 5;
     constexpr uint32_t opDecorate        = 71;
     constexpr uint32_t decorationBinding = 33;
 
@@ -31,16 +33,33 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    std::map<uint32_t, LayerSlot> layerSlots;
+    std::map<std::string, size_t> slotOfName;
     for (size_t i = 0; i < compiled->module.samplers.size(); i++)
-        layerSlots[compiled->module.samplers[i].id] = {compiled->module.samplers[i].unique_name, i};
+        slotOfName[compiled->module.samplers[i].unique_name] = i;
     for (size_t i = 0; i < compiled->module.storages.size(); i++)
-        layerSlots[compiled->module.storages[i].id] = {compiled->module.storages[i].unique_name, i};
+        slotOfName[compiled->module.storages[i].unique_name] = i;
 
     int checked  = 0;
     int failures = 0;
     for (const auto& [entryPoint, words] : compiled->entryPointSpirv)
     {
+        std::map<uint32_t, LayerSlot> layerSlots;
+        for (size_t at = 5; at < words.size();)
+        {
+            const uint32_t count = words[at] >> 16;
+            if (count == 0 || at + count > words.size())
+                break;
+            if ((words[at] & 0xffff) == opName && count >= 3)
+            {
+                const char*       text = reinterpret_cast<const char*>(&words[at + 2]);
+                const std::string name(text, strnlen(text, (count - 2) * sizeof(uint32_t)));
+                const auto        slot = slotOfName.find(name);
+                if (slot != slotOfName.end())
+                    layerSlots[words[at + 1]] = {name, slot->second};
+            }
+            at += count;
+        }
+
         size_t at = 5;
         while (at < words.size())
         {

@@ -84,9 +84,9 @@ namespace vkBasalt
         uint32_t                   baseFpsCap                          = 0;
         uint32_t                   gpuHeadroomPercent                  = 0;
         bool                       adaptive                            = false;
-        bool                       adaptiveAutoBaseFpsCap              = false;
+        bool                       adaptiveAutoBaseFpsCap              = true;
         std::string                adaptiveFractionalRealFramePriority = "auto";
-        uint32_t                   targetFps                           = 120;
+        uint32_t                   targetFps                           = 90;
         bool                       adaptiveTargetRefreshRate           = false;
         uint64_t                   adaptiveMaxMultiplier               = 3;
         bool                       adaptiveStableCadence               = true;

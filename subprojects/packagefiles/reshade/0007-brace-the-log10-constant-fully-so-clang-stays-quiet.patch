@@ -1,7 +1,8 @@
-diff -ruN step9/source/effect_symbol_table_intrinsics.inl step10/source/effect_symbol_table_intrinsics.inl
+diff --git a/source/effect_symbol_table_intrinsics.inl b/source/effect_symbol_table_intrinsics.inl
+index ca32570b..d8703808 100644
 --- a/source/effect_symbol_table_intrinsics.inl
 +++ b/source/effect_symbol_table_intrinsics.inl
-@@ -911,7 +911,7 @@
+@@ -1009,7 +1009,7 @@ IMPLEMENT_INTRINSIC_SPIRV(log10, 0, {
  		.add(args[0].base);
  
  	const spv::Id log10 = emit_constant(args[0].type, /* log2(10) */

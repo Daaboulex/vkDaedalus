@@ -16,14 +16,14 @@ namespace vkBasalt
     VkSampler createSampler(LogicalDevice* pLogicalDevice);
 
     VkSampler createReshadeSampler(LogicalDevice*                pLogicalDevice,
-                                   const reshadefx::sampler&     samplerInfo,
+                                   const reshadefx::effect::sampler&     samplerInfo,
                                    VkFormat                      format,
                                    std::vector<std::string>&     notices);
 
-    VkSamplerAddressMode convertReshadeAddressMode(const reshadefx::texture_address_mode& addressMode);
+    VkSamplerAddressMode convertReshadeAddressMode(const reshadefx::effect::texture_address_mode& addressMode);
 
     void
-    convertReshadeFilter(const reshadefx::filter_mode& textureFilter, VkFilter& minFilter, VkFilter& magFilter, VkSamplerMipmapMode& mipmapMode);
+    convertReshadeFilter(const reshadefx::effect::filter_mode& textureFilter, VkFilter& minFilter, VkFilter& magFilter, VkSamplerMipmapMode& mipmapMode);
 }
 
 #endif
