@@ -22,6 +22,8 @@ TOGGLE_KEY=F10
 RELOAD_KEY=F11
 CONTROLS_FRAMES=900
 CLOSE_SECONDS=60
+FRAME_WAIT_TRIES=500
+CLOSED_OVERLAY_TRIES=30
 LOG_MB_PER_GPU=1024
 CONFIG_FRAMES=120
 LAYER_FRAMES=150
@@ -2045,8 +2047,17 @@ ui_point() {
         END { if (found && (in_window in top)) printf "%d %d %d %d %d\n", x, y0, y1, top[in_window], bottom[in_window] }' "$1" 2>/dev/null || true
 }
 
+ui_frame_shows() {
+    local map="$1" log="$2" shows="$3" tries="$4"
+    while ! awk "NR == 1 { exit !($shows) }" "$map" 2>/dev/null; do
+        if [ -f "$log.rc" ] || [ "$tries" -le 0 ]; then return 1; fi
+        tries=$((tries - 1))
+        sleep 0.01
+    done
+}
+
 ui_hover() {
-    local map="$1" label="$2" log="$3" x y0 y1 top bottom window wheel tries=0 wx wy px py
+    local map="$1" label="$2" log="$3" x y y0 y1 top bottom window wheel tries=0 wx wy px py before
     window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || return 1
     ui_wait "$map" "$label" "" "" "$log" || return 1
     while true; do
@@ -2061,13 +2072,18 @@ ui_hover() {
         fi
         if [ "$tries" -ge 20 ]; then return 1; fi
         tries=$((tries + 1))
+        before=$(ui_frame "$map")
         DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" "$x" "$(((top + bottom) / 2))" click "$wheel" || return 1
-        sleep 0.3
+        ui_frame_shows "$map" "$log" "\$2 >= $((before + 3))" "$FRAME_WAIT_TRIES" || return 1
     done
     if [ "$y0" -lt "$top" ]; then y0=$top; fi
     if [ "$y1" -gt "$bottom" ]; then y1=$bottom; fi
-    DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" "$x" "$(((y0 + y1) / 2))" || return 1
-    sleep 0.2
+    y=$(((y0 + y1) / 2))
+    DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" "$x" "$y" || return 1
+    if ! ui_frame_shows "$map" "$log" "\$4 >= $((x - 1)) && \$4 <= $((x + 1)) && \$5 >= $((y - 1)) && \$5 <= $((y + 1))" "$FRAME_WAIT_TRIES"; then
+        echo "$label: sent to $x,$y in the game window, and the overlay drew no frame with the pointer there (its latest: $(sed -n 1p "$map"))" >>"$log.pointer"
+        return 1
+    fi
     read -r wx wy <<<"$(DISPLAY="$PRIVATE_DISPLAY" xdotool getwindowgeometry --shell "$window" | awk -F= '$1 == "X" { x = $2 } $1 == "Y" { y = $2 } END { print x, y }')"
     read -r px py <<<"$(DISPLAY="$PRIVATE_DISPLAY" xdotool getmouselocation --shell | awk -F= '$1 == "X" { x = $2 } $1 == "Y" { y = $2 } END { print x, y }')"
     if [ "$(((px - wx - x) * (px - wx - x) + (py - wy - (y0 + y1) / 2) * (py - wy - (y0 + y1) / 2)))" -gt 8 ]; then
@@ -2089,14 +2105,17 @@ ui_click() {
         return 1
     fi
     ui_hover "$map" "$label" "$log" || return 1
-    local seen before
+    local held=(0 6 8 7) before released
     before=$(ui_frame "$map")
     DISPLAY="$PRIVATE_DISPLAY" xdotool mousedown "$button" || return 1
-    sleep 0.2
-    seen=$(awk -v b="$button" 'NR == 1 { split("6 8 7", field, " "); print $1 " " $2 ": mouse " $4 "," $5 ", button " b " down " $(field[b]); exit }' "$map" 2>/dev/null) || seen=""
-    if [[ "$seen" != *" down 1" ]]; then echo "$label: button $button held 0.2 s from frame $before, the overlay's latest ${seen:-map could not be read}" >>"$log.pointer"; fi
+    if ! ui_frame_shows "$map" "$log" "\$${held[button]} == 1" "$FRAME_WAIT_TRIES"; then
+        echo "$label: button $button held from frame $before, and the overlay drew no frame with it down (its latest: $(sed -n 1p "$map"))" >>"$log.pointer"
+    fi
     DISPLAY="$PRIVATE_DISPLAY" xdotool mouseup "$button" || return 1
-    sleep 0.3
+    if ui_frame_shows "$map" "$log" "\$${held[button]} == 0" "$CLOSED_OVERLAY_TRIES"; then
+        released=$(ui_frame "$map")
+        ui_frame_shows "$map" "$log" "\$2 >= $((released + 2))" "$CLOSED_OVERLAY_TRIES" || true
+    fi
 }
 
 ui_switch_opacity() {
