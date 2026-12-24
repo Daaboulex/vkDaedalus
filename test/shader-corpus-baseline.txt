@@ -2,7 +2,6 @@ FAIL BX_XIV_ChromakeyPlus
 FAIL KeepUI
 FAIL Template
 FAIL smolbbsoop_HDR_Converter
-INVALID Azen_Digibloom
 PASS 3DFX
 PASS 3DToElse
 PASS 4xBRZ
@@ -22,6 +21,7 @@ PASS AspectRatio
 PASS AspectRatioComposition
 PASS AspectRatioMultiGrid
 PASS AspectRatioSuite
+PASS Azen_Digibloom
 PASS Azen_NostalgiaBait
 PASS Azen_Pixelize
 PASS Azen_PreCorrect

@@ -50,8 +50,6 @@ section=$(
         printf -- '- `%s` from the dev pack declares no technique, so there is nothing to run; the SweetFX one of the same name is supported.\n' "$n" ;;
       smolbbsoop_HDR_Converter)
         printf -- '- `%s` declares only an empty error technique on an SDR back buffer, the one the corpus compiles for; it is meant for an HDR swapchain.\n' "$n" ;;
-      Azen_Digibloom)
-        printf -- '- `%s` passes a storage image to a function. The compiler gives the parameter an image type without the format the storage has, and `spirv-val` rejects the call for that mismatch.\n' "$n" ;;
       *)
         printf -- '- `%s`\n' "$n" ;;
     esac

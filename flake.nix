@@ -1232,6 +1232,10 @@
                   || { echo "the <8, 8> thread group size did not reach the LocalSize execution mode"; exit 1; }
                 grep -q 'OpImageWrite' dis.txt \
                   || { echo "tex2Dstore did not become an image write"; exit 1; }
+                grep -qE 'OpTypeImage %float 2D 0 0 0 2 Rgba8$' dis.txt \
+                  || { echo "the storage no function takes lost its image format: only a storage passed to a function is declared without one, as the parameter it is passed as"; exit 1; }
+                grep -qE 'OpTypeImage %float 2D 0 0 0 2 Unknown$' dis.txt \
+                  || { echo "the storage passed to a function kept its image format, which the function's parameter does not have"; exit 1; }
                 grep -q 'OpControlBarrier' dis.txt \
                   || { echo "barrier() did not become a control barrier"; exit 1; }
                 grep -q 'OpVariable %_ptr_Workgroup[A-Za-z0-9_]* Workgroup' dis.txt \
