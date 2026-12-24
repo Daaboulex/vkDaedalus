@@ -387,6 +387,14 @@
                 touch $out
               '';
 
+          checks.live-reads-survive-a-missing-line =
+            pkgs.runCommand "live-reads-survive-a-missing-line" { }
+              ''
+                awk '/^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*=\$\(.*grep / && !/\|\|/ { print FILENAME ":" FNR ": " $0; found = 1 } END { exit found }' ${./scripts/live.sh} > unguarded.txt \
+                  || { cat unguarded.txt; echo "an assignment in the live script reads with grep and has no fallback. The script runs under pipefail and errexit, so a line that is missing ends the lane at that command, before the case's own FAIL is recorded. Read with first_line_number, frame_rates_said, sed -n or awk, which give an empty value for a missing line"; exit 1; }
+                touch $out
+              '';
+
           checks.compiler-fails-cleanly =
             pkgs.runCommand "compiler-fails-cleanly"
               {

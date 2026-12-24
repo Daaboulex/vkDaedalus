@@ -380,6 +380,18 @@ first_match() {
     sed -n -E "s/$1/\\1/p" <<<"$2" | sed -n 1p
 }
 
+first_line_number() {
+    PATTERN="$1" awk '$0 ~ ENVIRON["PATTERN"] { print NR; exit }' "$2"
+}
+
+frame_rates_said() {
+    sed -n -E "/frame rates over the swapchain's life/{s/^vkDaedalus info: +//;p;q}" "$1"
+}
+
+nearest_the_game() {
+    awk -v one="$2" -v other="$3" '{ for (i = 1; i <= NF; i++) if ($i == one || $i == other) { print $i; exit } }' <<<"$1"
+}
+
 mako_alone_reports() {
     local own
     own="$(dirname "$1")/mako-alone.ids"
@@ -1061,7 +1073,7 @@ mako_loads_case() {
         wrong+=("MAKO did not run the profile vkdaedalus-run makes for the game before it starts: $(grep -m1 'MAKO Renderer: using profile' "$log" || echo 'MAKO named no profile')")
     fi
     chain=$(instance_chain_with "$log" "$BASALT")
-    top=$(grep -oE "$BASALT|$MAKO" <<<"$chain" | head -1)
+    top=$(nearest_the_game "$chain" "$BASALT" "$MAKO")
     if [ "$top" != "$want" ]; then wrong+=("the loader's chain was: $chain, want $want nearer the game"); fi
     if [ "$order" = before ] && ! counter_below "$chain" "$MAKO"; then wrong+=("the present counter was not right below MAKO in the loader's chain: $chain"); fi
     if [ "$order" = after ] && [[ " $chain " == *" $COUNTER "* ]]; then wrong+=("the present counter loaded though the layer sits below MAKO and times every frame itself: $chain"); fi
@@ -1550,7 +1562,7 @@ lane_framegen() {
         if [ "$order" = after ]; then printf 'effectsAfterFrameGeneration = true\n' >"$home/.config/vkdaedalus/profiles/default.conf"; fi
         run "$log" "$home" "$icd" "" 1 0 -- env LSFGVK_CONFIG="$LSFG_DIR/conf.toml" VK_ADD_IMPLICIT_LAYER_PATH="$LSFG_DIR" "$VKB_LAYER/bin/vkdaedalus-run" vkcube --c "$FRAMES" --wsi "$native_wsi"
         chain=$(instance_chain_with "$log" "$BASALT")
-        top=$(grep -oE "$BASALT|$LSFG" <<<"$chain" | head -1)
+        top=$(nearest_the_game "$chain" "$BASALT" "$LSFG")
         if ! why=$(lsfg_ran "$log"); then
             record FAIL "the order layers put lsfg-vk where the profile asks, effects $order" "$why"
         elif [ "$order" = before ] && [ "$top" != "$BASALT" ]; then
@@ -1566,7 +1578,7 @@ lane_framegen() {
         fi
     done
     local life game shown
-    life=$(grep -m1 -F "frame rates over the swapchain's life" "$dir/lsfg-order-layers-before.log" | sed -E 's/^vkDaedalus info: +//')
+    life=$(frame_rates_said "$dir/lsfg-order-layers-before.log")
     game=$(sed -n 's/.*: game \([0-9.]*\) FPS measured, shown [0-9.]* FPS measured;.*/\1/p' <<<"$life")
     shown=$(sed -n 's/.*: game [0-9.]* FPS measured, shown \([0-9.]*\) FPS measured;.*/\1/p' <<<"$life")
     if [ -z "$game" ] || [ -z "$shown" ]; then
@@ -1680,7 +1692,7 @@ layer_order_case() {
             place="lsfg-vk runs below the layer"
         fi
     fi
-    reported=$(grep -m1 -F "frame rates over the swapchain's life" "$log" | sed -E 's/^vkDaedalus info: +//')
+    reported=$(frame_rates_said "$log")
     game=$(sed -n 's/.*: game \([0-9.]*\) FPS.*/\1/p' <<<"$reported")
     shown=$(sed -n 's/.*, shown \([0-9.]*\) FPS.*/\1/p' <<<"$reported")
     truthGame=$(awk -v f="$frames" -v s="$span" 'BEGIN { printf "%.1f", (s > 0 ? f * 1000 / s : 0) }')
@@ -3305,7 +3317,7 @@ param_reaches_profile() {
 built_after_last_switch() {
     local log="$1" tries=0 switched
     while true; do
-        switched=$(grep -n 'switching to config: ' "$log" | tail -1 | cut -d: -f1)
+        switched=$(awk '/switching to config: / { last = NR } END { if (last) print last }' "$log")
         if [ -n "$switched" ] && awk -v after="$switched" 'NR > after && /creating effect 0: / { found = 1 } END { exit !found }' "$log"; then return 0; fi
         if [ "$tries" -ge 100 ]; then return 1; fi
         tries=$((tries + 1))
@@ -4769,7 +4781,7 @@ off_cost_case() {
     run "$log" "$home" "$icd" "$FAULT:$BASALT" 1 1 -- env VKDAEDALUS_UI_MAP="$map" FAULT_INJECT_COUNT_PRESENTS=each vkcube --c "$frames" --present_mode "$mode" --wsi xcb
     driver_finished "drive_off_cost"
     run "$control" "$home-control" "$icd" "$FAULT" 0 1 -- env FAULT_INJECT_COUNT_PRESENTS=each vkcube --c "$frames" --present_mode "$mode" --wsi xcb
-    handedAt=$(grep -n "the game's new swapchain stays its own" "$log" | head -1 | cut -d: -f1)
+    handedAt=$(first_line_number "the game's new swapchain stays its own" "$log")
     if ! why=$(exited_cleanly "$log"); then
         record FAIL "$name" "$why"
     elif [ -z "$handedAt" ]; then
@@ -5178,8 +5190,8 @@ click_briefly() {
 held_input_verdict() {
     local log="$1" probe="$2" own_warp="$3" kind seen during="" silent="" moved opened drained closed
     shift 3
-    opened=$(grep -n -m1 'overlay opened' "$log" | cut -d: -f1)
-    closed=$(grep -n -m1 'overlay closed' "$log" | cut -d: -f1)
+    opened=$(first_line_number 'overlay opened' "$log")
+    closed=$(first_line_number 'overlay closed' "$log")
     if [ -z "$opened" ] || [ -z "$closed" ]; then
         echo "the overlay key never opened and closed the overlay over the probe"
         return 1
@@ -5215,7 +5227,7 @@ held_input_verdict() {
 
 clip_held_again() {
     local log="$1" closed moved
-    closed=$(grep -n -m1 'overlay closed' "$log" | cut -d: -f1)
+    closed=$(first_line_number 'overlay closed' "$log")
     moved=$(awk -v b="$closed" 'NR > b && index($0, "wine-input-probe: pointer moved ") == 1 && $0 != "wine-input-probe: pointer moved 320 240" { print; exit }' "$log")
     if [ -n "$moved" ]; then
         echo "after the overlay closed the game's one-pixel clip let the pointer leave its centre: $moved"
@@ -6373,7 +6385,7 @@ drive_gpu_reorder() {
         ui_result "$ui_log" FAIL "a GPU moved up keeps its rows on its card" "the game never reached 30 presents"
         return 0
     fi
-    card=$(grep -m1 -oE 'rows from invert_input run on GPU 3 \(.*\)' "$log" | sed -E 's/.*GPU 3 \((.*)\)/\1/')
+    card=$(sed -n -E '/rows from invert_input run on GPU 3 \(.*\)/{s/.*rows from invert_input run on GPU 3 \((.*)\).*/\1/;p;q}' "$log")
     window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || true
     ui_take_window "$window"
     if ! hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log"; then
@@ -6748,7 +6760,7 @@ mako_other_gpu_case() {
             mako_run_on "$icd" "$dir" "$model" "$dll" "$makoId" "on-${id/:/-}"
             ratio=$(mako_shown_per_drawn "$log")
             said=$(grep -m1 -E '^MAKO Renderer: (frame-generation (context )?initialization failed.*|backend GPU selection.*)' "$log" | cut -c1-160 || true)
-            life=$(grep -m1 -F "frame rates over the swapchain's life" "$log" | sed -E 's/^vkDaedalus info: +//' || true)
+            life=$(frame_rates_said "$log")
             errors=$(grep -c -E 'VUID-' "$log.stdout" || true)
             record MEAS "$name" "$ratio frames shown per frame drawn, by vkDaedalus's present counter below MAKO; $id busy $(mako_busy_of "$log.live" "$id") against $(mako_busy_of "$control.live" "$id") with MAKO's gpu unset; MAKO: ${said:-said nothing}; vkDaedalus: ${life:-no frame rates line}; validation messages: $errors"
             claim=$(grep -m1 -E "MAKO generates frames on|MAKO's file names GPU .* for frame generation, but MAKO generates none" "$log" | sed -E 's/^vkDaedalus (info|warn): +//' || true)
