@@ -1,22 +1,21 @@
+{ pkgs, layer }:
+let
+  notNeeded = pkgs.writeShellScriptBin "not-needed-by-a-native-game" "exit 1";
+in
 {
-  layer,
-  launchers,
-}:
-{ pkgs, ... }:
-{
-  name = "launchers-start-switched-games";
-
   nodes.machine = {
     hardware.graphics.enable = true;
     users.users.player.isNormalUser = true;
     environment.systemPackages = [
       layer
       pkgs.dbus
+      pkgs.heroic-unwrapped
       pkgs.sqlite
       pkgs.vulkan-tools
       pkgs.weston
-    ]
-    ++ launchers;
+      (pkgs.faugus-launcher.override { umu-launcher = notNeeded; })
+      (pkgs.lutris-unwrapped.override { libstrangle = notNeeded; })
+    ];
     virtualisation = {
       cores = 4;
       memorySize = 4096;

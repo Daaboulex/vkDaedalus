@@ -1,9 +1,10 @@
 {
+  pkgs,
+  lib,
   layer,
   helpers,
   nixosTests,
 }:
-{ pkgs, lib, ... }:
 let
   lavapipe = "/run/opengl-driver/share/vulkan/icd.d/lvp_icd.${pkgs.stdenv.hostPlatform.parsed.cpu.name}.json";
   game = pkgs.writeShellScript "game-with-the-overlay" ''
@@ -43,8 +44,6 @@ let
     };
 in
 {
-  name = "usb-input-reaches-a-real-seat";
-
   nodes.wayland =
     { ... }:
     {

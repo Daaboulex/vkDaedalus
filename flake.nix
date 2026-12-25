@@ -478,28 +478,17 @@
                 touch $out
               '';
 
-          legacyPackages.vm.usb-input = pkgs.testers.runNixOSTest (
-            import ./test/usb-input/test.nix {
-              layer = self'.packages.vkdaedalus;
-              inherit (self'.packages.vkdaedalus-live) helpers;
-              nixosTests = inputs.nixpkgs + "/nixos/tests";
-            }
-          );
+          std.vm.usb-input = import ./test/usb-input/test.nix {
+            inherit pkgs lib;
+            layer = self'.packages.vkdaedalus;
+            inherit (self'.packages.vkdaedalus-live) helpers;
+            nixosTests = inputs.nixpkgs + "/nixos/tests";
+          };
 
-          legacyPackages.vm.launchers = pkgs.testers.runNixOSTest (
-            import ./test/launchers/test.nix {
-              layer = self'.packages.vkdaedalus;
-              launchers =
-                let
-                  notNeeded = pkgs.writeShellScriptBin "not-needed-by-a-native-game" "exit 1";
-                in
-                [
-                  pkgs.heroic-unwrapped
-                  (pkgs.lutris-unwrapped.override { libstrangle = notNeeded; })
-                  (pkgs.faugus-launcher.override { umu-launcher = notNeeded; })
-                ];
-            }
-          );
+          std.vm.launchers = import ./test/launchers/test.nix {
+            inherit pkgs;
+            layer = self'.packages.vkdaedalus;
+          };
 
           checks.live-reads-survive-a-missing-line =
             pkgs.runCommand "live-reads-survive-a-missing-line" { }
