@@ -28,6 +28,16 @@
    };
    ```
 
+4. Put its commands on `PATH`, which the graphics option does not, and with them the desktop
+   application if you want it:
+
+   ```nix
+   environment.systemPackages = [
+     pkgs.vkdaedalus
+     pkgs.vkdaedalus-application
+   ];
+   ```
+
 ## Arch and CachyOS
 
 ```bash
@@ -51,5 +61,9 @@ meson install -C build
 
 `meson setup` fetches the third-party sources at the commits `flake.lock` pins and checks each against
 its hash, so that step needs a network connection.
+
+The desktop application is built with `-Dwith_app=true`. It needs Qt 6 with Qt Quick, Kirigami, the
+`org.kde.desktop` Qt Quick style, KColorScheme, KConfig, KGuiAddons, KIconThemes and the Breeze colour
+schemes and icons. `-Dwith_so=false -Dwith_json=false` builds it without the layer.
 
 Next: [use vkDaedalus in a game](use.md).

@@ -1,0 +1,11 @@
+<RCC>
+  <qresource prefix="/">
+    <file>qml/Main.qml</file>
+    <file>qml/GamesPage.qml</file>
+    <file>qml/ProfilesPage.qml</file>
+    <file>qml/RowText.qml</file>
+    <file>qml/SettingsPage.qml</file>
+    <file>icons/vkdaedalus.svg</file>
+    <file>icons/vkdaedalus-symbolic.svg</file>
+  </qresource>
+</RCC>

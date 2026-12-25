@@ -6,6 +6,8 @@
 [![License: Zlib](https://img.shields.io/badge/License-Zlib-blue.svg)](./LICENSE)
 <!-- END generated:badges -->
 
+![The vkDaedalus icon, a wing](app/icons/vkdaedalus.svg)
+
 A Vulkan post-processing layer forked from vkBasalt, with an in-game overlay: add, tune and reorder
 ReShade and built-in effects while the game runs, on X11 and Wayland, natively or under Wine and
 Proton. It also switches lsfg-vk or MAKO frame generation per game, runs effects on a second GPU,
@@ -44,6 +46,10 @@ The screenshots are real frames from the live test's gallery.
   edit an effect's preprocessor definitions and ReShade's global ones.
 - **Profiles shared between games**: each game, detected from its executable (the
   `.exe` under Wine and Proton), runs one, and `none` keeps the layer out of a program.
+- **Application** (`vkdaedalus`): a switch per Steam game instead of a launch option, the window
+  system each game ran on (Wayland, XWayland or X11), the profile each of its programs runs, and
+  profiles made, exported and imported. It takes the desktop's style, fonts and colours, with Breeze
+  purple, the desktop's accent or your own.
 - **Shader manager**: point it at shader packs; it finds their `Shaders/` and
   `Textures/` folders and test-compiles every shader.
 - **Frame generation** through lsfg-vk, MAKO with Lossless Scaling's model or
@@ -135,7 +141,7 @@ nixpkgs.overlays = [ inputs.vkdaedalus.overlays.default ];
 | Page | What it covers |
 |---|---|
 | [Install](docs/install.md) | NixOS, Arch and CachyOS, meson |
-| [Use vkDaedalus in a game](docs/use.md) | Steam, profiles, other launchers |
+| [Use vkDaedalus in a game](docs/use.md) | Steam, the application, profiles, other launchers |
 | [Keys](docs/keys.md) | the default keys and how to change them |
 | [Configuration](docs/configuration.md) | every file vkDaedalus keeps and who writes it |
 | [Environment variables](docs/environment.md) | every variable it reads |

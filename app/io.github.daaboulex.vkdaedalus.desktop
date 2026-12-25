@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=vkDaedalus
+GenericName=Game Effects
+Comment=Choose the games vkDaedalus runs in and manage their profiles
+Exec=vkdaedalus
+Icon=io.github.daaboulex.vkdaedalus
+Terminal=false
+Categories=Game;Qt;
+Keywords=vulkan;reshade;shader;effects;overlay;frame generation;

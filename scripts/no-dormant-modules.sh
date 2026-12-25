@@ -2,7 +2,7 @@
 set -uo pipefail
 
 ROOTS=("$@")
-[ "${#ROOTS[@]}" -gt 0 ] || ROOTS=(src tools)
+[ "${#ROOTS[@]}" -gt 0 ] || ROOTS=(src tools app)
 SRC="${ROOTS[0]}"
 
 fail=0
@@ -35,7 +35,7 @@ while read -r header; do
 done < <(find "$SRC" -name '*.hpp' -type f | sort)
 
 if [ "$fail" -ne 0 ]; then
-    echo "a module compiled into the layer must have a caller, or be deleted"
+    echo "a module under $SRC must have a caller in the layer, a tool or the application, or be deleted"
     exit 1
 fi
 

@@ -15,15 +15,6 @@ library_arch = cpp.sizeof('void*') == 8 ? '64' : '32'
 
 vkBasalt_include_path = ''
 
-stb_dep = subproject('stb').get_variable('stb_dep')
-stb_image_resize_dep = subproject('stb_image_resize').get_variable('stb_image_resize_dep')
-imgui_dep = subproject('imgui').get_variable('imgui_dep')
-imgui_filebrowser_dep = subproject('imgui-filebrowser').get_variable('imgui_filebrowser_dep')
-reshade_dep = subproject('reshade').get_variable('reshade_dep')
-anticheat_rules_ini = subproject('filedetectionrulesets').get_variable('anticheat_rules_ini')
-tomlplusplus_dep = subproject('tomlplusplus').get_variable('tomlplusplus_dep')
-reshade_fxh = subproject('reshade-shaders').get_variable('reshade_fxh')
-
 lib_dir = get_option('libdir')
 ld_lib_dir_vkdaedalus = ''
 
@@ -32,7 +23,25 @@ if get_option('append_libdir_vkdaedalus')
     ld_lib_dir_vkdaedalus = get_option('prefix') + '/$LIB/vkdaedalus/'
 endif
 
+conf_paths = configuration_data()
+conf_paths.set_quoted('SYSCONFDIR', join_paths(get_option('prefix'), get_option('sysconfdir')))
+conf_paths.set_quoted('DATADIR', join_paths(get_option('prefix'), get_option('datadir')))
+reshade_include_dir = join_paths(get_option('datadir'), 'vkdaedalus', 'reshade-include')
+conf_paths.set_quoted('RESHADE_INCLUDE_DIR', join_paths(get_option('prefix'), reshade_include_dir))
+conf_paths.set('VKBASALT_LAYER_API_MAJOR', layer_api_major)
+conf_paths.set('VKBASALT_LAYER_API_MINOR', layer_api_minor)
+conf_paths.set('VKBASALT_LAYER_API_PATCH', layer_api_patch)
+
 if get_option('with_so')
+    stb_dep = subproject('stb').get_variable('stb_dep')
+    stb_image_resize_dep = subproject('stb_image_resize').get_variable('stb_image_resize_dep')
+    imgui_dep = subproject('imgui').get_variable('imgui_dep')
+    imgui_filebrowser_dep = subproject('imgui-filebrowser').get_variable('imgui_filebrowser_dep')
+    reshade_dep = subproject('reshade').get_variable('reshade_dep')
+    anticheat_rules_ini = subproject('filedetectionrulesets').get_variable('anticheat_rules_ini')
+    tomlplusplus_dep = subproject('tomlplusplus').get_variable('tomlplusplus_dep')
+    reshade_fxh = subproject('reshade-shaders').get_variable('reshade_fxh')
+
     subdir('src')
 
     test('shaders-compile-and-cache-round-trip', test_shaders_exe,
@@ -378,6 +387,16 @@ if get_option('with_so')
     test('run-record', run_record_test,
         args : [meson.current_build_dir() / 'test-run-record'])
 
+    library_test = executable('library-test',
+        'test/library_test.cpp', 'src/launchers/library.cpp',
+        include_directories : include_directories('src'))
+    test('library', library_test)
+
+    profile_share_test = executable('profile-share-test',
+        'test/profile_share_test.cpp', 'src/profile_share.cpp',
+        include_directories : include_directories('src'))
+    test('profile-share', profile_share_test)
+
     active_profile_test = executable('active-profile-test',
         'test/active_profile_test.cpp', 'src/program_scope.cpp', 'src/anticheat_files.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),
@@ -487,4 +506,8 @@ endif
 
 if get_option('with_json')
     subdir('config')
+endif
+
+if get_option('with_app')
+    subdir('app')
 endif

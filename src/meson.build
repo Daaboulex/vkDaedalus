@@ -146,15 +146,6 @@ xdg_output_code = custom_target('xdg-output-code',
     output: 'xdg-output-unstable-v1-protocol.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 
-conf_paths = configuration_data()
-conf_paths.set_quoted('SYSCONFDIR', join_paths(get_option('prefix'), get_option('sysconfdir')))
-conf_paths.set_quoted('DATADIR', join_paths(get_option('prefix'), get_option('datadir')))
-reshade_include_dir = join_paths(get_option('datadir'), 'vkdaedalus', 'reshade-include')
-conf_paths.set_quoted('RESHADE_INCLUDE_DIR', join_paths(get_option('prefix'), reshade_include_dir))
-conf_paths.set('VKBASALT_LAYER_API_MAJOR', layer_api_major)
-conf_paths.set('VKBASALT_LAYER_API_MINOR', layer_api_minor)
-conf_paths.set('VKBASALT_LAYER_API_PATCH', layer_api_patch)
-
 configure_file(output: 'config_paths.hpp',
                configuration : conf_paths)
 

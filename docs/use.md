@@ -21,6 +21,26 @@ vkDaedalus. `off` takes it out again. A game keeps its other launch options eith
 reads no change made to its file and writes its own launch options over it, so nothing is changed while
 Steam runs. The file as it was before the change stays beside it as `localconfig.vdf.before-vkdaedalus`.
 
+## The application
+
+`vkdaedalus`, the desktop application, does the same with a switch per game, and holds what needs no
+running game:
+
+- **Games** lists the installed Steam games. Under a game that ran with vkDaedalus stand the programs it
+  ran as, each with its window system (Wayland, XWayland or X11) and the profile it runs, which you pick
+  there. A program no launcher started, such as one you start with `vkdaedalus-run` yourself, is listed
+  below them.
+- **Profiles** makes, duplicates, renames and deletes profiles, and exports and imports them. An
+  exported profile leaves out what belongs to one machine: its GPUs and the folders its files lie in.
+  Importing looks each effect's file up in your shader folders and names the ones that are not there.
+- **Settings** picks the accent colour: Breeze purple, the desktop's, or your own.
+
+The effects themselves, their values and their order are set in the overlay, over the running game.
+
+![The Games page](screenshots/app-games.png)
+
+The picture shows a library made up for it.
+
 `vkdaedalus-run` loads the layer, preloads the input hook that keeps the game's input while the overlay
 is open, and keeps vkDaedalus to the game: the program it starts and the other programs in that game's
 folder. Every other process under it loads nothing.

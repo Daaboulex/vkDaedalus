@@ -1,16 +1,16 @@
 # Configuration
 
-vkDaedalus keeps its files in `~/.config/vkdaedalus/`, made at the first start. Each file has one
-writer:
+vkDaedalus keeps its files in `~/.config/vkdaedalus/`, made at the first start:
 
 | File | Written by | Holds |
 |---|---|---|
 | `vkdaedalus.conf` | you | effects and their settings for every program; until you write one, the installed default `share/vkdaedalus/vkdaedalus.conf` is read; the overlay never rewrites it |
 | `settings.conf` | the overlay | the keys, the effect limit, auto-apply and the other options of the Settings card |
-| `profiles/<name>.conf` | the overlay | a profile any game can run; `default` is the one a game runs until it picks another |
+| `profiles/<name>.conf` | the overlay; the application makes, renames, deletes and imports one | a profile any game can run; `default` is the one a game runs until it picks another |
 | `configs/<program>.conf` | the overlay | a program's own settings: Safe Anti-Cheat |
-| `configs/.active_profiles` | the overlay | which profile each program runs, one `program=profile` per line |
+| `configs/.active_profiles` | the overlay and the application | which profile each program runs, one `program=profile` per line |
 | `shader_manager.conf` | the overlay | the shader and texture folders |
+| `application.conf` | the application | its accent colour |
 
 Beside its log in `$XDG_STATE_HOME/vkdaedalus/`, the layer keeps `runs/<program>.conf`: what it saw the
 last time that program made a swapchain. `window` is `wayland`, `xwayland` or `x11`, and `game` is

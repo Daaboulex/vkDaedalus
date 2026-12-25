@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+<defs><linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="5" x2="0" y2="43"><stop offset="0" stop-color="#b383c9"/><stop offset="1" stop-color="#9b59b6"/></linearGradient><linearGradient id="m" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="43"><stop offset="0" stop-color="#9b59b6"/><stop offset="1" stop-color="#8e44ad"/></linearGradient><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="32" x2="0" y2="43"><stop offset="0" stop-color="#8e44ad"/><stop offset="1" stop-color="#6f3789"/></linearGradient><linearGradient id="st" gradientUnits="userSpaceOnUse" x1="26" y1="26" x2="33" y2="33"><stop offset="0" stop-color="#292c2f"/><stop offset="1" stop-color="#292c2f" stop-opacity="0"/></linearGradient><linearGradient id="sm" gradientUnits="userSpaceOnUse" x1="25.5" y1="34" x2="29" y2="40"><stop offset="0" stop-color="#292c2f"/><stop offset="1" stop-color="#292c2f" stop-opacity="0"/></linearGradient><clipPath id="behind-t"><path d="M5 43Q19 22 43 20Q29 36 5 43Z"/><path d="M5 43Q22 31 38 33Q26 43 5 43Z"/></clipPath><clipPath id="behind-m"><path d="M5 43Q22 31 38 33Q26 43 5 43Z"/></clipPath></defs>
+<g transform="translate(0 1)" fill="#000" opacity=".1"><path d="M5 43Q11 14 44 5Q31 27 5 43Z"/><path d="M5 43Q19 22 43 20Q29 36 5 43Z"/><path d="M5 43Q22 31 38 33Q26 43 5 43Z"/></g>
+<path d="M5 43Q22 31 38 33Q26 43 5 43Z" fill="url(#b)"/>
+<path d="M5 43L43 20L50 27Q36 43 12 50Z" fill="url(#sm)" opacity=".35" clip-path="url(#behind-m)"/>
+<path d="M5 43Q19 22 43 20Q29 36 5 43Z" fill="url(#m)"/>
+<path d="M5 43L44 5L52 13Q39 35 13 51Z" fill="url(#st)" opacity=".35" clip-path="url(#behind-t)"/>
+<path d="M5 43Q11 14 44 5Q31 27 5 43Z" fill="url(#t)"/>
+</svg>

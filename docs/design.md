@@ -97,6 +97,23 @@ check's message or a test already says is not repeated here.
   server has the `XWAYLAND` extension or an input device whose name starts `xwayland-`, which an
   Xwayland from before that extension has too, and X11 otherwise.
 
+## The application
+
+- The application holds what needs no running game: which games start with vkDaedalus, which profile a
+  program runs, and making, sharing and removing profiles. Effects, their values and their order stay in
+  the overlay, where a change shows in the frame at once.
+- It is Qt Quick with Kirigami, in C++, so it shares the code that reads launchers and profiles with the
+  layer's tools, and one program fits a desktop and a handheld. It loads no Vulkan and none of the layer.
+- It follows the desktop: the `org.kde.desktop` style draws with the desktop's own widgets, fonts and
+  colour scheme. Without a KDE colour scheme it takes Breeze's light or dark one by what the desktop asks
+  for. Its icons go through KIconThemes, so they take the colours of the scheme on any desktop.
+- The accent is Breeze purple unless the desktop's or a colour of one's own is picked. It is applied as
+  Plasma applies an accent: the selection, the focus and hover decoration and the links take it, with
+  each text colour chosen by contrast.
+- A shared profile is its text without the lines of one machine. The file of an effect is carried as its
+  name alone and looked up in the receiver's shader folders at import. An effect naming a built-in type
+  has no file and keeps its line.
+
 ## Device creation and handles
 
 - When creating the device with a queue of the layer's own fails and the driver made no device, the

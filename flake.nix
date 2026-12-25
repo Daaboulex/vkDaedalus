@@ -220,6 +220,68 @@
             mainProgram = "vkdaedalus-run";
           };
         };
+
+      mkApplication =
+        pkgs':
+        pkgs'.stdenv.mkDerivation {
+          pname = "vkdaedalus-application";
+          version = "0.1.0";
+
+          src = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./app
+              ./meson.build
+              ./meson_options.txt
+              ./src
+            ];
+          };
+
+          nativeBuildInputs = with pkgs'.buildPackages; [
+            meson
+            ninja
+            pkg-config
+            cmake
+            kdePackages.wrapQtAppsHook
+          ];
+
+          buildInputs = with pkgs'.kdePackages; [
+            qtbase
+            qtdeclarative
+            qtsvg
+            qtwayland
+            kirigami
+            qqc2-desktop-style
+            kcolorscheme
+            kconfig
+            kguiaddons
+            kiconthemes
+            breeze
+          ];
+
+          dontUseCmakeConfigure = true;
+
+          mesonBuildType = "release";
+
+          mesonFlags = [
+            "-Dwith_so=false"
+            "-Dwith_json=false"
+            "-Dwith_app=true"
+            "-Dbreeze_color_schemes=${pkgs'.kdePackages.breeze}/share/color-schemes"
+          ];
+
+          doCheck = true;
+
+          qtWrapperArgs = [ "--suffix XDG_DATA_DIRS : ${pkgs'.kdePackages.breeze-icons}/share" ];
+
+          meta = with pkgs'.lib; {
+            description = "Desktop application that switches vkDaedalus on for games and manages its profiles";
+            homepage = "https://github.com/Daaboulex/vkDaedalus";
+            license = licenses.zlib;
+            platforms = pkgs'.lib.platforms.linux;
+            mainProgram = "vkdaedalus";
+          };
+        };
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
@@ -231,6 +293,7 @@
 
       flake.overlays.default = final: _prev: {
         vkdaedalus = mkVkbasaltOverlay final;
+        vkdaedalus-application = mkApplication final;
       };
 
       perSystem =
@@ -736,7 +799,8 @@
               ''
                 cp -r ${./src} src
                 cp -r ${./tools} tools
-                bash ${./scripts/no-dormant-modules.sh} src tools
+                cp -r ${./app} app
+                bash ${./scripts/no-dormant-modules.sh} src tools app
                 touch $out
               '';
 
@@ -1894,6 +1958,35 @@
             touch $out
           '';
 
+          checks.application = self'.packages.vkdaedalus-application;
+
+          checks.application-pages-open =
+            pkgs.runCommand "application-pages-open"
+              {
+                nativeBuildInputs = [ self'.packages.vkdaedalus-application ];
+                FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+              }
+              ''
+                export HOME=$PWD/home XDG_RUNTIME_DIR=$PWD/run LC_ALL=C.UTF-8
+                export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1
+                mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
+                chmod 700 "$XDG_RUNTIME_DIR"
+                for page in games profiles settings; do
+                  if ! vkdaedalus --page "$page" --picture "$PWD/$page.png" 2> "$page.log"; then
+                    cat "$page.log"
+                    echo "the $page page did not open"
+                    exit 1
+                  fi
+                  if [ -s "$page.log" ]; then
+                    cat "$page.log"
+                    echo "the $page page opened with the messages above; a page that loads cleanly prints none"
+                    exit 1
+                  fi
+                  [ -s "$page.png" ] || { echo "the $page page gave no picture"; exit 1; }
+                done
+                touch $out
+              '';
+
           packages = {
             vkdaedalus = mkVkbasaltOverlay pkgs;
 
@@ -1902,6 +1995,8 @@
             };
 
             default = self'.packages.vkdaedalus;
+
+            vkdaedalus-application = mkApplication pkgs;
 
             shader-corpus-verdicts =
               let

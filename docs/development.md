@@ -16,6 +16,16 @@ environment, which has meson and ninja:
 nix develop .#vkdaedalus --command bash -c 'meson setup build; ninja -C build'
 ```
 
+The desktop application has its own, with Qt and Kirigami, and `$mesonFlags` there holds the options
+its package is built with:
+
+```bash
+nix develop .#vkdaedalus-application --command bash -c 'meson setup build-app $mesonFlags; ninja -C build-app'
+```
+
+The application prints no Qt message to a stderr that is a file or a pipe unless
+`QT_FORCE_STDERR_LOGGING=1` is set, so a check that reads its messages sets it.
+
 On any distribution:
 
 ```bash
