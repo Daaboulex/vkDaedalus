@@ -180,7 +180,7 @@ GALLERY_STATES=(ui-00-launch-notice ui-01-effects ui-13-fixed-file ui-04a-move-u
     row-32x9-1-three row-32x9-2-four row-32x9-3-scaling row-portrait-1-three row-portrait-2-four row-portrait-3-scaling
     row-800x600-1-three row-800x600-2-four row-800x600-3-scaling)
 if [ -n "$gallery" ]; then
-    for tool in xwd xwdtopnm pamcut pnmtopng; do
+    for tool in xwd xwdtopnm pnmtopng; do
         if ! command -v "$tool" >/dev/null; then
             echo "--gallery needs $tool, which is not on PATH" >&2
             exit 2
@@ -2286,18 +2286,15 @@ in_the_gallery() {
 }
 
 gallery_shot() {
-    local map="$1" name="$2" shot="$1.$2.xwd" box window x0 y0 x1 y1
+    local map="$1" name="$2" shot="$1.$2.xwd" window
     if ! in_the_gallery "$map"; then return 0; fi
     sleep 0.3
-    box=$(awk -F'\t' 'NR > 1 && ($1 == "vkDaedalus" || $1 == "vkDaedalus notice") && $2 == $1 { printf "%d %d %d %d", ($3 < 0 ? 0 : $3), ($4 < 0 ? 0 : $4), $5, $6; exit }' "$map")
     window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || window=""
-    if [ -z "$box" ] || [ -z "$window" ]; then
-        echo "gallery: $name not captured: no item map or no game window" >&2
+    if [ -z "$window" ]; then
+        echo "gallery: $name not captured: no game window" >&2
         return 0
     fi
-    read -r x0 y0 x1 y1 <<<"$box"
-    if ! xwd -silent -display "$PRIVATE_DISPLAY" -id "$window" -out "$shot" ||
-        ! xwdtopnm "$shot" | pamcut -pad -left "$x0" -top "$y0" -right "$((x1 - 1))" -bottom "$((y1 - 1))" | pnmtopng >"$GALLERY_PARTIAL/$name.png"; then
+    if ! xwd -silent -display "$PRIVATE_DISPLAY" -id "$window" -out "$shot" || ! xwdtopnm "$shot" | pnmtopng >"$GALLERY_PARTIAL/$name.png"; then
         echo "gallery: $name not captured: the game window could not be read" >&2
         rm -f "$GALLERY_PARTIAL/$name.png" "$shot"
         return 0

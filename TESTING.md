@@ -91,8 +91,8 @@ nothing.
 
 `--gallery <folder>` keeps what the overlay showed. On the first GPU, or the
 one `--gallery-gpu <number>` picks, the UI and offload lanes save each overlay
-state they reach as a PNG cut to the overlay: the Effects page, the profile
-menu, an applied definition, a row's
+state they reach as a PNG of the whole game window: the Effects page, the
+profile menu, an applied definition, a row's
 menu, Add effects with a search typed, the new, rename and delete profile popups,
 the shader test, an open effect of every parameter type, a pack's grouped
 parameters, Settings, the HUD menu, the Frame path tab, Performance, the GPU readings, Settings over a

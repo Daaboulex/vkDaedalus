@@ -21,9 +21,9 @@ Open the vkDaedalus application and switch a game on, or set its launch options 
 
 | Effects | Add effects | Frame generation |
 |---|---|---|
-| ![The Effects page](docs/screenshots/ui-01-effects.png) | ![Adding effects](docs/screenshots/ui-05-add-effects.png) | ![The Frame generation page](docs/screenshots/fg-04-values.png) |
+| ![The Effects page](docs/screenshots/ui-01-effects.png) | ![Adding effects](docs/screenshots/fx-09-two-chosen.png) | ![The Frame generation page](docs/screenshots/fg-03-on.png) |
 | **GPUs** | **Performance** | **Settings** |
-| ![The GPUs page](docs/screenshots/gpus-06-timed.png) | ![The Performance page](docs/screenshots/ui-10-performance.png) | ![The Settings page](docs/screenshots/ui-09-settings.png) |
+| ![The GPUs page](docs/screenshots/ui-11-gpus.png) | ![The Performance page](docs/screenshots/ui-10-performance.png) | ![The Settings page](docs/screenshots/ui-09-settings.png) |
 
 The screenshots are real frames from the live test's gallery.
 

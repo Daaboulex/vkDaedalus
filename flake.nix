@@ -654,16 +654,16 @@
             meta.description = "Collect a live run's measurements and print them as one table per GPU";
           };
 
-          apps.tour-gif = {
+          apps.readme-pictures = {
             type = "app";
             program = lib.getExe (
               pkgs.writeShellApplication {
-                name = "tour-gif";
+                name = "readme-pictures";
                 runtimeInputs = [ pkgs.imagemagick ];
-                text = builtins.readFile ./scripts/tour-gif.sh;
+                text = builtins.readFile ./scripts/readme-pictures.sh;
               }
             );
-            meta.description = "Make docs/screenshots/tour.gif from a live run's gallery";
+            meta.description = "Make the README's pictures of the overlay from a live run's gallery";
           };
 
           checks.study-prints-its-figures =
