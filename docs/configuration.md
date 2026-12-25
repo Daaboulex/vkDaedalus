@@ -28,6 +28,10 @@ Deleting it loses nothing but that note.
 Behind the name of a setting that differs from its default stands an arrow. Its tooltip names the
 default, and a click on it sets the default back.
 
+A running game follows this file: a key, a colour or the HUD changed in another game counts
+at once. `maxEffects`, `enableOnLaunch`, `depthCapture`, `effectGpuTiming` and
+`liveReshadeUniforms`, changed there, count from the game's next start.
+
 - `palette` is the colour scheme. `breeze`, the default, is Breeze dark in purple. `desktop` takes the
   colours KDE Plasma uses; where there are none, or they are too light, it draws dark Breeze, with the
   desktop's accent where there is one.

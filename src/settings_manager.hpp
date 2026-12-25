@@ -3,7 +3,9 @@
 
 #include <atomic>
 #include <cctype>
+#include <filesystem>
 #include <future>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -50,6 +52,7 @@ namespace vkBasalt
         bool isInitialized() const { return initialized; }
 
         bool save();
+        bool takeOutsideChange();
 
         int getMaxEffects() const { return settings.maxEffects; }
         const std::string& getToggleKey() const { return settings.toggleKey; }
@@ -104,7 +107,11 @@ namespace vkBasalt
         const VkBasaltSettings& getSettings() const { return settings; }
 
     private:
+        void takeOver(const VkBasaltSettings& onDisk);
+
         VkBasaltSettings settings;
+        VkBasaltSettings lastShared;
+        std::optional<std::filesystem::file_time_type> fileTime;
         bool initialized = false;
         bool safeAntiCheat = true;
         std::shared_future<std::string> safeAntiCheatLock;

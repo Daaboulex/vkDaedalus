@@ -2934,7 +2934,7 @@ drive_next_start_frame_generation() {
 }
 
 drive_next_start_settings() {
-    local log="$1" map="$2" ui_log="$1.ui" window
+    local log="$1" map="$2" settings="$3" ui_log="$1.ui" window
     : >"$ui_log"
     if ! wait_for_line 'present cycle' 30 "$log"; then
         ui_result "$ui_log" FAIL "Settings: Depth capture applies at the next start" "the game never reached 30 presents"
@@ -2952,6 +2952,14 @@ drive_next_start_settings() {
         ui_result "$ui_log" PASS "Settings: an accent of one's own at the next start" "2ecc71 saved in the run before is the accent this run draws with"
     else
         ui_result "$ui_log" FAIL "Settings: an accent of one's own at the next start" "2ecc71 saved in the run before was not read back: $(grep -m1 'setting accent' "$log" || echo nothing logged)"
+    fi
+    sed -i 's/^overlayKey = .*/overlayKey = F12/; s/^palette = .*/palette = steel/' "$settings"
+    if ! wait_for_line 'another program changed settings\.conf' 1 "$log" || ! ui_wait "$map" "Colours default mark" 8 1 "$log"; then
+        ui_result "$ui_log" FAIL "Settings: changed by another program" "palette = steel, written while the game ran, never reached its Settings page"
+    elif ! hold_key_until F12 'overlay closed' 1 "$log"; then
+        ui_result "$ui_log" FAIL "Settings: changed by another program" "overlayKey = F12, written while the game ran, did not close the overlay"
+    else
+        ui_result "$ui_log" PASS "Settings: changed by another program" "a scheme and an overlay key written while the game ran were shown and worked without a restart"
     fi
 }
 
@@ -5212,7 +5220,7 @@ lane_ui() {
     fi
     local setNext="$dir/settings-next.log" depthBefore depthAfter
     sed -i "s/^overlayKey = .*/overlayKey = $OVERLAY_KEY/" "$setHome/.config/vkdaedalus/settings.conf"
-    background drive_next_start_settings "$setNext" "$setMap"
+    background drive_next_start_settings "$setNext" "$setMap" "$setHome/.config/vkdaedalus/settings.conf"
     driver=$!
     run_until_driver_ends "$setNext" "$setHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$setMap" vkcube --wsi xcb --width 1024 --height 768
     driver_finished "drive_next_start_settings"

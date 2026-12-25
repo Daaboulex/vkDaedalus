@@ -426,6 +426,13 @@ if get_option('with_so')
         include_directories : include_directories('src'))
     test('profile-share', profile_share_test)
 
+    settings_manager_test = executable('settings-manager-test',
+        'test/settings_manager_test.cpp', 'src/settings_manager.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
+        include_directories : include_directories('src'),
+        dependencies : [dependency('threads')])
+    test('settings-manager', settings_manager_test,
+        args : [meson.current_build_dir() / 'test-settings-manager'])
+
     active_profile_test = executable('active-profile-test',
         'test/active_profile_test.cpp', 'src/program_scope.cpp', 'src/anticheat_files.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),

@@ -2173,6 +2173,7 @@ namespace vkBasalt
         bool     overlayPressed = false;
         bool     effectsOn      = false;
         std::map<std::string, RowKeyState> rowKeys;
+        Poll     settingsPoll{std::chrono::milliseconds(500)};
     };
 
     void bindControlKey(uint32_t& key, bool& wasPressed, const std::string& name)
@@ -2267,6 +2268,11 @@ namespace vkBasalt
             readControlKeys(controls);
             overlay->clearSettingsSaved();
             Logger::info("Settings reloaded from SettingsManager");
+        }
+        if (controls.settingsPoll.due(std::chrono::steady_clock::now()) && settingsManager.takeOutsideChange())
+        {
+            readControlKeys(controls);
+            Logger::info("another program changed settings.conf, so this run follows it");
         }
 
         if (overlay && overlay->hasShaderPathsChanged())
