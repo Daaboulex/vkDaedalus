@@ -69,56 +69,24 @@ namespace vkBasalt
             return p;
         }
 
-        std::string searchDirsForEffect(const std::string& name,
-                                        const std::vector<std::string>& dirs)
-        {
-            for (const auto& dir : dirs)
-            {
-                std::string path = dir + "/" + name + ".fx";
-                if (std::filesystem::exists(path))
-                    return path;
-
-                path = dir + "/" + name;
-                if (std::filesystem::exists(path))
-                    return path;
-            }
-            return "";
-        }
-
         std::string findEffectPath(const std::string& name, Config* pConfig)
         {
             const std::string saved = pConfig->getOption<std::string>(name, "");
             if (!saved.empty() && std::filesystem::exists(saved))
                 return saved;
-            const auto instead = [&](const std::string& found) {
-                if (!saved.empty() && !found.empty())
-                    Logger::warn(name + ": its saved file " + saved + " is gone, so " + found + " is used");
-                return found;
-            };
-            std::string path;
 
-            std::string includePath = pConfig->getOption<std::string>("reshadeIncludePath", "");
-            if (!includePath.empty())
-            {
-                std::vector<std::string> includeDirs;
-                std::stringstream ss(includePath);
-                std::string dir;
-                while (std::getline(ss, dir, ':'))
-                {
-                    if (!dir.empty())
-                        includeDirs.push_back(dir);
-                }
-                path = searchDirsForEffect(name, includeDirs);
-                if (!path.empty())
-                    return instead(path);
-            }
+            std::vector<std::string> folders;
+            std::stringstream        includePath(pConfig->getOption<std::string>("reshadeIncludePath", ""));
+            for (std::string folder; std::getline(includePath, folder, ':');)
+                if (!folder.empty())
+                    folders.push_back(folder);
+            for (const std::string& folder : ConfigSerializer::loadShaderManagerConfig().discoveredShaderPaths)
+                folders.push_back(folder);
 
-            ShaderManagerConfig shaderMgrConfig = ConfigSerializer::loadShaderManagerConfig();
-            path = searchDirsForEffect(name, shaderMgrConfig.discoveredShaderPaths);
-            if (!path.empty())
-                return instead(path);
-
-            return "";
+            const std::string found = effectFileIn(folders, name, saved, [](const std::string& file) { return std::filesystem::exists(file); });
+            if (!saved.empty() && !found.empty())
+                Logger::warn(name + ": its saved file " + saved + " is gone, so " + found + " is used");
+            return found;
         }
     }
 

@@ -54,8 +54,8 @@ In the overlay's profile menu:
   start nothing of vkDaedalus loads in that game.
 
 A named profile whose file is missing runs `default`, and the log says so. An effect whose saved file is
-gone runs from a file of the same name in `reshadeIncludePath` or a shader folder, and the log names
-both.
+gone runs from a file of that file's name in `reshadeIncludePath` or a shader folder, or else from one
+of the effect's own name there, and the log names both.
 
 ## Moved from older versions
 
