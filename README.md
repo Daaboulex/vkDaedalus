@@ -14,7 +14,8 @@ Proton. It also switches lsfg-vk or MAKO frame generation per game, runs effects
 measures the frames the game draws and the frames shown, marking any figure it can only estimate,
 and shows what it adds to each frame, with a log and a report for when something goes wrong.
 
-In Steam, set a game's launch options to `vkdaedalus-run %command%`, start the game and press `End`.
+Open the vkDaedalus application and switch a game on, or set its launch options in Steam to
+`vkdaedalus-run %command%` yourself. Then start the game and press `End`.
 
 ![The overlay over a running game, page by page](docs/screenshots/tour.gif)
 
@@ -143,7 +144,7 @@ nixpkgs.overlays = [ inputs.vkdaedalus.overlays.default ];
 | Page | What it covers |
 |---|---|
 | [Install](docs/install.md) | NixOS, Arch and CachyOS, meson |
-| [Use vkDaedalus in a game](docs/use.md) | Steam, the application, profiles, other launchers |
+| [Use vkDaedalus in a game](docs/use.md) | the application, launch options by hand, profiles, other launchers |
 | [Keys](docs/keys.md) | the default keys and how to change them |
 | [Configuration](docs/configuration.md) | every file vkDaedalus keeps and who writes it |
 | [Environment variables](docs/environment.md) | every variable it reads |

@@ -1,23 +1,38 @@
 # Use vkDaedalus in a game
 
-## Steam
+1. Open vkDaedalus, the application, and switch the game on.
+2. Start the game from its launcher as always and press `End` to open the overlay.
 
-1. Set the game's launch options to:
+## The application
 
-   ```text
-   vkdaedalus-run %command%
-   ```
+`vkdaedalus` holds what needs no running game:
 
-2. Start the game and press `End` to open the overlay.
+- **Games** lists the installed games of Steam, Lutris, Heroic and Faugus Launcher, with a switch each, a
+  search and a button that switches every game on or off, which can be undone. Under a game that ran with
+  vkDaedalus stand the programs it ran as, each with its window system (Wayland, XWayland or X11) and the
+  profile it runs, which you pick there. A program no launcher started, such as one you start with
+  `vkdaedalus-run` yourself, is listed below them.
+- **Profiles** makes, duplicates, renames and deletes profiles, and exports and imports them. An
+  exported profile leaves out what belongs to one machine: its GPUs and the folders its files lie in.
+  Importing looks each effect's file up in your shader folders and names the ones that are not there.
+- **Settings** has two parts. "Overlay in games" picks the key that opens the overlay, its colours and
+  accent, the HUD and the launch notice; a running game follows within a second. "This window" picks the
+  application's own colours, accent and the shape of its buttons and lists. The colours and the shape
+  follow the desktop and the accent is Breeze purple until you pick something else.
 
-Or have it set for you, [from a terminal](#switch-games-on-from-a-terminal) or [in the application](#the-application).
+The effects themselves, their values and their order are set in the overlay, over the running game.
 
-## The same for Lutris, Heroic and Faugus Launcher
+![The Games page](screenshots/app-games.png)
 
-Each has a setting per game for the command:
+The picture shows a library made up for it.
+
+## By hand in the launcher
+
+Each launcher has a setting per game for the command:
 
 | Launcher | Setting | Value |
 | --- | --- | --- |
+| Steam | Properties, Launch options | `vkdaedalus-run %command%` |
 | Lutris | System options, Command prefix (an advanced option) | `vkdaedalus-run` |
 | Heroic | Advanced, Wrapper command | `/usr/bin/env` with the argument `vkdaedalus-run` |
 | Faugus Launcher | Launch Arguments | `vkdaedalus-run` on the last line |
@@ -41,29 +56,7 @@ options and wrappers either way.
   there is no `vkdaedalus-run`.
 - A game that Lutris or Faugus Launcher starts through Steam is switched on in Steam.
 
-## The application
-
-`vkdaedalus`, the desktop application, does the same with a switch per game, and holds what needs no
-running game:
-
-- **Games** lists the installed games of the four launchers, with a search and a button that switches
-  every game on or off, which can be undone. Under a game that ran with vkDaedalus stand
-  the programs it ran as, each with its window system (Wayland, XWayland or X11) and the profile it runs, which you pick
-  there. A program no launcher started, such as one you start with `vkdaedalus-run` yourself, is listed
-  below them.
-- **Profiles** makes, duplicates, renames and deletes profiles, and exports and imports them. An
-  exported profile leaves out what belongs to one machine: its GPUs and the folders its files lie in.
-  Importing looks each effect's file up in your shader folders and names the ones that are not there.
-- **Settings** has two parts. "Overlay in games" picks the key that opens the overlay, its colours and
-  accent, the HUD and the launch notice; a running game follows within a second. "This window" picks the
-  application's own colours, accent and the shape of its buttons and lists. The colours and the shape
-  follow the desktop and the accent is Breeze purple until you pick something else.
-
-The effects themselves, their values and their order are set in the overlay, over the running game.
-
-![The Games page](screenshots/app-games.png)
-
-The picture shows a library made up for it.
+## Which programs it runs in
 
 `vkdaedalus-run` loads the layer, preloads the input hook that keeps the game's input while the overlay
 is open, and keeps vkDaedalus to the game:
