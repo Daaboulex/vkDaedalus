@@ -2327,7 +2327,7 @@ gallery_index() {
 ui_layout_problem() {
     awk -F'\t' '
         NR == 1 { next }
-        $2 == "(scroll range)" { if (($1 == "vkDaedalus" || $1 == "vkDaedalus card") && $6 > 0) scrolls = $6; next }
+        $2 == "(scroll range)" { if (($1 == "vkDaedalus" || $1 == "vkDaedalus card") && $6 > 0) scrolls = $6; if ($5 > 0 && $1 !~ /\/LogScrollRegion_/) { sideways = $5; pushed = $1 }; next }
         index($2, "(text) ") == 1 { texts++; tw[texts] = $1; words[texts] = substr($2, 8); tx0[texts] = $3; ty0[texts] = $4; tx1[texts] = $5; ty1[texts] = $6; next }
         {
             n++; win[n] = $1; lab[n] = $2; x0[n] = $3; y0[n] = $4; x1[n] = $5; y1[n] = $6
@@ -2357,6 +2357,10 @@ ui_layout_problem() {
             }
             if (scrolls > 0) {
                 printf "the panel scrolls by %d px, so this page does not fit the frame", scrolls
+                exit
+            }
+            if (sideways > 0) {
+                printf "%s can be pushed %d px sideways by Shift and the wheel", pushed, sideways
                 exit
             }
             scale = 0

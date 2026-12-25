@@ -106,14 +106,15 @@ every other layer and gives each GPU a neutral name, so no picture names the
 machine it was shot on; a run whose game or layer was told a real name fails.
 
 Every state those lanes reach is checked, with or without `--gallery`: a page
-that scrolls, a control off the kit heights or outside its window, two
-neighbours on one line almost aligned or closer than 24 and neither 8 nor 16
-apart, words that run under a control or over other words, a menu over the item
-that opened it and a page with no footer each fail the state. The Performance,
-GPUs and Frame generation pages are also drawn at the sizes of 1080p at 125%
-and 1440p at 150% (84% and 75% of the 1280x720 window), where a body that
-scrolls fails, with one GPU, a chain on two and a chain on three; at 1280x720
-the plot, the timing switch and every GPU row must stay in view.
+that scrolls or that Shift and the wheel can push sideways, a control off the
+kit heights or outside its window, two neighbours on one line almost aligned or
+closer than 24 and neither 8 nor 16 apart, words that run under a control or
+over other words, a menu over the item that opened it and a page with no footer
+each fail the state. The Performance, GPUs and Frame generation pages are also
+drawn at the sizes of 1080p at 125% and 1440p at 150% (84% and 75% of the
+1280x720 window), where a body that scrolls fails, with one GPU, a chain on two
+and a chain on three; at 1280x720 the plot, the timing switch and every GPU row
+must stay in view.
 
 `--lsfg-vk <manifest>` names an installed lsfg-vk by its layer manifest,
 VkLayer_LSFGVK_frame_generation.json. The UI lane then runs it on the

@@ -346,7 +346,7 @@ namespace vkBasalt::ui
 
     bool beginScrollArea(const char* id, float keptBelow)
     {
-        const ImGuiWindow* card  = ImGui::GetCurrentWindow();
+        ImGuiWindow* const card  = ImGui::GetCurrentWindow();
         const float        width = ImGui::GetContentRegionAvail().x;
         const float        pad   = card->WindowPadding.x;
         ImGui::PushClipRect(card->Pos, ImVec2(card->Pos.x + card->Size.x, card->Pos.y + card->Size.y), false);
@@ -354,6 +354,8 @@ namespace vkBasalt::ui
         ImGui::SetNextWindowContentSize(ImVec2(width, 0.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, 0.0f));
         const bool shown = ImGui::BeginChild(id, ImVec2(width + 2.0f * pad, heightLeftAboveFooter() - keptBelow), ImGuiChildFlags_AlwaysUseWindowPadding);
+        for (ImGuiWindow* const onlyUpAndDown : {card, ImGui::GetCurrentWindow()})
+            onlyUpAndDown->ScrollMax.x = 0.0f;
         ImGui::PopStyleVar();
         ImGui::PushTextWrapPos(0.0f);
         return shown;
