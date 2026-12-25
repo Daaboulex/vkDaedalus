@@ -113,6 +113,16 @@ in
         machine.wait_until_succeeds(f"[ \"$({drawn})\" -ge {int(machine.succeed(drawn)) + frames} ]", timeout=300)
 
 
+    def seat_has(machine, device):
+        nodes = "$(awk -v RS= '/" + device + "/' /proc/bus/input/devices | grep -o 'event[0-9]*')"
+        machine.wait_until_succeeds(
+            "for node in " + nodes + '; do for fd in $(find /proc/[0-9]*/fd -lname "/dev/input/$node" 2>/dev/null); do '
+            'pid=''${fd#/proc/}; case "$(cat "/proc/''${pid%%/*}/comm" 2>/dev/null)" in systemd-logind|systemd-udevd|"") ;; *) exit 0 ;; esac; '
+            "done; done; exit 1",
+            timeout=300,
+        )
+
+
     def hold_until(machine, name, pattern):
         send(machine, key(name, True))
         lines(machine, pattern, 1)
@@ -137,6 +147,8 @@ in
         machine.succeed("grep -q 'QEMU USB Keyboard' /proc/bus/input/devices")
         machine.succeed("grep -q 'QEMU USB Mouse' /proc/bus/input/devices")
         machine.fail("grep 'Phys=isa' /proc/bus/input/devices")
+        seat_has(machine, "QEMU USB Keyboard")
+        seat_has(machine, "QEMU USB Mouse")
         lines(machine, f"{probe}: {ready}", 1)
         lines(machine, "present cycle", 30)
         hold_until(machine, "f9", "overlay opened")
