@@ -85,7 +85,7 @@ vkBasalt_src = [
     'shader.cpp',
     'stb_image.c',
     'stb_image_resize2.c',
-    'toml_edit.cpp',
+    'toml_edit.cpp', 'file_text.cpp',
     'util.cpp',
     'vkdispatch.cpp',
 ]
@@ -220,8 +220,13 @@ executable('vkdaedalus-profile',
     include_directories : vkBasalt_include_path,
     install : true)
 
+executable('vkdaedalus-games',
+    '../tools/games.cpp', 'launchers/games.cpp', 'launchers/steam.cpp', 'launchers/vdf.cpp', 'file_text.cpp',
+    include_directories : include_directories('.'),
+    install : true)
+
 executable('vkdaedalus-frame-order',
-    '../tools/frame_order.cpp', 'config_serializer.cpp', 'logger.cpp', 'frame_generation.cpp', 'mako_config.cpp', 'toml_edit.cpp',
+    '../tools/frame_order.cpp', 'config_serializer.cpp', 'logger.cpp', 'frame_generation.cpp', 'mako_config.cpp', 'toml_edit.cpp', 'file_text.cpp',
     include_directories : vkBasalt_include_path,
     dependencies : [tomlplusplus_dep, dl_dep, dependency('vulkan')],
     install : true)

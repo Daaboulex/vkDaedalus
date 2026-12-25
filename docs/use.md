@@ -10,6 +10,17 @@
 
 2. Start the game and press `End` to open the overlay.
 
+Or have it set for you, with Steam closed:
+
+```bash
+vkdaedalus-games on steam:<app id>
+```
+
+`vkdaedalus-games` alone lists the installed Steam games, each with its key and whether it starts with
+vkDaedalus. `off` takes it out again. A game keeps its other launch options either way. A running Steam
+reads no change made to its file and writes its own launch options over it, so nothing is changed while
+Steam runs. The file as it was before the change stays beside it as `localconfig.vdf.before-vkdaedalus`.
+
 `vkdaedalus-run` loads the layer, preloads the input hook that keeps the game's input while the overlay
 is open, and keeps vkDaedalus to the game: the program it starts and the other programs in that game's
 folder. Every other process under it loads nothing.

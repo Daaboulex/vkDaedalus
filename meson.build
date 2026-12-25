@@ -89,14 +89,14 @@ if get_option('with_so')
     test('offload-hand-off', offload_hand_off_test)
 
     frame_generation_test = executable('frame-generation-test',
-        'test/frame_generation_test.cpp', 'src/frame_generation.cpp', 'src/toml_edit.cpp',
+        'test/frame_generation_test.cpp', 'src/frame_generation.cpp', 'src/toml_edit.cpp', 'src/file_text.cpp',
         include_directories : include_directories('src'),
         dependencies : [tomlplusplus_dep, dl_dep])
     test('frame-generation', frame_generation_test,
         args : [meson.current_build_dir() / 'test-frame-generation'])
 
     mako_config_test = executable('mako-config-test',
-        'test/mako_config_test.cpp', 'src/mako_config.cpp', 'src/frame_generation.cpp', 'src/toml_edit.cpp',
+        'test/mako_config_test.cpp', 'src/mako_config.cpp', 'src/frame_generation.cpp', 'src/toml_edit.cpp', 'src/file_text.cpp',
         include_directories : include_directories('src'),
         dependencies : [tomlplusplus_dep, dl_dep])
     test('mako-config', mako_config_test,
@@ -360,6 +360,17 @@ if get_option('with_so')
         include_directories : include_directories('src'),
         dependencies : [dependency('threads')])
     test('program-scope', program_scope_test, args : [meson.current_build_dir() / 'test-program-scope-config'])
+
+    launch_options_test = executable('launch-options-test',
+        'test/launch_options_test.cpp',
+        include_directories : include_directories('src'))
+    test('launch-options', launch_options_test)
+
+    steam_games_test = executable('steam-games-test',
+        'test/steam_games_test.cpp', 'src/launchers/games.cpp', 'src/launchers/steam.cpp', 'src/launchers/vdf.cpp', 'src/file_text.cpp',
+        include_directories : include_directories('src'))
+    test('steam-games', steam_games_test,
+        args : [meson.current_build_dir() / 'test-steam-games'])
 
     active_profile_test = executable('active-profile-test',
         'test/active_profile_test.cpp', 'src/program_scope.cpp', 'src/anticheat_files.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',

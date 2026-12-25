@@ -68,6 +68,28 @@ check's message or a test already says is not repeated here.
 - `shader_manager.conf` keeps each value whole, with no quoting and no comment stripping: a path can
   hold `#`. A value written there is never quoted.
 
+## Launchers
+
+- vkDaedalus is switched on for a game in the launcher's own setting for that game: in Steam, the
+  launch options. A Steam compatibility tool wrapping the game's own was rejected: it takes the place
+  of the tool the user chose, and a native game takes none. A preload for the whole session was
+  rejected: the layer stays out of every program that is not the game.
+- `vkdaedalus-run` goes directly before `%command%`, behind every other wrapper, so it runs inside
+  gamescope and the wrappers before it load nothing.
+- Steam's `localconfig.vdf` is edited as text: one value is replaced or one line is added, and every
+  other byte stays. Switching off removes what switching on added.
+- A running Steam reads no change made to `localconfig.vdf` and writes the launch options it holds
+  over it, so a change made while it runs is refused.
+- A game is switched on only where `vkdaedalus-run` is in a folder of `PATH`: with the name in its
+  launch options and no such program, the game would not start.
+- A Steam tool, a Proton or a runtime, is told from a game by the `toolmanifest.vdf` in its folder. The
+  Steamworks redistributables carry none and are left out by their app id.
+- The account is the one `loginusers.vdf` marks as the most recent.
+- A Steam in a Flatpak or Snap sandbox is named and not written to: its games start inside the sandbox,
+  where `vkdaedalus-run` is not.
+- The reading and writing of launchers has no Vulkan and no window in it, so a command and a desktop
+  application share it.
+
 ## Device creation and handles
 
 - When creating the device with a queue of the layer's own fails and the driver made no device, the
