@@ -136,6 +136,20 @@ private slots:
         QTRY_VERIFY(activeProfiles().contains("vkcube=default"));
     }
 
+    void aProfileMadeInAGameIsListed()
+    {
+        QCOMPARE(shownIn("profileOf:aurora.x86_64"), QStringLiteral("cinematic"));
+        const int before = named("profileOf:aurora.x86_64")->property("count").toInt();
+        write(library.config / "profiles/zebra.conf", "effects = smaa\n");
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_COMPARE(named("profileOf:aurora.x86_64")->property("count").toInt(), before + 1);
+        QCOMPARE(shownIn("profileOf:aurora.x86_64"), QStringLiteral("cinematic"));
+        std::filesystem::remove(library.config / "profiles/zebra.conf");
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_COMPARE(named("profileOf:aurora.x86_64")->property("count").toInt(), before);
+        QCOMPARE(shownIn("profileOf:aurora.x86_64"), QStringLiteral("cinematic"));
+    }
+
     void aProfileIsMadeRenamedAndDeleted()
     {
         clickAction("openProfiles");
@@ -248,6 +262,11 @@ private:
         if (!QTest::qWaitFor([&] { return (item = find(QLatin1String(name))) != nullptr; }))
             qFatal("nothing in the window is named %s", name);
         return item;
+    }
+
+    QString shownIn(const char* picker) const
+    {
+        return named(picker)->property("displayText").toString();
     }
 
     QQuickItem* saying(const char* text) const

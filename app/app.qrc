@@ -1,5 +1,6 @@
 <RCC>
   <qresource prefix="/">
+    <file>qml/Choice.qml</file>
     <file>qml/Main.qml</file>
     <file>qml/GamesPage.qml</file>
     <file>qml/ProfilesPage.qml</file>

@@ -136,18 +136,11 @@ Kirigami.ScrollablePage {
             color: Kirigami.Theme.disabledTextColor
             Accessible.name: line.leftOut ? line.program + " is left out until a profile is picked" : "Window system of " + line.program + ": " + text
         }
-        Controls.ComboBox {
-            readonly property int chosen: page.profileChoices.findIndex(choice => choice.value === line.profile)
-
+        Choice {
             objectName: "profileOf:" + line.program
-            model: page.profileChoices
-            textRole: "text"
-            valueRole: "value"
-            currentIndex: chosen
-            onActivated: {
-                games.runProfile(line.program, currentValue);
-                currentIndex = Qt.binding(() => chosen);
-            }
+            choices: page.profileChoices
+            chosen: line.profile
+            onPicked: value => games.runProfile(line.program, value)
             onActiveFocusChanged: if (activeFocus)
                 line.focused()
             Accessible.name: "Profile of " + line.program

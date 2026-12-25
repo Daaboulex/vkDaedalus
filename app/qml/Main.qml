@@ -14,7 +14,7 @@ Kirigami.ApplicationWindow {
     property string page: firstPage
 
     onActiveChanged: if (active)
-        games.list()
+        readAgain()
 
     Shortcut {
         sequences: [StandardKey.Close, StandardKey.Quit]
@@ -22,7 +22,12 @@ Kirigami.ApplicationWindow {
     }
     Shortcut {
         sequences: [StandardKey.Refresh]
-        onActivated: games.list()
+        onActivated: root.readAgain()
+    }
+
+    function readAgain() {
+        profiles.list();
+        games.list();
     }
 
     function pageOf(name) {
