@@ -1,46 +1,64 @@
 # Maintainer: Daaboulex <https://github.com/Daaboulex>
 
-pkgname=vkdaedalus-git
+pkgbase=vkdaedalus-git
+pkgname=('vkdaedalus-git' 'vkdaedalus-application-git')
 pkgver=r1.0000000
 pkgrel=1
-pkgdesc="Vulkan post-processing layer with an in-game overlay, on Wayland and X11"
 arch=('x86_64')
 url="https://github.com/Daaboulex/vkDaedalus"
 license=('zlib')
-depends=('gcc-libs' 'libx11' 'libxi' 'libyaml' 'sqlite' 'wayland' 'libxkbcommon' 'vulkan-icd-loader')
-makedepends=('git' 'glslang' 'meson' 'ninja' 'nlohmann-json' 'pkgconf' 'spirv-headers' 'vulkan-headers' 'wayland-protocols')
-provides=('vkdaedalus')
-conflicts=('vkbasalt-overlay-wayland-git')
-replaces=('vkbasalt-overlay-wayland-git')
-source=("$pkgname::git+https://github.com/Daaboulex/vkDaedalus.git")
+makedepends=('breeze' 'cmake' 'git' 'glslang' 'kcolorscheme' 'kconfig' 'kguiaddons' 'kiconthemes' 'kirigami' 'libx11' 'libxi' 'libxkbcommon' 'libyaml' 'meson' 'ninja' 'nlohmann-json' 'pkgconf' 'qqc2-desktop-style' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'spirv-headers' 'sqlite' 'vulkan-headers' 'vulkan-icd-loader' 'wayland' 'wayland-protocols')
+checkdepends=('breeze-icons' 'dbus' 'ttf-dejavu')
+source=("$pkgbase::git+https://github.com/Daaboulex/vkDaedalus.git")
 sha256sums=('SKIP')
 
 pkgver() {
-  cd "$srcdir/$pkgname"
+  cd "$srcdir/$pkgbase"
   printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
 prepare() {
-  cd "$srcdir/$pkgname"
+  cd "$srcdir/$pkgbase"
   meson subprojects download
 }
 
 build() {
-  cd "$srcdir/$pkgname"
+  cd "$srcdir/$pkgbase"
   arch-meson build --buildtype=release
   ninja -C build
+  arch-meson build-application --buildtype=release -Dwith_so=false -Dwith_json=false -Dwith_app=true
+  ninja -C build-application
 }
 
 check() {
-  cd "$srcdir/$pkgname"
+  cd "$srcdir/$pkgbase"
   meson test -C build --print-errorlogs
+  meson test -C build-application --print-errorlogs
 }
 
-package() {
-  cd "$srcdir/$pkgname"
+package_vkdaedalus-git() {
+  pkgdesc="Vulkan post-processing layer with an in-game overlay, on Wayland and X11"
+  depends=('gcc-libs' 'libx11' 'libxi' 'libxkbcommon' 'libyaml' 'sqlite' 'vulkan-icd-loader' 'wayland')
+  optdepends=('vkdaedalus-application: switch games on and manage profiles')
+  provides=('vkdaedalus')
+  conflicts=('vkbasalt-overlay-wayland-git')
+  replaces=('vkbasalt-overlay-wayland-git')
+
+  cd "$srcdir/$pkgbase"
   DESTDIR="$pkgdir" ninja -C build install
 
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  packaging/licences.sh "$pkgdir/usr/share/licenses/$pkgname"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 SHADER-COMPATIBILITY.md "$pkgdir/usr/share/doc/$pkgname/SHADER-COMPATIBILITY.md"
+}
+
+package_vkdaedalus-application-git() {
+  pkgdesc="Desktop application that switches vkDaedalus on for games and manages its profiles"
+  depends=('breeze' 'breeze-icons' 'gcc-libs' 'hicolor-icon-theme' 'kcolorscheme' 'kconfig' 'kguiaddons' 'kiconthemes' 'kirigami' 'libyaml' 'qqc2-desktop-style' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'sqlite' 'vkdaedalus')
+  provides=('vkdaedalus-application')
+
+  cd "$srcdir/$pkgbase"
+  DESTDIR="$pkgdir" ninja -C build-application install
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

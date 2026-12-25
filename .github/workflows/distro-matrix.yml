@@ -1,0 +1,84 @@
+name: Distro matrix
+on:
+  push:
+    branches: [main, testing]
+    paths:
+      - app/**
+      - config/**
+      - meson.build
+      - meson_options.txt
+      - packaging/**
+      - src/**
+      - subprojects/**
+      - .github/workflows/distro-matrix.yml
+  pull_request:
+    paths:
+      - app/**
+      - config/**
+      - meson.build
+      - meson_options.txt
+      - packaging/**
+      - src/**
+      - subprojects/**
+      - .github/workflows/distro-matrix.yml
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # why: the official archlinux image is built for amd64 only
+          - name: Arch x86_64
+            distro: arch
+            image: archlinux:latest
+            runner: ubuntu-latest
+            git: pacman -Syu --noconfirm git
+          - name: Debian x86_64
+            distro: debian
+            image: debian:stable
+            runner: ubuntu-latest
+            git: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+          - name: Debian aarch64
+            distro: debian
+            image: debian:stable
+            runner: ubuntu-24.04-arm
+            git: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+          - name: Ubuntu x86_64
+            distro: debian
+            image: ubuntu:latest
+            runner: ubuntu-latest
+            git: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+          - name: Fedora x86_64
+            distro: fedora
+            image: fedora:latest
+            runner: ubuntu-latest
+            git: dnf install -y git
+          - name: Fedora aarch64
+            distro: fedora
+            image: fedora:latest
+            runner: ubuntu-24.04-arm
+            git: dnf install -y git
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install git, which the source archive is made with
+        run: ${{ matrix.git }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build, install, start and uninstall the packages
+        run: bash packaging/distro-check.sh ${{ matrix.distro }}

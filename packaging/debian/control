@@ -1,0 +1,76 @@
+Source: vkdaedalus
+Section: graphics
+Priority: optional
+Maintainer: Daaboulex <39669593+Daaboulex@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               breeze-icon-theme <!nocheck>,
+               cmake,
+               dbus-daemon <!nocheck>,
+               fonts-dejavu-core <!nocheck>,
+               glslang-tools,
+               kde-style-breeze-data,
+               libkf6colorscheme-dev,
+               libkf6config-dev,
+               libkf6guiaddons-dev,
+               libkf6iconthemes-dev,
+               libsqlite3-dev,
+               libvulkan-dev,
+               libwayland-dev,
+               libx11-dev,
+               libx11-xcb-dev,
+               libxi-dev,
+               libxkbcommon-dev,
+               libyaml-dev,
+               meson,
+               nlohmann-json3-dev,
+               pkgconf,
+               qml6-module-org-kde-desktop <!nocheck>,
+               qml6-module-org-kde-kirigami <!nocheck>,
+               qml6-module-qtcore <!nocheck>,
+               qml6-module-qtquick-controls <!nocheck>,
+               qml6-module-qtquick-dialogs <!nocheck>,
+               qml6-module-qtquick-layouts <!nocheck>,
+               qml6-module-qtquick-shapes <!nocheck>,
+               qml6-module-qtquick-templates <!nocheck>,
+               qt6-base-dev,
+               qt6-base-dev-tools,
+               qt6-declarative-dev,
+               qt6-svg-plugins <!nocheck>,
+               spirv-headers,
+               wayland-protocols
+Standards-Version: 4.7.0
+Homepage: https://github.com/Daaboulex/vkDaedalus
+Rules-Requires-Root: no
+
+Package: vkdaedalus
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: vkdaedalus-application
+Description: Vulkan post-processing with an in-game overlay
+ vkDaedalus runs ReShade shaders and its own effects over a Vulkan game, on
+ Wayland and X11, and switches frame generation, all set in the game from an
+ overlay. This package holds the layer and the commands that start a game
+ with it.
+
+Package: vkdaedalus-application
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         breeze-icon-theme,
+         kde-style-breeze-data,
+         qml6-module-org-kde-desktop,
+         qml6-module-org-kde-kirigami,
+         qml6-module-qtcore,
+         qml6-module-qtquick,
+         qml6-module-qtquick-controls,
+         qml6-module-qtquick-dialogs,
+         qml6-module-qtquick-layouts,
+         qml6-module-qtquick-shapes,
+         qml6-module-qtquick-templates,
+         qml6-module-qtquick-window,
+         qt6-svg-plugins,
+         vkdaedalus (= ${binary:Version})
+Description: Vulkan post-processing with an in-game overlay - application
+ The desktop application that switches vkDaedalus on for the games of Steam,
+ Lutris, Heroic and Faugus Launcher and manages, exports and imports its
+ profiles.

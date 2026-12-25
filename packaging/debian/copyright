@@ -1,0 +1,58 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: vkDaedalus
+Source: https://github.com/Daaboulex/vkDaedalus
+
+Files: *
+Copyright: 2019-2022 Georg Lehmann
+           vkBasalt Overlay contributors
+           vkDaedalus contributors
+License: Zlib
+
+Files: src/overlay/fonts/*
+Copyright: 2017 The Barlow Project Authors
+License: OFL-1.1
+
+Files: subprojects/FileDetectionRuleSets-*
+Copyright: 2021 SteamDB
+License: Expat
+
+Files: subprojects/imgui-*
+Copyright: 2014-2026 Omar Cornut
+License: Expat
+
+Files: subprojects/reshade-*
+Copyright: 2014 Patrick Mours
+License: BSD-3-Clause
+
+Files: subprojects/reshade-shaders-*
+Copyright: Patrick Mours
+License: CC0-1.0
+
+Files: subprojects/stb-*
+       subprojects/stb_image_resize-*
+Copyright: 2017 Sean Barrett
+           Jeff Roberts
+License: Expat or public-domain
+
+Files: subprojects/tomlplusplus-*
+Copyright: Mark Gillard
+License: Expat
+
+License: Zlib
+ The full text is in /usr/share/doc/vkdaedalus/LICENSE.
+
+License: OFL-1.1
+ The full text is in /usr/share/doc/vkdaedalus/barlow-OFL.txt.
+
+License: Expat
+ Each full text is in /usr/share/doc/vkdaedalus, in the file named after the
+ source it covers.
+
+License: BSD-3-Clause
+ The full text is in /usr/share/doc/vkdaedalus/reshade-LICENSE.
+
+License: CC0-1.0
+ The full text is in /usr/share/common-licenses/CC0-1.0.
+
+License: public-domain
+ The full text is in /usr/share/doc/vkdaedalus/stb-LICENSE.

@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+
+LAYER := --builddirectory=build
+APPLICATION := --builddirectory=build-application
+
+%:
+	dh $@ --buildsystem=meson
+
+override_dh_auto_configure:
+	dh_auto_configure $(LAYER) -- --buildtype=release
+	dh_auto_configure $(APPLICATION) -- --buildtype=release -Dwith_so=false -Dwith_json=false -Dwith_app=true
+
+override_dh_auto_build:
+	dh_auto_build $(LAYER)
+	dh_auto_build $(APPLICATION)
+
+override_dh_auto_test:
+	dh_auto_test $(LAYER)
+	dh_auto_test $(APPLICATION)
+
+override_dh_auto_install:
+	dh_auto_install $(LAYER) --destdir=debian/vkdaedalus
+	packaging/licences.sh debian/vkdaedalus/usr/share/doc/vkdaedalus
+	dh_auto_install $(APPLICATION) --destdir=debian/vkdaedalus-application
+
+override_dh_auto_clean:
+	dh_auto_clean $(LAYER)
+	dh_auto_clean $(APPLICATION)

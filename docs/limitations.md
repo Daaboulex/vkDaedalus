@@ -14,6 +14,8 @@
   first target's blend state and write mask for all of them.
 - The pixel shader of a ReShade pass drawn to the screen reads 0 as its own depth, where ReShade gives
   it what the vertex shader wrote, unless the pass blends, masks, clears first or writes its own depth.
+- The packages for Arch, Debian, Ubuntu and Fedora hold the 64-bit layer alone, so an older Wine game
+  that runs without WoW64 gets no overlay there. The flake builds the 32-bit layer as well.
 - A game on Wayland needs `vkdaedalus-run` for the overlay to hold its input.
 - An X11 game started without `vkdaedalus-run` that holds the pointer, as a Proton game does while it
   captures the mouse, refuses the overlay's grab. It keeps getting the input while the overlay is open,

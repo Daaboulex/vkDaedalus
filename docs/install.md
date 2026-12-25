@@ -41,13 +41,36 @@
 ## Arch and CachyOS
 
 ```bash
-cd packaging/arch
+git clone https://github.com/Daaboulex/vkDaedalus.git
+cd vkDaedalus/packaging/arch
 makepkg -si
 ```
 
-The package replaces the earlier `vkbasalt-overlay-wayland-git` and installs beside upstream `vkbasalt`,
-which loads only when `ENABLE_VKBASALT` is set. If both run in one game, effects apply twice and
-vkDaedalus says so in its log.
+It installs two packages, the layer with its commands and the desktop application. They replace the
+earlier `vkbasalt-overlay-wayland-git` and install beside upstream `vkbasalt`, which loads only when
+`ENABLE_VKBASALT` is set. If both run in one game, effects apply twice and vkDaedalus says so in its log.
+
+## Debian and Ubuntu
+
+```bash
+sudo apt install devscripts equivs git meson
+git clone https://github.com/Daaboulex/vkDaedalus.git
+cd vkDaedalus
+sudo mk-build-deps --install --remove packaging/debian/control
+packaging/package.sh debian build/packages
+sudo apt install ./build/packages/*.deb
+```
+
+## Fedora
+
+```bash
+sudo dnf install dnf5-plugins git meson rpm-build
+git clone https://github.com/Daaboulex/vkDaedalus.git
+cd vkDaedalus
+sudo dnf builddep packaging/rpm/vkdaedalus.spec
+packaging/package.sh fedora build/packages
+sudo dnf install ./build/packages/*.rpm
+```
 
 ## Other distributions
 

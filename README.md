@@ -137,13 +137,13 @@ nixpkgs.overlays = [ inputs.vkdaedalus.overlays.default ];
 
 <!-- END generated:installation -->
 
-[Install](docs/install.md) covers the 32-bit build, Arch and CachyOS and other distributions.
+[Install](docs/install.md) covers the 32-bit build, Arch and CachyOS, Debian and Ubuntu, Fedora and a build with meson.
 
 ## Documentation
 
 | Page | What it covers |
 |---|---|
-| [Install](docs/install.md) | NixOS, Arch and CachyOS, meson |
+| [Install](docs/install.md) | NixOS, Arch and CachyOS, Debian and Ubuntu, Fedora, meson |
 | [Use vkDaedalus in a game](docs/use.md) | the application, launch options by hand, profiles, other launchers |
 | [Keys](docs/keys.md) | the default keys and how to change them |
 | [Configuration](docs/configuration.md) | every file vkDaedalus keeps and who writes it |
