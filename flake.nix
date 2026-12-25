@@ -387,6 +387,14 @@
                 touch $out
               '';
 
+          checks.usb-input-reaches-a-real-seat = pkgs.testers.runNixOSTest (
+            import ./test/usb-input/test.nix {
+              layer = self'.packages.vkdaedalus;
+              inherit (self'.packages.vkdaedalus-live) helpers;
+              nixosTests = inputs.nixpkgs + "/nixos/tests";
+            }
+          );
+
           checks.live-reads-survive-a-missing-line =
             pkgs.runCommand "live-reads-survive-a-missing-line" { }
               ''
