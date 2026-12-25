@@ -149,6 +149,7 @@ namespace vkBasalt
         features.shaderImageGatherExtended            = supported.shaderImageGatherExtended;
         features.shaderStorageImageWriteWithoutFormat = supported.shaderStorageImageWriteWithoutFormat;
         features.shaderStorageImageReadWithoutFormat  = supported.shaderStorageImageReadWithoutFormat;
+        features.independentBlend                     = supported.independentBlend;
 
         const float             priority = 1.0f;
         VkDeviceQueueCreateInfo queue{};
@@ -204,6 +205,7 @@ namespace vkBasalt
             d.timestampValidBits = *family < familyCount ? families[*family].timestampValidBits : 0;
         }
         d.supportsStorageImageWithoutFormat = features.shaderStorageImageWriteWithoutFormat && features.shaderStorageImageReadWithoutFormat;
+        d.supportsIndependentBlend          = features.independentBlend;
 
         VkCommandPoolCreateInfo pool{};
         pool.sType               = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;

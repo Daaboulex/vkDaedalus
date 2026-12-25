@@ -38,6 +38,7 @@ namespace vkBasalt
         uint32_t                 timestampValidBits = 0;
         bool                     supportsMutableFormat = false;
         bool                     supportsStorageImageWithoutFormat = false;
+        bool                     supportsIndependentBlend = false;
         bool                     isHelper = false;
         bool                     sharingEnabled = false;
         ReshadeIdentity          reshadeIdentity;

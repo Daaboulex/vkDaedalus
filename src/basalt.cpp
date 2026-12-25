@@ -1464,6 +1464,9 @@ namespace vkBasalt
         const bool storageRead  = requestFeature(&VkPhysicalDeviceFeatures::shaderStorageImageReadWithoutFormat,
                                                 "shaderStorageImageReadWithoutFormat",
                                                 "ReShade compute effects will be refused");
+        const bool independentBlend = requestFeature(&VkPhysicalDeviceFeatures::independentBlend,
+                                                     "independentBlend",
+                                                     "a ReShade pass blends every render target as its first one");
 
         uint32_t familyCount = 0;
         pInstance->vki.GetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, nullptr);
@@ -1495,6 +1498,7 @@ namespace vkBasalt
 
         std::shared_ptr<LogicalDevice> pLogicalDevice = newLogicalDevice();
         pLogicalDevice->supportsStorageImageWithoutFormat = storageWrite && storageRead;
+        pLogicalDevice->supportsIndependentBlend          = independentBlend;
         pLogicalDevice->supportsMutableFormat             = supportsMutableFormat;
         pLogicalDevice->sharingEnabled                    = sharingEnabled;
         pLogicalDevice->offload                           = std::make_shared<DeviceOffload>();

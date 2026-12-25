@@ -43,6 +43,15 @@ static vkBasalt::CompiledReshadeEffect consistentEffect()
     draw.vs_entry_point = "vs";
     draw.ps_entry_point = "ps";
     draw.render_target_names[0] = "Target";
+    draw.render_target_names[7] = "Target";
+    draw.blend_enable[7] = true;
+    draw.render_target_write_mask[7] = 0x5;
+    draw.color_blend_op[7] = reshadefx::effect::blend_op::max;
+    draw.alpha_blend_op[7] = reshadefx::effect::blend_op::min;
+    draw.source_color_blend_factor[7] = reshadefx::effect::blend_factor::dest_color;
+    draw.dest_color_blend_factor[7] = reshadefx::effect::blend_factor::source_color;
+    draw.source_alpha_blend_factor[7] = reshadefx::effect::blend_factor::dest_alpha;
+    draw.dest_alpha_blend_factor[7] = reshadefx::effect::blend_factor::source_alpha;
     reshadefx::effect::pass dispatch;
     dispatch.cs_entry_point = "cs";
     reshadefx::effect::technique technique;

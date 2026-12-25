@@ -10,8 +10,8 @@
   a layout that disagrees with the real one, which Vulkan leaves undefined. The layer cannot detect
   this: covering every layout means tracking each transition the game makes, and a setting that asks
   the user to name the layout was declined.
-- A ReShade pass that draws to several render targets uses the first target's blend state and write
-  mask for all of them.
+- On a GPU without `independentBlend`, a ReShade pass that draws to several render targets uses the
+  first target's blend state and write mask for all of them.
 - The pixel shader of a ReShade pass drawn to the screen reads 0 as its own depth, where ReShade gives
   it what the vertex shader wrote, unless the pass blends, masks, clears first or writes its own depth.
 - A game on Wayland needs `vkdaedalus-run` for the overlay to hold its input.

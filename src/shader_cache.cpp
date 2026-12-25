@@ -333,24 +333,26 @@ namespace vkBasalt
                 for (const auto& p : t.passes)
                 {
                     for (int i = 0; i < 8; i++)
+                    {
                         w.str(p.render_target_names[i]);
+                        w.u8(p.blend_enable[i]);
+                        w.u8(p.render_target_write_mask[i]);
+                        w.u8((uint8_t)p.color_blend_op[i]);
+                        w.u8((uint8_t)p.alpha_blend_op[i]);
+                        w.u8((uint8_t)p.source_color_blend_factor[i]);
+                        w.u8((uint8_t)p.dest_color_blend_factor[i]);
+                        w.u8((uint8_t)p.source_alpha_blend_factor[i]);
+                        w.u8((uint8_t)p.dest_alpha_blend_factor[i]);
+                    }
                     w.str(p.vs_entry_point);
                     w.str(p.ps_entry_point);
                     w.str(p.cs_entry_point);
                     w.u8(p.generate_mipmaps);
                     w.u8(p.clear_render_targets);
                     w.u8(p.srgb_write_enable);
-                    w.u8(p.blend_enable[0]);
                     w.u8(p.stencil_enable);
-                    w.u8(p.render_target_write_mask[0]);
                     w.u8(p.stencil_read_mask);
                     w.u8(p.stencil_write_mask);
-                    w.u8((uint8_t)p.color_blend_op[0]);
-                    w.u8((uint8_t)p.alpha_blend_op[0]);
-                    w.u8((uint8_t)p.source_color_blend_factor[0]);
-                    w.u8((uint8_t)p.dest_color_blend_factor[0]);
-                    w.u8((uint8_t)p.source_alpha_blend_factor[0]);
-                    w.u8((uint8_t)p.dest_alpha_blend_factor[0]);
                     w.u8((uint8_t)p.stencil_comparison_func);
                     w.u32(p.stencil_reference_value);
                     w.u8((uint8_t)p.stencil_pass_op);
@@ -456,24 +458,26 @@ namespace vkBasalt
                 for (auto& p : t.passes)
                 {
                     for (int i = 0; i < 8; i++)
+                    {
                         p.render_target_names[i] = r.str();
+                        p.blend_enable[i] = r.u8();
+                        p.render_target_write_mask[i] = r.u8();
+                        p.color_blend_op[i] = (reshadefx::effect::blend_op)r.u8();
+                        p.alpha_blend_op[i] = (reshadefx::effect::blend_op)r.u8();
+                        p.source_color_blend_factor[i] = (reshadefx::effect::blend_factor)r.u8();
+                        p.dest_color_blend_factor[i] = (reshadefx::effect::blend_factor)r.u8();
+                        p.source_alpha_blend_factor[i] = (reshadefx::effect::blend_factor)r.u8();
+                        p.dest_alpha_blend_factor[i] = (reshadefx::effect::blend_factor)r.u8();
+                    }
                     p.vs_entry_point = r.str();
                     p.ps_entry_point = r.str();
                     p.cs_entry_point = r.str();
                     p.generate_mipmaps = r.u8() != 0;
                     p.clear_render_targets = r.u8();
                     p.srgb_write_enable = r.u8();
-                    p.blend_enable[0] = r.u8();
                     p.stencil_enable = r.u8();
-                    p.render_target_write_mask[0] = r.u8();
                     p.stencil_read_mask = r.u8();
                     p.stencil_write_mask = r.u8();
-                    p.color_blend_op[0] = (reshadefx::effect::blend_op)r.u8();
-                    p.alpha_blend_op[0] = (reshadefx::effect::blend_op)r.u8();
-                    p.source_color_blend_factor[0] = (reshadefx::effect::blend_factor)r.u8();
-                    p.dest_color_blend_factor[0] = (reshadefx::effect::blend_factor)r.u8();
-                    p.source_alpha_blend_factor[0] = (reshadefx::effect::blend_factor)r.u8();
-                    p.dest_alpha_blend_factor[0] = (reshadefx::effect::blend_factor)r.u8();
                     p.stencil_comparison_func = (reshadefx::effect::stencil_func)r.u8();
                     p.stencil_reference_value = r.u32();
                     p.stencil_pass_op = (reshadefx::effect::stencil_op)r.u8();
@@ -1328,18 +1332,19 @@ namespace vkBasalt
                 const auto& y = b.techniques[t].passes[p];
                 bool targetsMatch = true;
                 for (int i = 0; i < 8; i++)
-                    targetsMatch = targetsMatch && x.render_target_names[i] == y.render_target_names[i];
+                    targetsMatch = targetsMatch && x.render_target_names[i] == y.render_target_names[i]
+                                   && x.blend_enable[i] == y.blend_enable[i]
+                                   && x.render_target_write_mask[i] == y.render_target_write_mask[i]
+                                   && x.color_blend_op[i] == y.color_blend_op[i] && x.alpha_blend_op[i] == y.alpha_blend_op[i]
+                                   && x.source_color_blend_factor[i] == y.source_color_blend_factor[i]
+                                   && x.dest_color_blend_factor[i] == y.dest_color_blend_factor[i]
+                                   && x.source_alpha_blend_factor[i] == y.source_alpha_blend_factor[i]
+                                   && x.dest_alpha_blend_factor[i] == y.dest_alpha_blend_factor[i];
                 if (!targetsMatch || x.vs_entry_point != y.vs_entry_point || x.ps_entry_point != y.ps_entry_point
                     || x.cs_entry_point != y.cs_entry_point || x.generate_mipmaps != y.generate_mipmaps
                     || x.clear_render_targets != y.clear_render_targets
-                    || x.srgb_write_enable != y.srgb_write_enable || x.blend_enable[0] != y.blend_enable[0]
-                    || x.stencil_enable != y.stencil_enable || x.render_target_write_mask[0] != y.render_target_write_mask[0]
+                    || x.srgb_write_enable != y.srgb_write_enable || x.stencil_enable != y.stencil_enable
                     || x.stencil_read_mask != y.stencil_read_mask || x.stencil_write_mask != y.stencil_write_mask
-                    || x.color_blend_op[0] != y.color_blend_op[0] || x.alpha_blend_op[0] != y.alpha_blend_op[0]
-                    || x.source_color_blend_factor[0] != y.source_color_blend_factor[0]
-                    || x.dest_color_blend_factor[0] != y.dest_color_blend_factor[0]
-                    || x.source_alpha_blend_factor[0] != y.source_alpha_blend_factor[0]
-                    || x.dest_alpha_blend_factor[0] != y.dest_alpha_blend_factor[0]
                     || x.stencil_comparison_func != y.stencil_comparison_func
                     || x.stencil_reference_value != y.stencil_reference_value || x.stencil_pass_op != y.stencil_pass_op
                     || x.stencil_fail_op != y.stencil_fail_op || x.stencil_depth_fail_op != y.stencil_depth_fail_op

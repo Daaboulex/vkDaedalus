@@ -3,6 +3,12 @@ uniform int FrameCount < source = "framecount"; >;
 texture2D KeptTex { Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGBA8; };
 sampler2D Kept { Texture = KeptTex; };
 
+texture2D FirstTex { Width = 64; Height = 64; Format = RGBA8; };
+sampler2D First { Texture = FirstTex; };
+
+texture2D SecondTex { Width = 64; Height = 64; Format = RGBA8; };
+sampler2D Second { Texture = SecondTex; };
+
 void WholeScreenVS(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD)
 {
     uv.x = (id == 2) ? 2.0 : 0.0;
@@ -97,6 +103,17 @@ float4 ShowKeptPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
     return tex2D(Kept, uv);
 }
 
+void QuarterToBothPS(float4 pos : SV_Position, float2 uv : TEXCOORD, out float4 first : SV_Target0, out float4 second : SV_Target1)
+{
+    first = 0.25;
+    second = 0.25;
+}
+
+float4 ShowBothPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return float4(tex2D(First, uv).r, tex2D(Second, uv).r, 0.0, 1.0);
+}
+
 technique LeavesHalf
 {
     pass { VertexShader = WholeScreenVS; PixelShader = RedLeftHalfPS; }
@@ -167,4 +184,11 @@ technique KeepsTexture
 {
     pass { VertexShader = WholeScreenVS; PixelShader = GreenAtTheStartPS; RenderTarget = KeptTex; }
     pass { VertexShader = WholeScreenVS; PixelShader = ShowKeptPS; }
+}
+
+technique BlendsOneTarget
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = QuarterToBothPS; RenderTarget0 = FirstTex; RenderTarget1 = SecondTex; }
+    pass { VertexShader = WholeScreenVS; PixelShader = QuarterToBothPS; RenderTarget0 = FirstTex; RenderTarget1 = SecondTex; BlendEnable1 = true; SrcBlend1 = ONE; DestBlend1 = ONE; }
+    pass { VertexShader = WholeScreenVS; PixelShader = ShowBothPS; }
 }

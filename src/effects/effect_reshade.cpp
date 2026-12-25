@@ -898,15 +898,16 @@ namespace vkBasalt
 
                 attachmentReferences.push_back(attachmentReference);
 
+                const int                           blended = pLogicalDevice->supportsIndependentBlend ? i : 0;
                 VkPipelineColorBlendAttachmentState colorBlendAttachment;
-                colorBlendAttachment.blendEnable         = pass.blend_enable[0];
-                colorBlendAttachment.srcColorBlendFactor = convertReshadeBlendFactor(pass.source_color_blend_factor[0]);
-                colorBlendAttachment.dstColorBlendFactor = convertReshadeBlendFactor(pass.dest_color_blend_factor[0]);
-                colorBlendAttachment.colorBlendOp        = convertReshadeBlendOp(pass.color_blend_op[0]);
-                colorBlendAttachment.srcAlphaBlendFactor = convertReshadeBlendFactor(pass.source_alpha_blend_factor[0]);
-                colorBlendAttachment.dstAlphaBlendFactor = convertReshadeBlendFactor(pass.dest_alpha_blend_factor[0]);
-                colorBlendAttachment.alphaBlendOp        = convertReshadeBlendOp(pass.alpha_blend_op[0]);
-                colorBlendAttachment.colorWriteMask      = pass.render_target_write_mask[0];
+                colorBlendAttachment.blendEnable         = pass.blend_enable[blended];
+                colorBlendAttachment.srcColorBlendFactor = convertReshadeBlendFactor(pass.source_color_blend_factor[blended]);
+                colorBlendAttachment.dstColorBlendFactor = convertReshadeBlendFactor(pass.dest_color_blend_factor[blended]);
+                colorBlendAttachment.colorBlendOp        = convertReshadeBlendOp(pass.color_blend_op[blended]);
+                colorBlendAttachment.srcAlphaBlendFactor = convertReshadeBlendFactor(pass.source_alpha_blend_factor[blended]);
+                colorBlendAttachment.dstAlphaBlendFactor = convertReshadeBlendFactor(pass.dest_alpha_blend_factor[blended]);
+                colorBlendAttachment.alphaBlendOp        = convertReshadeBlendOp(pass.alpha_blend_op[blended]);
+                colorBlendAttachment.colorWriteMask      = pass.render_target_write_mask[blended] & 0xF;
 
                 attachmentBlendStates.push_back(colorBlendAttachment);
 
