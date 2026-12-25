@@ -6765,7 +6765,7 @@ lane_pass_states() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" technique want log home fx shot cache why
     if ! control_ran "$icd" "$dir"; then return; fi
     for technique in LeavesHalf DrawsNowhere KeepsEachQuarter DrawsAStrip DrawsNoColor AddsThenMasks ThreeScreenPasses ClearsFirst DrawsWhereMarked \
-        LeavesHalfInSrgb MixesSrgbAndLinear WritesDepth KeepsTexture BlendsOneTarget \
+        LeavesHalfInSrgb MixesSrgbAndLinear WritesDepth KeepsTexture KeepsItsResult KeepsItsSecondResult BlendsOneTarget \
         ReadsInTheVertexShader ReadsInTheComputeShader SamplesWhatComputeWrote ReadsTheMipsComputeLeft FiltersTheMipsOfAFile; do
         log="$dir/$technique.log" home="$dir/$technique-home" fx="$dir/$technique-home-fx" shot="$dir/$technique-shots"
         case "$technique" in
@@ -6778,7 +6778,7 @@ lane_pass_states() {
             AddsThenMasks) want="128 255 191" ;;
             BlendsOneTarget) want="64 128 0" ;;
             FiltersTheMipsOfAFile) want="0 128 0" ;;
-            KeepsTexture | ReadsTheMipsComputeLeft) want="0 255 0" ;;
+            KeepsTexture | KeepsItsResult | KeepsItsSecondResult | ReadsTheMipsComputeLeft) want="0 255 0" ;;
             *) want="64 128 191" ;;
         esac
         fresh_home "$home" "solid_fill:pass_states/$technique"

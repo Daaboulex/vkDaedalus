@@ -176,6 +176,22 @@ float4 GreenAtTheStartPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Ta
     return float4(0.0, 1.0, 0.0, 1.0);
 }
 
+float4 PicturePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return tex2D(Picture, uv);
+}
+
+float4 BluePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return float4(0.0, 0.0, 1.0, 1.0);
+}
+
+float4 GreenOnceItsResultWasKeptPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    const float4 kept = tex2D(Kept, uv);
+    return kept.a > 0.5 && kept.b < 0.25 ? float4(0.0, 1.0, 0.0, 1.0) : float4(1.0, 0.0, 0.0, 1.0);
+}
+
 float4 ShowKeptPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
     return tex2D(Kept, uv);
@@ -262,6 +278,19 @@ technique KeepsTexture
 {
     pass { VertexShader = WholeScreenVS; PixelShader = GreenAtTheStartPS; RenderTarget = KeptTex; }
     pass { VertexShader = WholeScreenVS; PixelShader = ShowKeptPS; }
+}
+
+technique KeepsItsResult
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = GreenOnceItsResultWasKeptPS; }
+    pass { VertexShader = WholeScreenVS; PixelShader = PicturePS; RenderTarget = KeptTex; }
+}
+
+technique KeepsItsSecondResult
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = BluePS; }
+    pass { VertexShader = WholeScreenVS; PixelShader = GreenOnceItsResultWasKeptPS; }
+    pass { VertexShader = WholeScreenVS; PixelShader = PicturePS; RenderTarget = KeptTex; }
 }
 
 technique BlendsOneTarget

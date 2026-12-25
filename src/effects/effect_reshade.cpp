@@ -645,14 +645,22 @@ namespace vkBasalt
                     writeBufferDescriptorSet(pLogicalDevice, descriptorPool, uniformDescriptorSetLayout, buffer));
         }
 
-        inputDescriptorSets =
-            allocateAndWriteImageSamplerDescriptorSets(pLogicalDevice, descriptorPool, imageSamplerDescriptorSetLayout, samplers, imageViewVector);
+        const auto setsSampling = [&](const std::vector<VkImageView>& pictureSRGB, const std::vector<VkImageView>& pictureUNORM) {
+            if (samplers.empty())
+                return std::vector<VkDescriptorSet>{};
+            std::vector<std::vector<VkImageView>> views = imageViewVector;
+            std::replace(views.begin(), views.end(), inputImageViewsSRGB, pictureSRGB);
+            std::replace(views.begin(), views.end(), inputImageViewsUNORM, pictureUNORM);
+            return allocateAndWriteImageSamplerDescriptorSets(pLogicalDevice, descriptorPool, imageSamplerDescriptorSetLayout, samplers, views);
+        };
+        inputDescriptorSets = setsSampling(inputImageViewsSRGB, inputImageViewsUNORM);
 
         if (backBufferWriteCount > 0)
         {
             pictureSampler = createSampler(pLogicalDevice);
             createShaderModule(pLogicalDevice, full_screen_triangle_vert, &pictureVertexModule);
             createShaderModule(pLogicalDevice, picture_frag, &pictureFragmentModule);
+            outputDescriptorSets = setsSampling(outputImageViewsSRGB, outputImageViewsUNORM);
         }
         if (backBufferWriteCount > 1)
         {
@@ -668,18 +676,7 @@ namespace vkBasalt
             backBufferImageViewsSRGB  = createImageViews(pLogicalDevice, inputOutputFormatSRGB, backBufferImages);
             backBufferImageViewsUNORM = createImageViews(pLogicalDevice, inputOutputFormatUNORM, backBufferImages);
 
-            std::replace(imageViewVector.begin(), imageViewVector.end(), inputImageViewsSRGB, backBufferImageViewsSRGB);
-            std::replace(imageViewVector.begin(), imageViewVector.end(), inputImageViewsUNORM, backBufferImageViewsUNORM);
-
-            backBufferDescriptorSets = allocateAndWriteImageSamplerDescriptorSets(
-                pLogicalDevice, descriptorPool, imageSamplerDescriptorSetLayout, samplers, imageViewVector);
-        }
-        if (backBufferWriteCount > 2)
-        {
-            std::replace(imageViewVector.begin(), imageViewVector.end(), backBufferImageViewsSRGB, outputImageViewsSRGB);
-            std::replace(imageViewVector.begin(), imageViewVector.end(), backBufferImageViewsUNORM, outputImageViewsUNORM);
-            outputDescriptorSets = allocateAndWriteImageSamplerDescriptorSets(
-                pLogicalDevice, descriptorPool, imageSamplerDescriptorSetLayout, samplers, imageViewVector);
+            backBufferDescriptorSets = setsSampling(backBufferImageViewsSRGB, backBufferImageViewsUNORM);
         }
 
         Logger::debug("after writing ImageSamplerDescriptorSets");
@@ -1292,7 +1289,7 @@ namespace vkBasalt
                             writeDescriptorSet.dstSet = backBufferDescriptorSets[j];
                             pLogicalDevice->vkd.UpdateDescriptorSets(pLogicalDevice->device, 1, &writeDescriptorSet, 0, nullptr);
                         }
-                        if (backBufferWriteCount > 2)
+                        if (backBufferWriteCount > 0)
                         {
                             writeDescriptorSet.dstSet = outputDescriptorSets[j];
                             pLogicalDevice->vkd.UpdateDescriptorSets(pLogicalDevice->device, 1, &writeDescriptorSet, 0, nullptr);
@@ -1495,12 +1492,9 @@ namespace vkBasalt
 
             pLogicalDevice->vkd.CmdEndRenderPass(commandBuffer);
 
-            if (switchSamplers[i] && backBufferWriteCount > 1)
+            if (switchSamplers[i])
             {
-                if (backBufferNext)
-                    currentColorSets = &backBufferDescriptorSets;
-                else if (backBufferWriteCount > 2)
-                    currentColorSets = &outputDescriptorSets;
+                currentColorSets = backBufferNext ? &backBufferDescriptorSets : &outputDescriptorSets;
                 bindSetIfAllocated(VK_PIPELINE_BIND_POINT_GRAPHICS, 1, *currentColorSets);
                 backBufferNext = !backBufferNext;
             }
