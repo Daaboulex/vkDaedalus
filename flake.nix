@@ -135,9 +135,11 @@
             root = ./.;
             fileset = lib.fileset.unions [
               ./LATENCY.md
+              ./LICENSE
               ./config
               ./meson.build
               ./meson_options.txt
+              ./packaging/licences.sh
               ./src
               ./subprojects
               ./test/broken
@@ -199,6 +201,7 @@
           };
 
           postInstall = ''
+            (cd .. && sh packaging/licences.sh "$out/share/doc/vkdaedalus")
             for manifest in "$out/share/vulkan/implicit_layer.d/vkdaedalus.json" "$out/share/vkdaedalus/counter-layer/vkdaedalus_present_counter.json"; do
               substituteInPlace "$manifest" \
                 --replace-fail '"library_path": "libvkdaedalus.so"' \
@@ -438,6 +441,20 @@
                 }
                 touch $out
               '';
+
+          checks.package-carries-every-licence = pkgs.runCommand "package-carries-every-licence" { } ''
+            texts=${self'.packages.vkdaedalus}/share/doc/vkdaedalus
+            for wrap in ${./subprojects}/*.wrap; do
+              name=$(basename "$wrap" .wrap)
+              # why: reshade-shaders is CC0, which asks for no copy of its text
+              if [ "$name" != reshade-shaders ] && [ ! -s "$texts/$name-LICENSE" ]; then
+                echo "the package holds code of $name and no licence text of it in share/doc/vkdaedalus"
+                exit 1
+              fi
+            done
+            cmp ${./LICENSE} "$texts/LICENSE"
+            touch $out
+          '';
 
           checks.live-command-builds-from-its-own-files =
             pkgs.runCommand "live-command-builds-from-its-own-files" { }
