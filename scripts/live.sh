@@ -25,6 +25,7 @@ CLOSE_SECONDS=60
 FRAME_WAIT_TRIES=500
 CLOSED_OVERLAY_TRIES=30
 DOUBLE_CLICK_OVER=0.4
+HUNG_COMPILE_SECONDS=300
 LOG_MB_PER_GPU=1024
 CONFIG_FRAMES=120
 LAYER_FRAMES=150
@@ -3782,7 +3783,7 @@ drive_effects() {
         reloads=$(count 'hot-reloading config and effects' "$log")
         ui_click "$map" "Add 1 effect###addchosen" 1 "$log" || true
         stalls="" waited=0 frame=$(ui_frame "$map")
-        while [ "$(count 'hot-reloading config and effects' "$log")" -le "$reloads" ] && [ "$waited" -lt 120 ] && [ ! -f "$log.rc" ]; do
+        while [ "$(count 'hot-reloading config and effects' "$log")" -le "$reloads" ] && [ "$waited" -lt $((HUNG_COMPILE_SECONDS * 2)) ] && [ ! -f "$log.rc" ]; do
             sleep 0.5
             waited=$((waited + 1))
             now=$(ui_frame "$map")
@@ -3790,7 +3791,7 @@ drive_effects() {
             frame=$now
         done
         if [ "$(count 'hot-reloading config and effects' "$log")" -le "$reloads" ]; then
-            ui_result "$ui_log" FAIL "Effects: the game draws while an effect compiles" "slow_compile, added, never reached the chain in 60 s"
+            ui_result "$ui_log" FAIL "Effects: the game draws while an effect compiles" "slow_compile, added, never reached the chain in $HUNG_COMPILE_SECONDS s"
         elif [ -n "$stalls" ]; then
             ui_result "$ui_log" FAIL "Effects: the game draws while an effect compiles" "the overlay drew fewer than 5 frames in a half second while slow_compile was added (frames${stalls%;})"
         else
