@@ -154,9 +154,9 @@ GALLERY_STATES=(ui-00-launch-notice ui-01-effects ui-13-fixed-file ui-04a-move-u
     ui-03-definition ui-04-row-menu ui-04b-effect-removed ui-05-add-effects ui-05b-effects-added ui-06a-name-refused
     ui-06-new-profile ui-06b-profile-made ui-07-delete-profile ui-07b-profile-deleted ui-08-shader-test
     ui-08a-failed-list ui-08b-blocked-list ui-08c-allowed-list ui-08d-no-technique ui-08e-depth-greyed
-    ui-09-settings ui-10-performance ui-11-gpus keys-02-listening ui-12-compact-1024x768 set-01-gpu-timing
+    ui-09-settings ui-10-performance ui-11-gpus keys-02-listening ui-12-page-at-1024x768 set-01-gpu-timing
     set-02-effect-limit set-03-size-menu set-04-auto-apply keys-01-card keys-03-rebound keys-04-key-taken
-    dbg-01-window dbg-06-frame-path dbg-07-paths set-05-hud-menu set-06-colours-menu set-07-steel dbg-02-effects-tab dbg-03-log-filters dbg-04-log-search dbg-05-log-cleared sh-01-folder-browser
+    dbg-01-window dbg-06-frame-path dbg-07-paths set-05-hud-menu set-06-colours-menu set-07-steel set-08-accent dbg-02-effects-tab dbg-03-log-filters dbg-04-log-search dbg-05-log-cleared sh-01-folder-browser
     sh-02-rescanned sh-03-folders-open sh-04-folders-removed sh-05-pack-removed fx-21-definitions
     fx-22-definition-reset fx-23-definition-refused fx-24-definition-added fx-25-definition-removed sh-11-cache-cleared
     fx-01-rows-moved fx-02-effects-off fx-03-parameter-set fx-04-reset fx-05-half-precision
@@ -1140,7 +1140,7 @@ seconds_since() {
 drive_mako_live() {
     local log="$1" map="$2" reloads window start
     : >"$log.steps"
-    : >"$log.tile"
+    : >"$log.rail"
     : >"$log.gpu"
     : >"$log.scaler"
     if ! wait_for_line '^MAKO Renderer: spatial scaling active: ' 1 "$log"; then return 0; fi
@@ -1151,8 +1151,8 @@ drive_mako_live() {
     ui_take_window "$window"
     hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log" || return 0
     ui_click "$map" "Frame generation" 1 "$log" || true
-    tile_says "$log" '^Frame generation tile: .*; Scaling tile: [0-9]+x[0-9]+ to [0-9]+x[0-9]+$' || true
-    tile_line "$log" >"$log.tile"
+    rail_says "$log" '^Frame generation entry: .*; Scaling entry: [0-9]+x[0-9]+ to [0-9]+x[0-9]+$' || true
+    rail_line "$log" >"$log.rail"
     if ui_wait "$map" "##GPU" "" "" "$log"; then echo "with its GPU picker" >"$log.gpu"; fi
     ui_wait "$map" "MAKO Scaler step" "" "" "$log" && echo shown >"$log.scaler"
     ui_click "$map" "Scaling" 1 "$log" || true
@@ -1238,13 +1238,13 @@ mako_live_case() {
     elif [ "$(count '^MAKO Renderer: updated configuration in place; contexts=[1-9]' "$log")" -lt 1 ] || [ -z "$live" ]; then
         wrong+=("after the overlay wrote Sharpness 0.5 MAKO said: $(awk '/^MAKO Renderer: (updated configuration|spatial scaling model changed)/' "$log" | tr '\n' ' ')")
     fi
-    if [[ "$(cat "$log.tile")" != *"; Scaling tile: $source to $presented" ]]; then
-        wrong+=("the Scaling tile said: $(cat "$log.tile"), want the sizes MAKO said it scales, $source to $presented, read from MAKO's status file")
+    if [[ "$(cat "$log.rail")" != *"; Scaling entry: $source to $presented" ]]; then
+        wrong+=("the Scaling entry said: $(cat "$log.rail"), want the sizes MAKO said it scales, $source to $presented, read from MAKO's status file")
     fi
     if [ ! -s "$log.scaler" ]; then wrong+=("the strip of this run drew no MAKO Scaler step while MAKO scaled"); fi
     if [ ! -s "$log.gpu" ]; then wrong+=("MAKO's body drew no GPU row with its GPU picker"); fi
     if absent=$(mako_fg_absent); then
-        if [[ "$(cat "$log.tile")" != 'Frame generation tile: MAKO, needs a model ('* ]]; then wrong+=("without MAKO FG the tiles say: $(cat "$log.tile"), want MAKO, needs a model"); fi
+        if [[ "$(cat "$log.rail")" != 'Frame generation entry: MAKO, needs a model ('* ]]; then wrong+=("without MAKO FG the rail says: $(cat "$log.rail"), want MAKO, needs a model"); fi
         if [ "$(count '^MAKO Renderer: frame-generation backend initialization failed; independent spatial scaling retained:' "$log")" -lt 1 ] ||
             [ "$(count '^MAKO Renderer: frame generation disabled for this swapchain: ' "$log")" -lt 1 ]; then
             wrong+=("without MAKO FG, MAKO asked for frame generation never said it keeps scaling with frame generation off")
@@ -1254,7 +1254,7 @@ mako_live_case() {
     if [ "${#wrong[@]}" -gt 0 ]; then
         record FAIL "$name" "$(printf '%s; ' "${wrong[@]}")"
     else
-        record PASS "$name" "the game drew at $game and MAKO Scaler presented it at $presented, which the Scaling tile read from MAKO's status file ($(sed 's/.*; Scaling tile: //' "$log.tile")) under the GPU row $(cat "$log.gpu"); the Sharpness the overlay set while it ran was read in place and MAKO said: ${live#MAKO Renderer: }${absent:+; $absent, so the tiles say $(cat "$log.tile") and MAKO said: $(grep -m1 -A1 '^MAKO Renderer: frame-generation backend initialization failed' "$log" | tr '\n' ' ' | sed 's/MAKO Renderer: //')}; validation clean against MAKO alone taking the same steps"
+        record PASS "$name" "the game drew at $game and MAKO Scaler presented it at $presented, which the Scaling entry read from MAKO's status file ($(sed 's/.*; Scaling entry: //' "$log.rail")) under the GPU row $(cat "$log.gpu"); the Sharpness the overlay set while it ran was read in place and MAKO said: ${live#MAKO Renderer: }${absent:+; $absent, so the tiles say $(cat "$log.rail") and MAKO said: $(grep -m1 -A1 '^MAKO Renderer: frame-generation backend initialization failed' "$log" | tr '\n' ' ' | sed 's/MAKO Renderer: //')}; validation clean against MAKO alone taking the same steps"
     fi
 }
 
@@ -1282,14 +1282,14 @@ mako_kept_case() {
 
 drive_mako_tile() {
     local log="$1" map="$2" want="$3" window
-    : >"$log.tile"
+    : >"$log.rail"
     : >"$log.switch"
     if ! wait_for_line 'present cycle' 60 "$log"; then return 0; fi
     window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || true
     ui_take_window "$window"
     hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log" || return 0
-    tile_says "$log" "$want" || true
-    tile_line "$log" >"$log.tile"
+    rail_says "$log" "$want" || true
+    rail_line "$log" >"$log.rail"
     ui_click "$map" "Scaling" 1 "$log" || true
     ui_wait "$map" "On###scaling" 8 1 "$log" && echo ticked >"$log.switch"
     hold_key_until "$OVERLAY_KEY" 'overlay closed' 1 "$log" || true
@@ -1297,16 +1297,16 @@ drive_mako_tile() {
 
 mako_unscaled_case() {
     local icd="$1" dir="$2" kind="$3" log home map config name want why absent="" wrong=()
-    local unknown='; Scaling tile: No status file \(MAKO has written no status file for this swapchain, so what it scales is not known\)$'
+    local unknown='; Scaling entry: No status file \(MAKO has written no status file for this swapchain, so what it scales is not known\)$'
     local native='^MAKO Renderer: frame-generation context initialization failed; native presentation retained:'
     name="MAKO with no status file is not called scaling"
     want=$unknown
     if [ "$kind" = factor-one ]; then
         name="MAKO at factor 1 is not called scaling"
         if absent=$(mako_fg_absent); then
-            want="; Scaling tile: Not scaling \\(MAKO could not start on this swapchain and shows the game's own frames: MAKO FG is not installed: mako-fg-host is missing\\)\$"
+            want="; Scaling entry: Not scaling \\(MAKO could not start on this swapchain and shows the game's own frames: MAKO FG is not installed: mako-fg-host is missing\\)\$"
         else
-            want='; Scaling tile: Not scaling \(MAKO does not scale: the factor is 1x, which scales nothing\)$'
+            want='; Scaling entry: Not scaling \(MAKO does not scale: the factor is 1x, which scales nothing\)$'
         fi
     fi
     log="$dir/mako-$kind.log" home="$dir/mako-$kind-home" map="$dir/mako-$kind.map" config="$dir/mako-$kind-home/.config/mako-render/conf.toml"
@@ -1329,8 +1329,8 @@ mako_unscaled_case() {
         record FAIL "$name" "$why"
         return
     fi
-    if ! [[ "$(cat "$log.tile")" =~ $want ]]; then wrong+=("the tiles said: $(cat "$log.tile")"); fi
-    if [ ! -s "$log.switch" ]; then wrong+=("the Scaling card's On switch was not ticked, though scaling_enabled = true is in MAKO's file"); fi
+    if ! [[ "$(cat "$log.rail")" =~ $want ]]; then wrong+=("the rail said: $(cat "$log.rail")"); fi
+    if [ ! -s "$log.switch" ]; then wrong+=("the Scaling page's On switch was not ticked, though scaling_enabled = true is in MAKO's file"); fi
     if [ "$kind" = factor-one ] && [ "$(count '^MAKO Renderer: spatial scaling active: ' "$log")" -ne 0 ]; then
         wrong+=("MAKO said it scales at factor 1, so this run proves nothing: $(grep -m1 '^MAKO Renderer: spatial scaling active: ' "$log")")
     fi
@@ -1344,11 +1344,11 @@ mako_unscaled_case() {
     if [ "${#wrong[@]}" -gt 0 ]; then
         record FAIL "$name" "$(printf '%s; ' "${wrong[@]}")"
     elif [ "$kind" = factor-one ] && [ -n "$absent" ]; then
-        record PASS "$name" "$absent, so with Scaling on at factor 1 MAKO kept the game's own presentation and its status file said its start failed; the tiles said: $(cat "$log.tile"), with the switch still on"
+        record PASS "$name" "$absent, so with Scaling on at factor 1 MAKO kept the game's own presentation and its status file said its start failed; the rail said: $(cat "$log.rail"), with the switch still on"
     elif [ "$kind" = factor-one ]; then
-        record PASS "$name" "with Scaling on at factor 1 MAKO scaled nothing, its status file gave the reason and the tiles said: $(cat "$log.tile"), with the switch still on"
+        record PASS "$name" "with Scaling on at factor 1 MAKO scaled nothing, its status file gave the reason and the rail said: $(cat "$log.rail"), with the switch still on"
     else
-        record PASS "$name" "with MAKO scaling and its status folder closed to it, the card claimed nothing and the tiles said: $(cat "$log.tile"), with the switch still on"
+        record PASS "$name" "with MAKO scaling and its status folder closed to it, the card claimed nothing and the rail said: $(cat "$log.rail"), with the switch still on"
     fi
 }
 
@@ -2136,9 +2136,9 @@ drive_card_sizes() {
         if [ "$tag" != 720p ]; then
             ui_body_fits "$map" "$body" "the $card card at $display" "$ui_log"
         elif [ "$card" = GPUs ]; then
-            ui_in_view "$map" "$body" "the GPUs card at $display" "$ui_log" "##gpuname"
+            ui_in_view "$map" "$body" "the GPUs page at $display" "$ui_log" "##gpuname"
         else
-            ui_in_view "$map" "$body" "the $card card at $display" "$ui_log" "##frameintervals|Per-effect GPU timing"
+            ui_in_view "$map" "$body" "the $card card at $display" "$ui_log" "##frameintervals"
         fi
     done
     ui_states_verdict "$ui_log"
@@ -2334,6 +2334,7 @@ ui_layout_problem() {
         function inFrame(w) { return w == "vkDaedalus" || w == "vkDaedalus card" || index(w, "vkDaedalus card/") == 1 }
         function inCard(w) { return w == "vkDaedalus card" || index(w, "vkDaedalus card/") == 1 }
         function nearMiss(a, b) { d = a - b; if (d < 0) d = -d; return d > 0.75 && d <= 3 }
+        function endsAName(l) { return l ~ / default mark$/ }
         function aligned(a, b) { d = a - b; if (d < 0) d = -d; return d <= 0.75 }
         END {
             if (scrolls > 0) {
@@ -2345,7 +2346,7 @@ ui_layout_problem() {
             split("18 26 32 40 52", kit, " ")
             for (i = 1; i <= n && scale > 0; i++) {
                 if (!(inCard(win[i]) || index(win[i], "##Popup_") == 1 || index(win[i], "##Combo_") == 1) || lab[i] == win[i] || lab[i] == "(an item past the window edge)" || lab[i] == "##footer") continue
-                if (lab[i] == "##frameintervals") continue
+                if (lab[i] == "##frameintervals" || (win[i] ~ /^##(Popup|Combo)_/ && (lab[i] == "sv" || lab[i] == "hue"))) continue
                 fits = 0
                 for (k in kit) { d = (y1[i] - y0[i]) - kit[k] * scale; if (d >= -0.6 && d <= 0.6) fits = 1 }
                 if (!fits) {
@@ -2357,7 +2358,7 @@ ui_layout_problem() {
                 if (!inFrame(win[i]) || lab[i] == win[i]) continue
                 for (j = i + 1; j <= n; j++) {
                     if (win[j] != win[i] || lab[j] == win[j]) continue
-                    if (!aligned(x1[i], x1[j]) && nearMiss(x0[i], x0[j])) { printf "\"%s\" and \"%s\" in %s start %.1f and %.1f px across: almost aligned, not aligned", lab[i], lab[j], win[i], x0[i], x0[j]; exit }
+                    if (!endsAName(lab[i]) && !endsAName(lab[j]) && !aligned(x1[i], x1[j]) && nearMiss(x0[i], x0[j])) { printf "\"%s\" and \"%s\" in %s start %.1f and %.1f px across: almost aligned, not aligned", lab[i], lab[j], win[i], x0[i], x0[j]; exit }
                     if (!aligned(x0[i], x0[j]) && (win[i] in wx1) && wx1[win[i]] - x1[i] < 48 && wx1[win[i]] - x1[j] < 48 && nearMiss(x1[i], x1[j])) { printf "\"%s\" and \"%s\" in %s end %.1f and %.1f px across: almost aligned, not aligned", lab[i], lab[j], win[i], x1[i], x1[j]; exit }
                     top = y0[i] > y0[j] ? y0[i] : y0[j]; bottom = y1[i] < y1[j] ? y1[i] : y1[j]
                     shorter = (y1[i] - y0[i]) < (y1[j] - y0[j]) ? (y1[i] - y0[i]) : (y1[j] - y0[j])
@@ -2555,12 +2556,12 @@ drive_ui() {
         ui_result "$ui_log" FAIL "the item map" "no map naming the Safe Anti-Cheat checkbox appeared at $map"
         return 0
     fi
-    ui_state "$map" ui-01-effects "$ui_log" "the overlay opened on the Effects card"
+    ui_state "$map" ui-01-effects "$ui_log" "the overlay opened on the Effects page"
     width=$(awk -F'\t' 'NR > 1 && $1 == "vkDaedalus" && $2 == "vkDaedalus" { printf "%d %d %d %d", $3, $4, $5 - $3, $6 - $4; exit }' "$map")
-    if [ "$width" = "0 0 1280 720" ]; then
-        ui_result "$ui_log" PASS "the overlay covers the frame" "a window saved 400 px wide in imgui.ini opened over the whole 1280 by 720 frame"
+    if [ "$width" = "0 0 448 720" ]; then
+        ui_result "$ui_log" PASS "the overlay docks at the left edge" "a window saved 400 px wide in imgui.ini opened 448 px wide at the left of the 1280 by 720 frame, over its whole height"
     else
-        ui_result "$ui_log" FAIL "the overlay covers the frame" "it opened at x, y, width, height ${width:-unknown}, want 0 0 1280 720"
+        ui_result "$ui_log" FAIL "the overlay docks at the left edge" "it opened at x, y, width, height ${width:-unknown}, want 0 0 448 720"
     fi
 
     ui_click "$map" "##profile" 1 "$log" || true
@@ -2777,7 +2778,7 @@ drive_ui() {
     fi
 
     ui_click "$map" "Settings" 1 "$log" || true
-    ui_state "$map" ui-09-settings "$ui_log" "the Settings card"
+    ui_state "$map" ui-09-settings "$ui_log" "the Settings page"
     if [ "$(ui_field "$map" "Depth capture" 7)" = 1 ]; then
         ui_result "$ui_log" PASS "Depth capture is greyed while Safe Anti-Cheat is on" "the checkbox is disabled in a profile with Safe Anti-Cheat on"
     else
@@ -2800,8 +2801,8 @@ drive_ui() {
     else
         ui_result "$ui_log" FAIL "the Performance page" "a click on Performance never showed its page"
     fi
-    ui_state "$map" ui-10-performance "$ui_log" "the Performance card"
-    ui_in_view "$map" "##performancebody" "the Performance card at 1280x720" "$ui_log" "##frameintervals|Per-effect GPU timing"
+    ui_state "$map" ui-10-performance "$ui_log" "the Performance page"
+    ui_in_view "$map" "##performancebody" "the Performance page at 1280x720" "$ui_log" "##frameintervals"
     ui_click "$map" "GPUs" 1 "$log" || true
     local busy=0 graphs reading
     for reading in /sys/class/drm/card[0-9]*/device/gpu_busy_percent; do
@@ -2833,8 +2834,8 @@ drive_ui() {
             ui_result "$ui_log" FAIL "video memory readings for every GPU" "$memoryGraphs video memory meters, though $memory GPUs report their memory"
         fi
     fi
-    ui_state "$map" ui-11-gpus "$ui_log" "the GPUs card with every GPU's readings"
-    ui_in_view "$map" "##gpusbody" "the GPUs card at 1280x720" "$ui_log" "##gpuname"
+    ui_state "$map" ui-11-gpus "$ui_log" "the GPUs page with every GPU's readings"
+    ui_in_view "$map" "##gpusbody" "the GPUs page at 1280x720" "$ui_log" "##gpuname"
     ui_states_verdict "$ui_log"
 
     closed=$(count 'overlay closed' "$log")
@@ -2947,6 +2948,22 @@ drive_next_start_settings() {
     fi
     ui_click "$map" "Settings" 1 "$log" || true
     next_launch_says "$map" "Depth capture" 0 "$log" "$ui_log" "Settings: Depth capture applies at the next start" "turned on in the run before" "Depth capture"
+    if ui_wait "$map" "Accent default mark" 8 1 "$log"; then
+        ui_result "$ui_log" PASS "Settings: an accent of one's own at the next start" "2ecc71 saved in the run before is the accent this run draws with"
+    else
+        ui_result "$ui_log" FAIL "Settings: an accent of one's own at the next start" "2ecc71 saved in the run before was not read back: $(grep -m1 'setting accent' "$log" || echo nothing logged)"
+    fi
+}
+
+settings_types_accent() {
+    local map="$1" hex="$2" log="$3"
+    ui_click "$map" "Accent" 1 "$log" || true
+    if ui_wait "$map" "##Text" "" "" "$log" && ui_click "$map" "##Text" 1 "$log"; then
+        ui_key End || true
+        for _ in 1 2 3 4 5 6 7 8; do ui_key BackSpace || true; done
+        ui_type "$hex" || true
+        ui_key Return || true
+    fi
 }
 
 settings_click_flips() {
@@ -3008,7 +3025,7 @@ drive_settings() {
         ui_result "$ui_log" FAIL "the Settings page" "a click on Settings never showed its controls"
         return 0
     fi
-    ui_state "$map" ui-12-compact-1024x768 "$ui_log" "the compact layout on a 1024x768 game"
+    ui_state "$map" ui-12-page-at-1024x768 "$ui_log" "the Settings page over a 1024x768 game"
     grabs=$(count 'Input grabbed for overlay' "$log")
     if [ "$grabs" -ge 1 ] && ! grep -q '^overlayBlockInput' "$settings"; then
         ui_result "$ui_log" PASS "the open overlay keeps the game's input" "opening it grabbed the keyboard and pointer, with no setting asked"
@@ -3066,7 +3083,7 @@ drive_settings() {
     ui_state "$map" set-04-auto-apply "$ui_log"
     ui_click "$map" "Keys" 1 "$log" || true
     ui_wait "$map" "Home" "" "" "$log" || true
-    ui_state "$map" keys-01-card "$ui_log" "the Keys card"
+    ui_state "$map" keys-01-card "$ui_log" "the Keys page"
     settings_rebinds_key "$map" Home toggleKey F6 "$settings" "$log" "$ui_log" 'effects (on|off)$' keys-02-listening
     settings_rebinds_key "$map" F10 reloadKey F7 "$settings" "$log" "$ui_log" 'reload key pressed$'
     settings_rebinds_key "$map" "$OVERLAY_KEY" overlayKey F12 "$settings" "$log" "$ui_log" 'overlay closed$'
@@ -3085,9 +3102,9 @@ drive_settings() {
     local historyOff
     historyOff=$(count 'debug log history off' "$log")
     if hold_key_until F12 'overlay closed' 1 "$log" && wait_for_line 'debug log history off' "$((historyOff + 1))" "$log"; then
-        ui_result "$ui_log" PASS "the debug log stops with the overlay" "closing the overlay on the Debug card switched its history off"
+        ui_result "$ui_log" PASS "the debug log stops with the overlay" "closing the overlay on the Debug page switched its history off"
     else
-        ui_result "$ui_log" FAIL "the debug log stops with the overlay" "closing the overlay on the Debug card left its history recording every log call"
+        ui_result "$ui_log" FAIL "the debug log stops with the overlay" "closing the overlay on the Debug page left its history recording every log call"
     fi
     hold_key_until F12 'overlay opened' 1 "$log" || true
     ui_click "$map" "Settings" 1 "$log" || true
@@ -3110,7 +3127,7 @@ drive_settings() {
     if ! ui_wait "$map" "Steel" "" "" "$log"; then
         ui_result "$ui_log" FAIL "Settings: the colour scheme" "a click on Colours never listed the schemes"
     else
-        ui_state "$map" set-06-colours-menu "$ui_log" "the colour schemes, Daaboulex soft first"
+        ui_state "$map" set-06-colours-menu "$ui_log" "the colour schemes, Breeze purple first"
         ui_click "$map" "Steel" 1 "$log" || true
         if file_says "$settings" '^palette = steel$'; then
             ui_state "$map" set-07-steel "$ui_log" "the overlay drawn in the Steel scheme"
@@ -3119,7 +3136,23 @@ drive_settings() {
             ui_result "$ui_log" FAIL "Settings: the colour scheme" "Steel never reached settings.conf"
         fi
         ui_click "$map" "##palette" 1 "$log" || true
-        ui_click "$map" "Daaboulex, soft" 1 "$log" || true
+        ui_click "$map" "Breeze purple" 1 "$log" || true
+    fi
+    settings_types_accent "$map" d9a441 "$log"
+    if ! file_says "$settings" '^accent = d9a441$'; then
+        ui_result "$ui_log" FAIL "Settings: an accent of one's own" "d9a441 typed into its picker never reached settings.conf: $(grep -m1 '^accent' "$settings" || echo no accent line)"
+    else
+        ui_state "$map" set-08-accent "$ui_log" "the overlay drawn with an accent typed into its picker"
+        for _ in 1 2; do
+            if [ "$(ui_field "$map" "Accent default mark" 8)" = 1 ]; then ui_click "$map" "Accent default mark" 1 "$log" || true; fi
+            sleep 0.5
+        done
+        if ! grep -q '^accent' "$settings"; then
+            ui_result "$ui_log" PASS "Settings: an accent of one's own" "d9a441 typed into its picker was saved, and the arrow beside its name went back to the scheme's accent"
+            settings_types_accent "$map" 2ecc71 "$log"
+        else
+            ui_result "$ui_log" FAIL "Settings: an accent of one's own" "the arrow beside its name never went back to the scheme's accent: $(grep -m1 '^accent' "$settings")"
+        fi
     fi
     ui_states_verdict "$ui_log"
 }
@@ -3128,7 +3161,7 @@ drive_debug_window() {
     local log="$1" home="$2" map="$3" ui_log="$4" UI_WINDOW="vkDaedalus card" label was before after
     local exported
     if ! ui_wait "$map" "##logLevel" "" "" "$log"; then
-        ui_result "$ui_log" FAIL "the debug window" "the Debug tile never opened the Debug card"
+        ui_result "$ui_log" FAIL "the debug window" "the Debug entry never opened the Debug page"
         return 0
     fi
     if [ "$(ui_field "$map" "##logLevel" 7)" = 1 ]; then
@@ -3188,13 +3221,13 @@ drive_debug_window() {
     done
     ui_state "$map" dbg-03-log-filters "$ui_log"
     ui_type zzz || true
-    if ! ui_wait "$map" "##logsearch" "" "" "$log"; then
-        ui_result "$ui_log" FAIL "the debug log's search" "typing zzz never brought up the search field"
+    if ! ui_wait "$map" "x" "" "" "$log"; then
+        ui_result "$ui_log" FAIL "the debug log's search" "zzz, typed with no field clicked, never reached the search field"
     else
-        ui_state "$map" dbg-04-log-search "$ui_log" "typing zzz brought up the log's search"
+        ui_state "$map" dbg-04-log-search "$ui_log" "zzz typed into the log's search"
         ui_click "$map" "x" 1 "$log" || true
-        if ui_gone "$map" "##logsearch" "$log"; then
-            ui_result "$ui_log" PASS "the debug log's search" "typing zzz brought up the search and its x cleared it"
+        if ui_gone "$map" "x" "$log"; then
+            ui_result "$ui_log" PASS "the debug log's search" "zzz, typed with no field clicked, reached the search and its x cleared it"
         else
             ui_result "$ui_log" FAIL "the debug log's search" "the x never cleared the search"
         fi
@@ -3298,10 +3331,10 @@ drive_shaders() {
     label=$(ui_label_starting "$map" "Definitions for every effect" "$log") || true
     ui_click "$map" "${label:-Definitions for every effect}" 1 "$log" || true
     if ! ui_wait "$map" "RESHADE_DEPTH_INPUT_IS_REVERSED name" "" "" "$log"; then
-        ui_result "$ui_log" FAIL "Effects: definitions for every effect" "the Effects card's definitions for every effect never opened to show RESHADE_DEPTH_INPUT_IS_REVERSED"
+        ui_result "$ui_log" FAIL "Effects: definitions for every effect" "the Effects page's definitions for every effect never opened to show RESHADE_DEPTH_INPUT_IS_REVERSED"
         return 0
     fi
-    ui_state "$map" fx-21-definitions "$ui_log" "Definitions for every effect opened, on the Effects card"
+    ui_state "$map" fx-21-definitions "$ui_log" "Definitions for every effect opened, on the Effects page"
     local nameEnd valueStart
     nameEnd=$(ui_field "$map" "RESHADE_DEPTH_INPUT_IS_REVERSED name" 5)
     valueStart=$(ui_field "$map" "##RESHADE_DEPTH_INPUT_IS_REVERSED" 3)
@@ -3541,11 +3574,12 @@ drive_effects() {
         else
             ui_result "$ui_log" FAIL "Effects: a pack's annotations" "pack_ui showed${shown#,}"
         fi
+        ui_click "$map" "P Quality" 1 "$log" || true
         ui_click "$map" "Finest" 1 "$log" || true
         param_reaches_profile "$profile" 'PQuality = 2$' "a radio parameter's choices" "$ui_log"
         ui_set_value "$map" "P Radius" 4 "$log" || true
         param_reaches_profile "$profile" 'PRadius = 4$' "a parameter with units" "$ui_log"
-        ui_state "$map" fx-06b-pack-annotations "$ui_log" "pack_ui: a category, a closed one opened, a radio as choices, units and a colour"
+        ui_state "$map" fx-06b-pack-annotations "$ui_log" "pack_ui: a category, a closed one opened, a radio as a menu, units and a colour"
         ui_click "$map" "P Colour" 1 "$log" || true
         if ui_wait "$map" "##Text" "" "" "$log" && ui_click "$map" "##Text" 1 "$log"; then
             ui_key End || true
@@ -3839,7 +3873,7 @@ drive_gpus_tab() {
         ui_result "$ui_log" FAIL "the GPUs page" "two GPUs listed in the profile never showed with their buttons"
         return 0
     fi
-    ui_state "$map" gpus-03-listed "$ui_log" "the GPUs card with two GPUs the profile lists"
+    ui_state "$map" gpus-03-listed "$ui_log" "the GPUs page with two GPUs the profile lists"
     ui_click "$map" "cas##pergpu" 1 "$log" || true
     label=$(ui_label_starting "$map" "GPU 2: " "$log") || true
     if [ -n "$label" ] && ui_click "$map" "$label" 1 "$log" && file_says "$profile" '^cas\.gpu = 2$'; then
@@ -3914,17 +3948,17 @@ ui_pick() {
     ui_click "$map" "$choice##$row" 1 "$log"
 }
 
-tile_says() {
+rail_says() {
     local log="$1" pattern="$2" tries=0
-    until [ -f "$log" ] && [[ "$(tile_line "$log")" =~ $pattern ]]; do
+    until [ -f "$log" ] && [[ "$(rail_line "$log")" =~ $pattern ]]; do
         if [ "$tries" -ge 100 ]; then return 1; fi
         tries=$((tries + 1))
         sleep 0.1
     done
 }
 
-tile_line() {
-    grep 'Frame generation tile: ' "$1" | tail -1 | sed -E 's/.*(Frame generation tile: )/\1/'
+rail_line() {
+    grep 'Frame generation entry: ' "$1" | tail -1 | sed -E 's/.*(Frame generation entry: )/\1/'
 }
 
 machine_battery() {
@@ -3977,27 +4011,27 @@ drive_mako() {
         return 0
     fi
     ui_click "$map" "Frame generation" 1 "$log" || true
-    if ui_wait "$map" "Scaling" "" "" "$log" && ui_wait "$map" "lsfg-vk##Layer" 7 1 "$log" && ui_wait "$map" "MAKO FG##Layer" 8 1 "$log" && ui_wait "$map" "MAKO LSFG##Layer" 8 0 "$log" && tile_says "$log" '^Frame generation tile: Off; Scaling tile: Off$'; then
-        ui_result "$ui_log" PASS "MAKO alone: a new profile runs MAKO" "with only MAKO installed the profile runs MAKO with MAKO's default model, so MAKO FG is the layer chosen, the Scaling tile shows, lsfg-vk is greyed and the tiles say: $(tile_line "$log")"
+    if ui_wait "$map" "Scaling" "" "" "$log" && ui_wait "$map" "lsfg-vk##Layer" 7 1 "$log" && ui_wait "$map" "MAKO FG##Layer" 8 1 "$log" && ui_wait "$map" "MAKO LSFG##Layer" 8 0 "$log" && rail_says "$log" '^Frame generation entry: Off; Scaling entry: Off$'; then
+        ui_result "$ui_log" PASS "MAKO alone: a new profile runs MAKO" "with only MAKO installed the profile runs MAKO with MAKO's default model, so MAKO FG is the layer chosen, the Scaling entry shows, lsfg-vk is greyed and the rail says: $(rail_line "$log")"
     else
-        ui_result "$ui_log" FAIL "MAKO alone: a new profile runs MAKO" "Scaling tile $( [ -n "$(ui_line "$map" Scaling)" ] && echo shown || echo missing), lsfg-vk choice greyed $(ui_field "$map" "lsfg-vk##Layer" 7), MAKO FG chosen $(ui_field "$map" "MAKO FG##Layer" 8), MAKO LSFG chosen $(ui_field "$map" "MAKO LSFG##Layer" 8), tiles: $(tile_line "$log")"
+        ui_result "$ui_log" FAIL "MAKO alone: a new profile runs MAKO" "Scaling entry $( [ -n "$(ui_line "$map" Scaling)" ] && echo shown || echo missing), lsfg-vk choice greyed $(ui_field "$map" "lsfg-vk##Layer" 7), MAKO FG chosen $(ui_field "$map" "MAKO FG##Layer" 8), MAKO LSFG chosen $(ui_field "$map" "MAKO LSFG##Layer" 8), tiles: $(rail_line "$log")"
     fi
     if [ -z "$(ui_line "$map" "Lossless Scaling##Model")" ] && [ -z "$(ui_line "$map" "##Model")" ] && [ -z "$(ui_line "$map" "MAKO##Layer")" ]; then
         ui_result "$ui_log" PASS "the layer is asked once" "the card has the one Layer choice of lsfg-vk, MAKO LSFG and MAKO FG, and no Model row"
     else
         ui_result "$ui_log" FAIL "the layer is asked once" "the card still draws a Model row or a MAKO tab beside the three layer choices"
     fi
-    ui_state "$map" mako-01-only "$ui_log" "MAKO alone installed: the profile runs MAKO, lsfg-vk greyed with its reason, the Scaling tile shown"
+    ui_state "$map" mako-01-only "$ui_log" "MAKO alone installed: the profile runs MAKO, lsfg-vk greyed with its reason, the Scaling entry shown"
     ui_click "$map" "On###frameGeneration" 1 "$log" || true
     if ! file_says "$config" '^name = "vkdaedalus default"$' || ! file_says "$config" '^active_in = "/vkcube"$' || [ "$(count '^frame_generation_enabled = false$' "$config")" -gt 0 ]; then
         ui_result "$ui_log" FAIL "MAKO: On" "switching it on never wrote MAKO's profile vkdaedalus default listing vkcube with frame generation on: $(tr '\n' ' ' <"$config")"
         return 0
     fi
-    if [ "$(uname -m)" = x86_64 ]; then want='^Frame generation tile: MAKO, needs vkdaedalus-run; Scaling tile: Off$'; else want='^Frame generation tile: MAKO, needs a model \(MAKO FG is published for x86-64 only\); Scaling tile: Off$'; fi
-    if tile_says "$log" "$want"; then
-        ui_result "$ui_log" PASS "MAKO: On" "it wrote MAKO's profile vkdaedalus default listing vkcube, frame generation on, and the tiles say: $(tile_line "$log")"
+    if [ "$(uname -m)" = x86_64 ]; then want='^Frame generation entry: MAKO, needs vkdaedalus-run; Scaling entry: Off$'; else want='^Frame generation entry: MAKO, needs a model \(MAKO FG is published for x86-64 only\); Scaling entry: Off$'; fi
+    if rail_says "$log" "$want"; then
+        ui_result "$ui_log" PASS "MAKO: On" "it wrote MAKO's profile vkdaedalus default listing vkcube, frame generation on, and the rail says: $(rail_line "$log")"
     else
-        ui_result "$ui_log" FAIL "MAKO: On" "the tiles say: $(tile_line "$log"), want $want"
+        ui_result "$ui_log" FAIL "MAKO: On" "the rail says: $(rail_line "$log"), want $want"
     fi
     gpu_row="##GPU"
     if ui_wait "$map" "$gpu_row" 7 1 "$log"; then
@@ -4086,7 +4120,7 @@ drive_mako() {
         ui_result "$ui_log" FAIL "MAKO: HDR quality only on an HDR swapchain" "vkcube's sRGB swapchain drew the HDR quality row"
     fi
 
-    greyed_says "$map" "MAKO LSFG##Layer" 0 "$log" "$ui_log" "MAKO: MAKO LSFG stays selectable without Lossless.dll" "with no Lossless.dll anywhere MAKO LSFG can still be chosen, marked, so its card can look for the DLL again"
+    greyed_says "$map" "MAKO LSFG##Layer" 0 "$log" "$ui_log" "MAKO: MAKO LSFG stays selectable without Lossless.dll" "with no Lossless.dll anywhere MAKO LSFG can still be chosen, marked with what is missing"
     if [ "$(uname -m)" != x86_64 ]; then
         greyed_says "$map" "MAKO FG##Layer" 1 "$log" "$ui_log" "MAKO: MAKO FG greyed off x86-64" "on $(uname -m) MAKO FG is greyed: published for x86-64 only"
     else
@@ -4098,15 +4132,14 @@ drive_mako() {
     mkdir -p "$library" "$home/.local/share/Steam/steamapps"
     : >"$library/Lossless.dll"
     printf '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n' "$home/games" >"$home/.local/share/Steam/steamapps/libraryfolders.vdf"
-    ui_click "$map" "Look again" 1 "$log" || true
     if ui_wait "$map" "Set" "" "" "$log"; then
         ui_hover "$map" "Set" "$log" || true
         ui_state "$map" mako-06-dll-in-library "$ui_log" "Lossless.dll found in a Steam library MAKO does not search, with one action to set it"
         ui_click "$map" "Set" 1 "$log" || true
-        mako_says "$config" "^dll = \"$library/Lossless.dll\"$" "$ui_log" "MAKO: Lossless.dll in a Steam library" "Look again found it in the library libraryfolders.vdf lists and Set wrote it into MAKO's [global]"
+        mako_says "$config" "^dll = \"$library/Lossless.dll\"$" "$ui_log" "MAKO: Lossless.dll in a Steam library" "installed while the page was open, it was found in the library libraryfolders.vdf lists, and Set wrote it into MAKO's [global]"
         next_launch_says "$map" "Lossless.dll" 1 "$log" "$ui_log" "MAKO: Lossless.dll waits for the next start" "Set wrote it"
     else
-        ui_result "$ui_log" FAIL "MAKO: Lossless.dll in a Steam library" "Look again never offered Set for $library/Lossless.dll"
+        ui_result "$ui_log" FAIL "MAKO: Lossless.dll in a Steam library" "Set was never offered for $library/Lossless.dll, installed while the page was open"
     fi
     next_launch_says "$map" "Layer" 0 "$log" "$ui_log" "the layer choice: nothing waits at first" "MAKO FG, the choice this profile started with" "MAKO FG##Layer"
     ui_click "$map" "MAKO LSFG##Layer" 1 "$log" || true
@@ -4230,7 +4263,7 @@ drive_mako() {
         ui_result "$ui_log" FAIL "MAKO: the frame generation key" "Insert left $(grep '^frame_generation_enabled' "$config" || echo 'no frame_generation_enabled') and the layer said: $(grep 'frame generation key: ' "$log" | tail -1)"
     fi
     if ! hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log"; then
-        ui_result "$ui_log" FAIL "MAKO: the Scaling card" "the overlay never opened again"
+        ui_result "$ui_log" FAIL "MAKO: the Scaling page" "the overlay never opened again"
         return 0
     fi
     ui_click "$map" "Scaling" 1 "$log" || true
@@ -4254,12 +4287,12 @@ drive_mako() {
     mako_says "$config" '^scaling_factor = 2\.0$' "$ui_log" "Scaling: Factor" "2 typed into it"
     ui_click "$map" "Supersampling" 1 "$log" || true
     mako_says "$config" '^scaling_supersampling = true$' "$ui_log" "Scaling: Supersampling" "ticked"
-    if tile_says "$log" '; Scaling tile: Needs vkdaedalus-run$'; then
-        ui_result "$ui_log" PASS "Scaling: the tile" "the tiles say: $(tile_line "$log")"
+    if rail_says "$log" '; Scaling entry: Needs vkdaedalus-run$'; then
+        ui_result "$ui_log" PASS "Scaling: the rail entry" "the rail says: $(rail_line "$log")"
     else
-        ui_result "$ui_log" FAIL "Scaling: the tile" "the tiles say: $(tile_line "$log"), want the Scaling tile at Needs vkdaedalus-run, as vkdaedalus-run did not start this game"
+        ui_result "$ui_log" FAIL "Scaling: the rail entry" "the rail says: $(rail_line "$log"), want the Scaling entry at Needs vkdaedalus-run, as vkdaedalus-run did not start this game"
     fi
-    ui_state "$map" mako-11-scaling "$ui_log" "the Scaling card: method, sharpness, factor and supersampling"
+    ui_state "$map" mako-11-scaling "$ui_log" "the Scaling page: method, sharpness, factor and supersampling"
     grep -v '^allow_fp16 = ' "$config.seed" >"$config.kept"
     if [ -n "$(diff --old-line-format='%L' --new-line-format='' --unchanged-line-format='' "$config.kept" "$config")" ]; then
         ui_result "$ui_log" FAIL "MAKO: its file keeps every other byte" "the overlay removed or changed lines MAKO's file held before it: $(diff --old-line-format='%L' --new-line-format='' --unchanged-line-format='' "$config.kept" "$config" | head -3 | tr '\n' ' ')"
@@ -4269,10 +4302,10 @@ drive_mako() {
     cp "$config" "$config.written"
     printf 'version = 2\n\n[[profile]]\nname = "vkdaedalus default"\nactive_in = "/vkcube"\nmultiplier = 9\n' >"$config.refused"
     cp "$config.refused" "$config"
-    if tile_says "$log" '^Frame generation tile: Unavailable \(MAKO refuses its file .*: multiplier must be between 2 and 5\.\); Scaling tile: Unavailable$'; then
-        ui_result "$ui_log" PASS "MAKO: a file MAKO refuses" "the tiles say: $(tile_line "$log")"
+    if rail_says "$log" '^Frame generation entry: Unavailable \(MAKO refuses its file .*: multiplier must be between 2 and 5\.\); Scaling entry: Unavailable$'; then
+        ui_result "$ui_log" PASS "MAKO: a file MAKO refuses" "the rail says: $(rail_line "$log")"
     else
-        ui_result "$ui_log" FAIL "MAKO: a file MAKO refuses" "the tiles say: $(tile_line "$log")"
+        ui_result "$ui_log" FAIL "MAKO: a file MAKO refuses" "the rail says: $(rail_line "$log")"
     fi
     ui_click "$map" "Frame generation" 1 "$log" || true
     ui_state "$map" mako-12-refused "$ui_log" "a file MAKO refuses: MAKO's own message, the file left alone"
@@ -4301,28 +4334,28 @@ drive_layer_state() {
     ui_click "$map" "Frame generation" 1 "$log" || true
     case "$state" in
         neither)
-            if tile_says "$log" '^Frame generation tile: Not installed \(Neither lsfg-vk nor MAKO is installed where this game.s Vulkan loader looks for layers\.\); no Scaling tile$' && [ -z "$(ui_line "$map" "MAKO FG##Layer")" ]; then
-                ui_result "$ui_log" PASS "frame generation, neither layer installed" "no layer choice, no Scaling tile, and the tiles say: $(tile_line "$log")"
+            if rail_says "$log" '^Frame generation entry: Not installed \(Neither lsfg-vk nor MAKO is installed where this game.s Vulkan loader looks for layers\.\); no Scaling entry$' && [ -z "$(ui_line "$map" "MAKO FG##Layer")" ]; then
+                ui_result "$ui_log" PASS "frame generation, neither layer installed" "no layer choice, no Scaling entry, and the rail says: $(rail_line "$log")"
             else
-                ui_result "$ui_log" FAIL "frame generation, neither layer installed" "layer choice $( [ -n "$(ui_line "$map" "MAKO FG##Layer")" ] && echo shown || echo hidden), the tiles say: $(tile_line "$log")"
+                ui_result "$ui_log" FAIL "frame generation, neither layer installed" "layer choice $( [ -n "$(ui_line "$map" "MAKO FG##Layer")" ] && echo shown || echo hidden), the rail says: $(rail_line "$log")"
             fi
             ui_state "$map" fgl-01-neither "$ui_log" "neither layer installed: one line per layer with where it comes from, no controls"
             ;;
         lsfg-vk)
-            if tile_says "$log" '^Frame generation tile: Unavailable \(lsfg-vk\.dll is in no Steam library\); no Scaling tile$' && ui_wait "$map" "MAKO LSFG##Layer" 7 1 "$log" && ui_wait "$map" "MAKO FG##Layer" 7 1 "$log" && ui_wait "$map" "lsfg-vk##Layer" 8 1 "$log"; then
-                ui_result "$ui_log" PASS "frame generation, lsfg-vk alone installed" "the profile runs lsfg-vk, both MAKO choices are greyed, no Scaling tile, and without lsfg-vk.dll the tiles say: $(tile_line "$log")"
+            if rail_says "$log" '^Frame generation entry: Unavailable \(lsfg-vk\.dll is in no Steam library\); no Scaling entry$' && ui_wait "$map" "MAKO LSFG##Layer" 7 1 "$log" && ui_wait "$map" "MAKO FG##Layer" 7 1 "$log" && ui_wait "$map" "lsfg-vk##Layer" 8 1 "$log"; then
+                ui_result "$ui_log" PASS "frame generation, lsfg-vk alone installed" "the profile runs lsfg-vk, both MAKO choices are greyed, no Scaling entry, and without lsfg-vk.dll the rail says: $(rail_line "$log")"
             else
-                ui_result "$ui_log" FAIL "frame generation, lsfg-vk alone installed" "MAKO LSFG greyed $(ui_field "$map" "MAKO LSFG##Layer" 7), MAKO FG greyed $(ui_field "$map" "MAKO FG##Layer" 7), lsfg-vk chosen $(ui_field "$map" "lsfg-vk##Layer" 8), the tiles say: $(tile_line "$log")"
+                ui_result "$ui_log" FAIL "frame generation, lsfg-vk alone installed" "MAKO LSFG greyed $(ui_field "$map" "MAKO LSFG##Layer" 7), MAKO FG greyed $(ui_field "$map" "MAKO FG##Layer" 7), lsfg-vk chosen $(ui_field "$map" "lsfg-vk##Layer" 8), the rail says: $(rail_line "$log")"
             fi
-            greyed_says "$map" "lsfg-vk##Layer" 0 "$log" "$ui_log" "the layer choice: lsfg-vk stays selectable without lsfg-vk.dll" "with lsfg-vk.dll in no Steam library lsfg-vk is marked with the reason and stays selectable, so its card can point to the DLL"
+            greyed_says "$map" "lsfg-vk##Layer" 0 "$log" "$ui_log" "the layer choice: lsfg-vk stays selectable without lsfg-vk.dll" "with lsfg-vk.dll in no Steam library lsfg-vk is marked with the reason and stays selectable, so its page can point to the DLL"
             ui_hover "$map" "lsfg-vk##Layer" "$log" || true
-            ui_state "$map" fgl-02-lsfg-vk-only "$ui_log" "lsfg-vk alone installed, its DLL missing: both MAKO choices greyed, lsfg-vk marked and selectable, lsfg-vk.dll not found, no Scaling tile"
+            ui_state "$map" fgl-02-lsfg-vk-only "$ui_log" "lsfg-vk alone installed, its DLL missing: both MAKO choices greyed, lsfg-vk marked and selectable, lsfg-vk.dll not found, no Scaling entry"
             ;;
         both)
-            if tile_says "$log" '; no Scaling tile$' && ui_wait "$map" "lsfg-vk##Layer" 8 1 "$log" && ui_wait "$map" "lsfg-vk##Layer" 7 0 "$log" && ui_wait "$map" "MAKO LSFG##Layer" 7 0 "$log"; then
-                ui_result "$ui_log" PASS "frame generation, both installed" "a profile with no choice runs lsfg-vk, and with both DLLs found lsfg-vk and MAKO LSFG can be chosen, no Scaling tile"
+            if rail_says "$log" '; no Scaling entry$' && ui_wait "$map" "lsfg-vk##Layer" 8 1 "$log" && ui_wait "$map" "lsfg-vk##Layer" 7 0 "$log" && ui_wait "$map" "MAKO LSFG##Layer" 7 0 "$log"; then
+                ui_result "$ui_log" PASS "frame generation, both installed" "a profile with no choice runs lsfg-vk, and with both DLLs found lsfg-vk and MAKO LSFG can be chosen, no Scaling entry"
             else
-                ui_result "$ui_log" FAIL "frame generation, both installed" "lsfg-vk chosen $(ui_field "$map" "lsfg-vk##Layer" 8), lsfg-vk greyed $(ui_field "$map" "lsfg-vk##Layer" 7), MAKO LSFG greyed $(ui_field "$map" "MAKO LSFG##Layer" 7), the tiles say: $(tile_line "$log")"
+                ui_result "$ui_log" FAIL "frame generation, both installed" "lsfg-vk chosen $(ui_field "$map" "lsfg-vk##Layer" 8), lsfg-vk greyed $(ui_field "$map" "lsfg-vk##Layer" 7), MAKO LSFG greyed $(ui_field "$map" "MAKO LSFG##Layer" 7), the rail says: $(rail_line "$log")"
             fi
             if gpu_row=$(ui_label_starting "$map" "GPU 1, " "$log") && [ "${#gpu_row}" -gt 7 ]; then
                 ui_result "$ui_log" PASS "lsfg-vk: the GPU row" "lsfg-vk's body starts with the GPU it generates frames on: $gpu_row"
@@ -4331,17 +4364,17 @@ drive_layer_state() {
             fi
             ui_state "$map" fgl-03-both-lsfg-vk "$ui_log" "both installed: a new profile runs lsfg-vk, the MAKO choices a click away"
             ui_click "$map" "MAKO LSFG##Layer" 1 "$log" || true
-            if file_says "$profile" '^frameGenerationLayer = mako$' && file_says "$home/mako.toml" '^frame_generation_model = "lossless-scaling"$' && tile_says "$log" '; Scaling tile: Off$' && ui_wait "$map" "MAKO LSFG##Layer" 8 1 "$log"; then
-                ui_result "$ui_log" PASS "the layer choice: MAKO LSFG" "MAKO LSFG picked saved frameGenerationLayer = mako in default and frame_generation_model = \"lossless-scaling\" in MAKO's profile, and brought the Scaling tile"
+            if file_says "$profile" '^frameGenerationLayer = mako$' && file_says "$home/mako.toml" '^frame_generation_model = "lossless-scaling"$' && rail_says "$log" '; Scaling entry: Off$' && ui_wait "$map" "MAKO LSFG##Layer" 8 1 "$log"; then
+                ui_result "$ui_log" PASS "the layer choice: MAKO LSFG" "MAKO LSFG picked saved frameGenerationLayer = mako in default and frame_generation_model = \"lossless-scaling\" in MAKO's profile, and brought the Scaling entry"
             else
-                ui_result "$ui_log" FAIL "the layer choice: MAKO LSFG" "MAKO LSFG picked left $(grep '^frameGenerationLayer' "$profile" || echo 'no frameGenerationLayer') in default and $(grep '^frame_generation_model' "$home/mako.toml" || echo 'no frame_generation_model') in MAKO's file, the tiles say: $(tile_line "$log")"
+                ui_result "$ui_log" FAIL "the layer choice: MAKO LSFG" "MAKO LSFG picked left $(grep '^frameGenerationLayer' "$profile" || echo 'no frameGenerationLayer') in default and $(grep '^frame_generation_model' "$home/mako.toml" || echo 'no frame_generation_model') in MAKO's file, the rail says: $(rail_line "$log")"
             fi
             if [ "$(count '^frame_generation_enabled = false$' "$home/mako.toml")" -eq 1 ]; then
                 ui_result "$ui_log" PASS "the layer choice switches nothing on" "the MAKO profile MAKO LSFG made keeps frame generation off"
             else
                 ui_result "$ui_log" FAIL "the layer choice switches nothing on" "the MAKO profile MAKO LSFG made holds: $(tr '\n' ' ' <"$home/mako.toml")"
             fi
-            ui_state "$map" fgl-04-both-mako "$ui_log" "both installed, MAKO LSFG picked: MAKO's groups and the Scaling tile"
+            ui_state "$map" fgl-04-both-mako "$ui_log" "both installed, MAKO LSFG picked: MAKO's groups and the Scaling entry"
             if [ "$(uname -m)" = x86_64 ]; then
                 ui_click "$map" "MAKO FG##Layer" 1 "$log" || true
                 if file_says "$home/mako.toml" '^frame_generation_model = "mako-fg"$' && file_says "$profile" '^frameGenerationLayer = mako$' && ui_wait "$map" "MAKO FG##Layer" 8 1 "$log"; then
@@ -4355,19 +4388,19 @@ drive_layer_state() {
                 model=lossless-scaling
             fi
             ui_click "$map" "lsfg-vk##Layer" 1 "$log" || true
-            if file_says "$profile" '^frameGenerationLayer = lsfg-vk$' && tile_says "$log" '; no Scaling tile$' && [ "$(count "^frame_generation_model = \"$model\"\$" "$home/mako.toml")" -eq 1 ]; then
-                ui_result "$ui_log" PASS "the layer choice: lsfg-vk" "lsfg-vk picked saved frameGenerationLayer = lsfg-vk, took the Scaling tile away and left MAKO's model at $model"
+            if file_says "$profile" '^frameGenerationLayer = lsfg-vk$' && rail_says "$log" '; no Scaling entry$' && [ "$(count "^frame_generation_model = \"$model\"\$" "$home/mako.toml")" -eq 1 ]; then
+                ui_result "$ui_log" PASS "the layer choice: lsfg-vk" "lsfg-vk picked saved frameGenerationLayer = lsfg-vk, took the Scaling entry away and left MAKO's model at $model"
             else
-                ui_result "$ui_log" FAIL "the layer choice: lsfg-vk" "lsfg-vk picked left $(grep '^frameGenerationLayer' "$profile" || echo 'no frameGenerationLayer') and $(grep '^frame_generation_model' "$home/mako.toml" || echo 'no frame_generation_model'), the tiles say: $(tile_line "$log")"
+                ui_result "$ui_log" FAIL "the layer choice: lsfg-vk" "lsfg-vk picked left $(grep '^frameGenerationLayer' "$profile" || echo 'no frameGenerationLayer') and $(grep '^frame_generation_model' "$home/mako.toml" || echo 'no frame_generation_model'), the rail says: $(rail_line "$log")"
             fi
             ;;
         switched)
             ui_click "$map" "MAKO LSFG##Layer" 1 "$log" || true
             ui_click "$map" "On###frameGeneration" 1 "$log" || true
-            if tile_says "$log" '^Frame generation tile: MAKO, (next launch|needs a model .*); Scaling tile: Off$' && file_says "$profile" '^frameGenerationLayer = mako$'; then
-                ui_result "$ui_log" PASS "frame generation, the layer switched in the run" "vkdaedalus-run kept MAKO out for lsfg-vk with DISABLE_MAKO; MAKO picked and switched on is no blocker and the tiles say: $(tile_line "$log")"
+            if rail_says "$log" '^Frame generation entry: MAKO, (next launch|needs a model .*); Scaling entry: Off$' && file_says "$profile" '^frameGenerationLayer = mako$'; then
+                ui_result "$ui_log" PASS "frame generation, the layer switched in the run" "vkdaedalus-run kept MAKO out for lsfg-vk with DISABLE_MAKO; MAKO picked and switched on is no blocker and the rail says: $(rail_line "$log")"
             else
-                ui_result "$ui_log" FAIL "frame generation, the layer switched in the run" "after MAKO was picked in a run vkdaedalus-run started for lsfg-vk, the tiles say: $(tile_line "$log")"
+                ui_result "$ui_log" FAIL "frame generation, the layer switched in the run" "after MAKO was picked in a run vkdaedalus-run started for lsfg-vk, the rail says: $(rail_line "$log")"
             fi
             if { ui_wait "$map" "Fixed##Mode" "" "" "$log" || ui_wait "$map" "##Mode" "" "" "$log"; } && [ -z "$(ui_line "$map" "Follow Steam##Gamescope VRR")" ] && [ -z "$(ui_line "$map" "##Gamescope VRR")" ]; then
                 ui_result "$ui_log" PASS "MAKO: Gamescope VRR only under gamescope" "with no GAMESCOPE_WAYLAND_DISPLAY in the game's environment, MAKO's card draws its groups and no Gamescope VRR row"
@@ -4378,12 +4411,12 @@ drive_layer_state() {
             ui_state "$map" fgl-05-switched-mid-run "$ui_log" "MAKO picked in a run started for lsfg-vk: it starts at the next launch, not a blocker"
             ;;
         disabled)
-            if tile_says "$log" '^Frame generation tile: Unavailable \(DISABLE_MAKO in the game.s launch options keeps MAKO out of it\.\); no Scaling tile$'; then
-                ui_result "$ui_log" PASS "frame generation, the launch options keep its layer out" "started through vkdaedalus-run with DISABLE_MAKO=1 for a profile running MAKO, the variable is the reason and the tiles say: $(tile_line "$log")"
+            if rail_says "$log" '^Frame generation entry: Unavailable \(DISABLE_MAKO in the game.s launch options keeps MAKO out of it\.\); no Scaling entry$'; then
+                ui_result "$ui_log" PASS "frame generation, the launch options keep its layer out" "started through vkdaedalus-run with DISABLE_MAKO=1 for a profile running MAKO, the variable is the reason and the rail says: $(rail_line "$log")"
             else
-                ui_result "$ui_log" FAIL "frame generation, the launch options keep its layer out" "started through vkdaedalus-run with DISABLE_MAKO=1 for a profile running MAKO, the tiles say: $(tile_line "$log")"
+                ui_result "$ui_log" FAIL "frame generation, the launch options keep its layer out" "started through vkdaedalus-run with DISABLE_MAKO=1 for a profile running MAKO, the rail says: $(rail_line "$log")"
             fi
-            ui_state "$map" fgl-06-launch-options "$ui_log" "DISABLE_MAKO in the launch options of a game whose profile runs MAKO: the variable named as the reason, no Scaling tile"
+            ui_state "$map" fgl-06-launch-options "$ui_log" "DISABLE_MAKO in the launch options of a game whose profile runs MAKO: the variable named as the reason, no Scaling entry"
             ;;
     esac
     ui_states_verdict "$ui_log"
@@ -4394,31 +4427,31 @@ drive_tile_row() {
     local log="$1" map="$2" tag="$3" display="$4" ui_log="$1.ui" window
     : >"$ui_log"
     if ! wait_for_line 'present cycle' 30 "$log"; then
-        ui_result "$ui_log" FAIL "the tile row at $display" "the game never reached 30 presents"
+        ui_result "$ui_log" FAIL "the rail at $display" "the game never reached 30 presents"
         return 0
     fi
     window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || true
     ui_take_window "$window"
     if ! hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log"; then
-        ui_result "$ui_log" FAIL "the tile row at $display" "$OVERLAY_KEY was held but the overlay never opened"
+        ui_result "$ui_log" FAIL "the rail at $display" "$OVERLAY_KEY was held but the overlay never opened"
         return 0
     fi
     ui_click "$map" "Frame generation" 1 "$log" || true
     ui_wait "$map" "lsfg-vk##Layer" 8 1 "$log" || true
     DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" 1 1 || true
-    ui_state "$map" "row-$tag-1-three" "$ui_log" "$display, three section tiles: the Frame generation card running lsfg-vk"
+    ui_state "$map" "row-$tag-1-three" "$ui_log" "$display, three sections above the fixed ones: the Frame generation page running lsfg-vk"
     ui_click "$map" "MAKO LSFG##Layer" 1 "$log" || true
     if ! ui_wait "$map" "Scaling" "" "" "$log"; then
-        ui_result "$ui_log" FAIL "the tile row at $display" "MAKO picked never brought the Scaling tile"
+        ui_result "$ui_log" FAIL "the rail at $display" "MAKO picked never brought the Scaling entry"
         return 0
     fi
     DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" 1 1 || true
-    ui_state "$map" "row-$tag-2-four" "$ui_log" "$display, four section tiles: the Frame generation card running MAKO"
+    ui_state "$map" "row-$tag-2-four" "$ui_log" "$display, four sections above the fixed ones: the Frame generation page running MAKO"
     ui_click "$map" "Scaling" 1 "$log" || true
     ui_click "$map" "On###scaling" 1 "$log" || true
     ui_wait "$map" "##Factor" "" "" "$log" || true
     DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" 1 1 || true
-    ui_state "$map" "row-$tag-3-scaling" "$ui_log" "$display, four section tiles: the Scaling card switched on"
+    ui_state "$map" "row-$tag-3-scaling" "$ui_log" "$display, four sections above the fixed ones: the Scaling page switched on"
     ui_states_verdict "$ui_log"
     hold_key_until "$OVERLAY_KEY" 'overlay closed' 1 "$log" || true
 }
@@ -4437,7 +4470,7 @@ lane_ui_layers() {
     driver_finished "drive_mako"
     record_ui "$log.ui"
     if ! why=$(plain_verdict "$log" "$control"); then
-        record FAIL "MAKO's card and the Scaling card, cleanly" "$why"
+        record FAIL "MAKO's card and the Scaling page, cleanly" "$why"
     fi
     real_mako_reads_case "$dir" "$config.written" "$icd"
     for state in neither lsfg-vk both switched disabled; do
@@ -4482,7 +4515,7 @@ lane_ui_layers() {
         fi
     done
     if ! fresh_x_server "$dir" 3840x2160; then
-        record FAIL "the tile row on every display shape" "the private X server did not restart at 3840x2160"
+        record FAIL "the rail on every display shape" "the private X server did not restart at 3840x2160"
         return
     fi
     for spec in "16x9|1920|1080|16:9 at 1920x1080" "16x10|1920|1200|16:10 at 1920x1200" "4x3|1600|1200|4:3 at 1600x1200" "21x9|3440|1440|21:9 at 3440x1440" \
@@ -4501,7 +4534,7 @@ lane_ui_layers() {
         driver_finished "drive_tile_row"
         record_ui "$log.ui"
         if ! why=$(plain_verdict "$log" "$control"); then
-            record FAIL "the tile row at $display, cleanly" "$why"
+            record FAIL "the rail at $display, cleanly" "$why"
         fi
     done
     fresh_x_server "$dir" || record FAIL "the private X server returns to its size" "it did not restart at 1296x784"
@@ -4539,7 +4572,7 @@ real_mako_reads_case() {
         return 0
     fi
     if [ ! -s "$written" ]; then
-        record FAIL "$name" "the MAKO card's run left no file at $written"
+        record FAIL "$name" "the MAKO page's run left no file at $written"
         return 0
     fi
     mkdir -p "$dir/real-mako-reads"
@@ -4742,7 +4775,7 @@ drive_fixed_file() {
     ui_state "$map" ui-13-fixed-file "$ui_log"
     ui_click "$map" "Safe Anti-Cheat" 1 "$log" || true
     if ! ui_wait "$map" "Safe Anti-Cheat" 8 0 "$log"; then
-        ui_result "$ui_log" FAIL "a fixed config file: Safe Anti-Cheat runs and is not kept" "a click on the Safe Anti-Cheat tile never turned it off for this run"
+        ui_result "$ui_log" FAIL "a fixed config file: Safe Anti-Cheat runs and is not kept" "a click on the Safe Anti-Cheat switch never turned it off for this run"
     fi
     hold_key_until "$OVERLAY_KEY" 'overlay closed' 1 "$log" || true
 }
@@ -4845,7 +4878,7 @@ drive_frame_generation() {
     next_launch_says "$map" "Effects after frame generation" 1 "$log" "$ui_log" "Frame generation: effects after it waits for the next start" "ticked while this run runs effects before frame generation"
     ui_state "$map" fg-06-next-launch "$ui_log"
     ui_hover "$map" "Frame generation" "$log" || true
-    ui_state "$map" fg-01-frame-generation "$ui_log" "the Frame generation card, its tile hovered"
+    ui_state "$map" fg-01-frame-generation "$ui_log" "the Frame generation page, its rail entry hovered"
     ui_click "$map" "$switch" 1 "$log" || true
     if ! file_says "$config" '^multiplier = 1$' || ! grep -qx 'name = "vkdaedalus default"' "$config"; then
         ui_result "$ui_log" FAIL "frame generation is switched per game" "switching it off did not keep default's lsfg-vk profile at multiplier 1: $(tr '\n' ' ' <"$config")"
@@ -4868,7 +4901,7 @@ drive_frame_generation() {
         ui_result "$ui_log" FAIL "Frame generation: its key turns it off" "Insert again left $(grep -E '^multiplier' "$config" | tr '\n' ' ')"
     fi
     if ! hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log" || ! ui_wait "$map" "##Half precision" "" "" "$log"; then
-        ui_result "$ui_log" FAIL "Frame generation: Half precision waits for the next start" "the overlay never opened again on the Frame generation card"
+        ui_result "$ui_log" FAIL "Frame generation: Half precision waits for the next start" "the overlay never opened again on the Frame generation page"
     elif file_says "$config" '^allow_fp16 = true$' && ui_click "$map" "##Half precision" 1 "$log" && file_says "$config" '^allow_fp16 = false$'; then
         next_launch_says "$map" "Half precision" 1 "$log" "$ui_log" "Frame generation: Half precision waits for the next start" "a click saved allow_fp16 = false"
     else
@@ -5075,9 +5108,9 @@ lane_ui() {
     run "$fxLog" "$fxHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$fxMap" VKDAEDALUS_CONFIG_FILE="$fxHome/fixed.conf" VKDAEDALUS_LAUNCH_NOTICE=every vkcube --c 900 --wsi xcb --width 1280 --height 720
     driver_finished "drive_fixed_file"
     if grep -qs '^safeAntiCheat = false' "$fxHome/.config/vkdaedalus/configs/vkcube.conf"; then
-        record FAIL "a fixed config file: Safe Anti-Cheat runs and is not kept" "the tile's click was saved in configs/vkcube.conf, though VKDAEDALUS_CONFIG_FILE decides at every launch"
+        record FAIL "a fixed config file: Safe Anti-Cheat runs and is not kept" "the switch's click was saved in configs/vkcube.conf, though VKDAEDALUS_CONFIG_FILE decides at every launch"
     elif ! grep -q 'never turned it off for this run' "$fxLog.ui"; then
-        record PASS "a fixed config file: Safe Anti-Cheat runs and is not kept" "the tile turned it off for this run and wrote nothing to configs/vkcube.conf"
+        record PASS "a fixed config file: Safe Anti-Cheat runs and is not kept" "the switch turned it off for this run and wrote nothing to configs/vkcube.conf"
     fi
     if [ "$(count 'launch notice shown: Config file fixed.conf, 1 effect on' "$fxLog")" -eq 1 ]; then
         record PASS "a fixed config file is named where the profile would be" "the launch notice said Config file fixed.conf"
@@ -6838,18 +6871,18 @@ drive_gpu_switch() {
         fi
     done
     ui_click "$map" "GPUs" 1 "$log" || true
-    ui_state "$map" gpus-02-gpus "$ui_log" "the GPUs card after the moves"
+    ui_state "$map" gpus-02-gpus "$ui_log" "the GPUs page after the moves"
     reloads=$(count 'hot-reloading config and effects' "$log")
     ui_click "$map" "Performance" 1 "$log" || true
     if ! ui_wait "$map" "Per-effect GPU timing" "" "" "$log" || ! ui_click "$map" "Per-effect GPU timing" 1 "$log" || ! wait_for_count 'hot-reloading config and effects' $((reloads + 1)) "$log"; then
         ui_result "$ui_log" FAIL "the cards fit a timed chain on two GPUs" "Per-effect GPU timing never rebuilt the chain"
     else
         sleep 1
-        ui_state "$map" perf-01-timed-offload "$ui_log" "the Performance card timing a chain that crosses to GPU 2"
-        ui_in_view "$map" "##performancebody" "the Performance card timing a chain on two GPUs at 1280x720" "$ui_log" "##frameintervals|Per-effect GPU timing"
+        ui_state "$map" perf-01-timed-offload "$ui_log" "the Performance page timing a chain that crosses to GPU 2"
+        ui_in_view "$map" "##performancebody" "the Performance page timing a chain on two GPUs at 1280x720" "$ui_log" "##frameintervals"
         ui_click "$map" "GPUs" 1 "$log" || true
-        ui_state "$map" gpus-06-timed "$ui_log" "the GPUs card with GPU 2's copies timed"
-        ui_in_view "$map" "##gpusbody" "the GPUs card timing a chain on two GPUs at 1280x720" "$ui_log" "##gpuname"
+        ui_state "$map" gpus-06-timed "$ui_log" "the GPUs page with GPU 2's copies timed"
+        ui_in_view "$map" "##gpusbody" "the GPUs page timing a chain on two GPUs at 1280x720" "$ui_log" "##gpuname"
     fi
     ui_states_verdict "$ui_log"
     ui_result "$ui_log" PASS "a row moves between GPUs live" "the row menu moved invert_input to GPU 1 and back to GPU 2, each rebuilding the chain while the game ran"

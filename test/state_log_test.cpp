@@ -72,13 +72,13 @@ int main(int argc, char** argv)
 
     Logger::setHistoryEnabled(true);
     Logger::trace("a trace line nobody asked for");
-    Logger::info("a line the Debug card shows");
+    Logger::info("a line the Debug page shows");
     const std::vector<LogEntry> history = Logger::getHistory();
     const auto has = [&](const std::string& text) {
         return std::any_of(history.begin(), history.end(), [&](const LogEntry& entry) { return entry.message == text; });
     };
-    expect(has("a line the Debug card shows") && !has("a trace line nobody asked for"),
-           "at the info level the Debug card's history keeps info and up, so trace lines cannot push them out");
+    expect(has("a line the Debug page shows") && !has("a trace line nobody asked for"),
+           "at the info level the Debug page's history keeps info and up, so trace lines cannot push them out");
     Logger::setHistoryEnabled(false);
     expect(!Logger::isHistoryEnabled(), "the history can be switched off again");
     return failures ? 1 : 0;

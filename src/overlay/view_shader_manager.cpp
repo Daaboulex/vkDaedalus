@@ -78,13 +78,7 @@ namespace vkBasalt
         };
 
         ui::heading("Shaders");
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(12.0f), ui::px(2.0f)));
-        const bool table = ImGui::BeginTable("##shaders", 2, ImGuiTableFlags_SizingStretchSame);
-        ImGui::PopStyleVar();
-        if (!table)
-            return;
-        ImGui::TableNextColumn();
-        ui::beginScrollArea("##packs");
+        ui::beginScrollArea("##shadersbody");
 
         ImGui::AlignTextToFramePadding();
         ui::sectionLabel("Packs");
@@ -108,7 +102,6 @@ namespace vkBasalt
             ImGui::PopStyleColor();
         }
         int removeIdx = -1;
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
         ui::beginPanel();
         if (shaderMgrParentDirs.empty())
         {
@@ -180,9 +173,8 @@ namespace vkBasalt
                 " shader paths, " + std::to_string(shaderMgrTexturePaths.size()) + " texture paths");
             saveConfig();
         }
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
+        ui::groupGap();
         ui::sectionLabel("Found in the packs");
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
         const std::string shaderCount = std::to_string(shaderMgrShaderPaths.size());
         if (ui::disclosure("shaderfolders", "Shader folders", palette.text, ImGui::GetContentRegionAvail().x, shaderCount.c_str()))
         {
@@ -235,16 +227,12 @@ namespace vkBasalt
             ImGui::TreePop();
         }
 
-        ui::endScrollArea();
-
-        ui::nextColumn();
-        ui::beginScrollArea("##test");
+        ui::groupGap();
         ui::sectionLabel("Test");
         renderShaderTestSection();
         if (shaderTestComplete)
             renderShaderTestResults(shaderTestResults);
         ui::endScrollArea();
-        ImGui::EndTable();
 
         ui::footer();
         if (ui::button("Clear compiled effects"))

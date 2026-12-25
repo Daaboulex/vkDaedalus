@@ -5,8 +5,8 @@ Safe Anti-Cheat is on for every game unless the game's own file, `configs/<progr
 effect that reads depth is left out of the chain and marked, until you turn it off.
 
 A profile holds no Safe Anti-Cheat, so picking another profile never turns it off. A game whose folder
-ships an anti-cheat, one of those SteamDB's file rules name, keeps it locked on, and the tile says which
-file. VAC ships no file and is not seen.
+ships an anti-cheat, one of those SteamDB's file rules name, keeps it locked on, and its switch's tooltip
+names the file. VAC ships no file and is not seen.
 
 ## What it does not do
 

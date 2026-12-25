@@ -6,11 +6,11 @@
 
 static int failures = 0;
 
-static void expect(bool condition, const char* what, float width, float height, float scale, size_t sections = 3)
+static void expect(bool condition, const char* what, float width, float height, float scale, size_t sections = 8)
 {
     if (condition)
         return;
-    std::printf("FAIL: %s (display %.0fx%.0f, desktop scale %.2f, %zu section tiles)\n", what, width, height, scale, sections);
+    std::printf("FAIL: %s (display %.0fx%.0f, desktop scale %.2f, %zu sections)\n", what, width, height, scale, sections);
     failures++;
 }
 
@@ -37,78 +37,43 @@ int main()
 
     for (const auto& [w, h] : displays)
         for (float scale : scales)
-            for (size_t sections : {size_t{3}, size_t{4}})
-        {
-            const FrameLayout layout = frameLayout(w, h, scale, sections);
-            expect(layout.sectionCount == sections, "the row holds the section tiles asked for", w, h, scale, sections);
-            expect(layout.scale == frameScale(w, h, scale), "the frame scale does not depend on the number of section tiles", w, h, scale, sections);
-            std::vector<LayoutRect> tiles;
-            tiles.insert(tiles.end(), layout.leftTiles.begin(), layout.leftTiles.end());
-            tiles.insert(tiles.end(), layout.sectionTiles.begin(), layout.sectionTiles.begin() + static_cast<std::ptrdiff_t>(sections));
-            tiles.insert(tiles.end(), layout.rightTiles.begin(), layout.rightTiles.end());
-            tiles.insert(tiles.end(), layout.iconTiles.begin(), layout.iconTiles.end());
+            for (size_t sections : {size_t{8}, size_t{9}})
+                for (size_t warnings : {size_t{0}, size_t{1}, size_t{5}})
+                {
+                    const FrameLayout layout = frameLayout(w, h, scale, sections, warnings);
+                    expect(layout.sectionCount == sections, "the rail holds the sections asked for", w, h, scale, sections);
+                    expect(layout.scale == frameScale(w, h, scale), "the frame scale depends on the display and the desktop alone", w, h, scale, sections);
+                    std::vector<LayoutRect> parts = {layout.header, layout.status, layout.warnings, layout.card};
+                    parts.insert(parts.end(), layout.sections.begin(), layout.sections.begin() + static_cast<std::ptrdiff_t>(sections));
 
-            bool allInside = inside(layout.topBar, layout.display) && inside(layout.card(), layout.display);
-            for (const LayoutRect& tile : tiles)
-                allInside = allInside && inside(tile, layout.display);
-            expect(allInside, "every part of the frame lies on the display", w, h, scale, sections);
+                    bool allInside = inside(layout.panel, layout.display);
+                    for (const LayoutRect& part : parts)
+                        allInside = allInside && inside(part, layout.panel);
+                    expect(allInside, "every part lies on the panel, and the panel on the display", w, h, scale, sections);
 
-            bool noOverlap = true;
-            for (size_t i = 0; i < tiles.size(); i++)
-            {
-                for (size_t j = i + 1; j < tiles.size(); j++)
-                    noOverlap = noOverlap && apart(tiles[i], tiles[j]);
-                noOverlap = noOverlap && apart(tiles[i], layout.topBar) && apart(tiles[i], layout.card());
-            }
-            expect(noOverlap, "no tile overlaps another tile, the top bar or the card", w, h, scale, sections);
+                    bool noOverlap = true;
+                    for (size_t i = 0; i < parts.size(); i++)
+                        for (size_t j = i + 1; j < parts.size(); j++)
+                            noOverlap = noOverlap && apart(parts[i], parts[j]);
+                    expect(noOverlap, "no part of the panel lies over another", w, h, scale, sections);
 
-            float tilesLeft  = tiles.front().x;
-            float tilesRight = tiles.front().right();
-            for (const LayoutRect& tile : tiles)
-            {
-                tilesLeft  = std::min(tilesLeft, tile.x);
-                tilesRight = std::max(tilesRight, tile.right());
-            }
-            expect(std::fabs(layout.card().x - tilesLeft) < 0.01f && std::fabs(layout.card().right() - tilesRight) < 0.01f,
-                   "the card spans the tile row, edge to edge, on every page", w, h, scale, sections);
-            expect(layout.cardHeight > 0.0f, "a card has room to show", w, h, scale, sections);
-            expect(layout.scale >= fittedFrameScale(w, h, scale) - 0.0001f, "the layout chosen never reads smaller than the regular one", w, h, scale, sections);
-            if (layout.compact)
-                expect(fittedCompactScale(w, h, scale) > fittedFrameScale(w, h, scale), "the compact layout is chosen only when it reads larger", w, h, scale, sections);
-            if (w >= 800.0f && h >= 600.0f && scale == 1.0f)
-                expect(layout.scale >= 0.9f, "any display of at least 800 by 600 shows the overlay at 90% or more", w, h, scale, sections);
-        }
+                    expect(layout.panel.x == 0.0f && layout.panel.y == 0.0f && layout.panel.h == h, "the panel is docked at the left edge, over the whole height", w, h, scale,
+                           sections);
+                    expect(layout.panel.w <= w * FrameDesign::shareOfDisplay + 0.01f, "the game keeps more than a third of the width to itself", w, h, scale, sections);
+                    expect(std::fabs(layout.card.bottom() - h) < 0.01f && layout.card.h >= 400.0f * layout.scale, "the page reaches the bottom edge and has room to show", w,
+                           h, scale, sections);
+                    expect(std::fabs(layout.sections[sections - 1].bottom() - h) < 0.01f, "Settings sits at the foot of the rail", w, h, scale, sections);
+                    if (w >= 800.0f && h >= 600.0f && scale == 1.0f)
+                        expect(layout.scale >= 0.9f, "any display of at least 800 by 600 shows the overlay at 90% or more", w, h, scale, sections);
+                }
 
-    for (size_t sections : {size_t{3}, size_t{4}})
-    {
-        const FrameLayout wide = frameLayout(1920, 1080, 1.0f, sections);
-        const LayoutRect& last = wide.sectionTiles[sections - 1];
-        const float       left = wide.sectionTiles[0].x - wide.leftTiles[0].right();
-        expect(std::fabs(left - (wide.rightTiles[0].x - last.right())) < 0.01f && left >= 16.0f - 0.01f,
-               "the section tiles sit centred between the side columns, 16 px or more from each", 1920, 1080, 1.0f, sections);
-    }
-    expect(std::fabs(frameLayout(1920, 1080, 1.0f, 3).sectionTiles[0].w - 176.0f) < 0.01f, "three section tiles keep their design width", 1920, 1080, 1.0f, 3);
-
-    const FrameLayout one  = frameLayout(3840, 2160, 1.0f, 3);
-    const FrameLayout more = frameLayout(3840, 2160, 1.5f, 3);
-    expect(std::fabs(more.sectionTiles[0].w / one.sectionTiles[0].w - 1.5f) < 0.001f && std::fabs(more.topBar.h / one.topBar.h - 1.5f) < 0.001f
-               && std::fabs(more.card().w / one.card().w - 1.5f) < 0.001f,
-           "on a display with room, the desktop scale scales the whole frame", 3840, 2160, 1.5f);
-
-    const FrameLayout cramped = frameLayout(1280, 720, 2.0f, 3);
-    const FrameLayout fitting = frameLayout(1280, 720, 1.0f, 3);
-    expect(std::fabs(cramped.sectionTiles[0].w - fitting.sectionTiles[0].w) < 0.001f, "a scale too big for the display is reduced to what fits", 1280, 720, 2.0f);
-
-    expect(!frameLayout(1280, 720, 1.0f, 3).compact && !frameLayout(1920, 1080, 1.5f, 3).compact && !frameLayout(3840, 2160, 2.0f, 3).compact,
-           "a 16:9 display with room keeps the regular layout", 1280, 720, 1.0f);
-    expect(frameLayout(1024, 768, 1.0f, 3).compact && frameLayout(1080, 1920, 1.0f, 3).compact && frameLayout(800, 600, 1.0f, 3).compact,
-           "a 4:3, portrait or small display gets the compact layout", 1024, 768, 1.0f);
-
-    expect(std::fabs(frameLayout(1280, 720, 1.0f, 3).cardHeight - 400.0f) < 0.01f, "a display with no room to spare keeps the card at its design height", 1280, 720, 1.0f);
-    const FrameLayout tall = frameLayout(1920, 1080, 1.25f, 3);
-    expect(tall.cardHeight > 400.0f * tall.scale + 1.0f && tall.card().bottom() <= 1080.0f - 16.0f * tall.scale + 0.01f,
-           "a display with room below the card gives the card that room, above the bottom edge", 1920, 1080, 1.25f);
-    expect(frameLayout(3840, 2160, 1.0f, 3).cardHeight <= 600.0f + 0.01f, "the card grows to 600 at most, however tall the display", 3840, 2160, 1.0f);
+    expect(std::fabs(frameLayout(1920, 1080, 1.0f, 8, 0).panel.w - 448.0f) < 0.01f, "a display with room shows the panel at its design width", 1920, 1080, 1.0f);
+    const FrameLayout one  = frameLayout(3840, 2160, 1.0f, 8, 0);
+    const FrameLayout more = frameLayout(3840, 2160, 1.5f, 8, 0);
+    expect(std::fabs(more.panel.w / one.panel.w - 1.5f) < 0.001f && std::fabs(more.header.h / one.header.h - 1.5f) < 0.001f
+               && std::fabs(more.sections[0].h / one.sections[0].h - 1.5f) < 0.001f,
+           "on a display with room, the desktop scale scales the whole panel", 3840, 2160, 1.5f);
+    expect(frameLayout(1280, 720, 2.0f, 8, 0).scale == frameLayout(1280, 720, 3.0f, 8, 0).scale, "a scale too big for the display is reduced to what fits", 1280, 720, 2.0f);
 
     for (const float scale : {1.0f, 1.25f, 1.5f, 2.0f})
     {

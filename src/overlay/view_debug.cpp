@@ -111,19 +111,7 @@ namespace vkBasalt
             Logger::setHistoryEnabled(true);
 
         ui::heading("Debug");
-        ImGui::SameLine(0.0f, ui::px(ui::Size::groupGap));
-        if (ui::tab("Effects", debugWindowTab == 0))
-            debugWindowTab = 0;
-        ImGui::SameLine();
-        if (ui::tab("Frame path", debugWindowTab == 2))
-            debugWindowTab = 2;
-        ImGui::SameLine();
-        if (ui::tab("Paths", debugWindowTab == 3))
-            debugWindowTab = 3;
-        ImGui::SameLine();
-        if (ui::tab("Log", debugWindowTab == 1))
-            debugWindowTab = 1;
-        const float levelWidth = ui::px(120.0f);
+        const float levelWidth = ui::px(110.0f);
         ui::alignRight(ImGui::CalcTextSize("Log level").x + ImGui::GetStyle().ItemSpacing.x + levelWidth);
         ui::label("Log level");
         ImGui::SameLine();
@@ -143,6 +131,18 @@ namespace vkBasalt
         ImGui::EndDisabled();
         ImGui::SetItemTooltip(fromEnvironment ? "VKDAEDALUS_LOG_LEVEL sets the level for this run, over this setting."
                                               : "How much the layer logs, from now on and at every launch.\nVKDAEDALUS_LOG_LEVEL overrides it for one run.");
+
+        const std::pair<const char*, int> tabs[] = {{"Effects", 0}, {"Frame path", 2}, {"Paths", 3}, {"Log", 1}};
+        const float                       gap    = ui::px(ui::Size::gap);
+        const float                       width  = std::floor((ImGui::GetContentRegionAvail().x - 3.0f * gap) / 4.0f);
+        for (const auto& [name, view] : tabs)
+        {
+            if (view != tabs[0].second)
+                ImGui::SameLine(0.0f, gap);
+            const bool last = view == std::end(tabs)[-1].second;
+            if (ui::tab(name, debugWindowTab == view, last ? ImGui::GetContentRegionAvail().x : width))
+                debugWindowTab = view;
+        }
 
         if (debugWindowTab == 3)
         {
@@ -165,11 +165,11 @@ namespace vkBasalt
             path("Game", ConfigSerializer::getGamePath(activeGameName), "The game's own settings, Safe Anti-Cheat for now");
             path("Effects", ConfigSerializer::getBaseConfigDir() + "/vkdaedalus.conf", "Your effects and their settings for every program; the overlay never rewrites it");
             path("Settings", ConfigSerializer::getBaseConfigDir() + "/settings.conf", "The overlay's own settings");
-            path("lsfg-vk", lsfgConfigPath(), "lsfg-vk's own file, which the Frame generation card edits");
-            path("MAKO", makoConfigPath(), "MAKO's own file, which the Frame generation and Scaling cards edit");
+            path("lsfg-vk", lsfgConfigPath(), "lsfg-vk's own file, which the Frame generation page edits");
+            path("MAKO", makoConfigPath(), "MAKO's own file, which the Frame generation and Scaling pages edit");
             path("Log", named != nullptr && *named != '\0' ? std::string(named) : Logger::stateLogPath(), "Where this run's log goes; Export copies its end into the report");
             path("Compiled effects", folder.empty() ? std::string("in memory only, this build cannot be told apart from others") : folder,
-                 "Compiled effects kept between runs; Clear compiled effects on the Shaders card empties it");
+                 "Compiled effects kept between runs; Clear compiled effects on the Shaders page empties it");
             ui::endScrollArea();
             ui::footer();
             return;
@@ -179,7 +179,7 @@ namespace vkBasalt
         {
             ui::beginScrollArea("##debugframepath");
             renderPipelineStrip();
-            ui::divider();
+            ImGui::Dummy(ImVec2(0.0f, 0.0f));
             const float column = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
             const auto  fact   = [&](const char* name, const std::string& value, const char* tooltip) {
                 ui::label(name);
@@ -199,7 +199,7 @@ namespace vkBasalt
             fact("Other GPUs", chainCrossings.empty() ? "none, every effect runs on GPU 1" : chainCrossings,
                  "Where the frame goes after the effects before it on GPU 1; each crossing is a copy through system memory");
 
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
+            ui::groupGap();
             ui::sectionLabel("Measured or estimated, in this run");
             const std::optional<uint32_t>       multiplier = frameGenerationMultiplierHere();
             const std::optional<AdaptiveTarget> adaptive   = frameGenerationAdaptiveHere();
@@ -208,7 +208,7 @@ namespace vkBasalt
             ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(8.0f), ui::px(6.0f)));
             if (ImGui::BeginTable("##figures", 2, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingFixedFit))
             {
-                ImGui::TableSetupColumn("figure", ImGuiTableColumnFlags_WidthFixed, ui::px(220.0f));
+                ImGui::TableSetupColumn("figure", ImGuiTableColumnFlags_WidthFixed, ui::px(190.0f));
                 ImGui::TableSetupColumn("taken", ImGuiTableColumnFlags_WidthStretch);
                 const auto figure = [&](const char* name, ui::Mark mark) {
                     ImGui::TableNextRow();
@@ -328,7 +328,7 @@ namespace vkBasalt
             if (pEffectRegistry)
             {
                 const size_t count = pEffectRegistry->getAllEffectsUnlocked().size();
-                ui::notef("%zu %s in the registry", count, count == 1 ? "effect" : "effects");
+                ui::footerNote(std::to_string(count) + (count == 1 ? " effect" : " effects") + " in the registry");
             }
             return;
         }
@@ -358,24 +358,24 @@ namespace vkBasalt
             }
         }
 
-        const bool hasSearch = debugLogSearch[0] != '\0';
+        const bool  hasSearch = debugLogSearch[0] != '\0';
+        const float besideIt  = hasSearch ? ui::px(ui::Size::inRow) + ImGui::GetStyle().ItemSpacing.x : 0.0f;
+        ui::textField("##logsearch", debugLogSearch, sizeof(debugLogSearch), "Search", ImGui::GetContentRegionAvail().x - besideIt, ImGuiInputTextFlags_AutoSelectAll);
         if (hasSearch)
         {
-            ui::textField("##logsearch", debugLogSearch, sizeof(debugLogSearch), "Search", ImGui::GetContentRegionAvail().x - ui::px(ui::Size::inRow) - ImGui::GetStyle().ItemSpacing.x,
-                          ImGuiInputTextFlags_AutoSelectAll);
             ImGui::SameLine();
             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (ui::px(ui::Size::control) - ui::px(ui::Size::inRow)) * 0.5f);
             if (ui::iconButton("x", Icon::Close, "Clear the search"))
                 debugLogSearch[0] = '\0';
         }
-        else
-            ui::note("Type to search");
 
-        ui::label("Show");
+        bool firstLevel = true;
         for (const auto& [name, level] : {std::pair{"Trace", LogLevel::Trace}, std::pair{"Debug", LogLevel::Debug}, std::pair{"Info", LogLevel::Info},
                                            std::pair{"Warn", LogLevel::Warn}, std::pair{"Error", LogLevel::Error}})
         {
-            ImGui::SameLine(0.0f, ui::px(ui::Size::groupGap));
+            if (!firstLevel)
+                ImGui::SameLine(0.0f, ui::px(ui::Size::groupGap));
+            firstLevel = false;
             ui::checkbox(name, &logFilter(level));
         }
 
@@ -416,19 +416,24 @@ namespace vkBasalt
         ImGui::EndChild();
 
         ui::footer();
+        const float each    = std::max({ui::px(72.0f), ui::buttonWidth("Clear"), ui::buttonWidth("Export")});
+        const float buttons = 2.0f * each + ImGui::GetStyle().ItemSpacing.x;
         if (exportedReport.empty())
-            ui::notef("%zu %s", shown, shown == 1 ? "line" : "lines");
+            ui::footerNote(std::to_string(shown) + (shown == 1 ? " line" : " lines"), buttons);
         else
-            ui::note(("Report saved to " + exportedReport).c_str());
-        ui::alignRight(ui::buttonWidth("Clear") + ImGui::GetStyle().ItemSpacing.x + ui::buttonWidth("Export"));
-        if (ui::button("Clear"))
+        {
+            ui::footerNote("Saved in " + std::filesystem::path(exportedReport).parent_path().filename().string(), buttons);
+            ImGui::SetItemTooltip("%s", exportedReport.c_str());
+        }
+        ui::alignRight(buttons);
+        if (ui::button("Clear", ui::Kind::Secondary, each))
         {
             const size_t dropped = history.size();
             Logger::clearHistory();
             Logger::info("the debug card's log was cleared: " + std::to_string(dropped) + " lines dropped");
         }
         ImGui::SameLine();
-        if (ui::button("Export"))
+        if (ui::button("Export", ui::Kind::Secondary, each))
             exportReport();
         ImGui::SetItemTooltip("Save one report to your download folder: both logs, the GPUs, the layer order and the profile");
     }

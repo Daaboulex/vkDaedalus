@@ -22,6 +22,7 @@ namespace vkBasalt
         Chevron,
         Lock,
         Restart,
+        Undo,
         Warning,
         Pause
     };

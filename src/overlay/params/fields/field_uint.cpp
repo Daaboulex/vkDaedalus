@@ -26,6 +26,11 @@ namespace vkBasalt
             return changed;
         }
 
+        bool hasSlider(const EffectParam&) const override
+        {
+            return true;
+        }
+
         void resetToDefault(EffectParam& param) override
         {
             param.resetToDefault();

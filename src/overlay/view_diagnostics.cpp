@@ -87,7 +87,6 @@ namespace vkBasalt
             const std::string model = entry.vulkanUsable ? shortGpuName(entry.name) : entry.name;
 
             ImGui::PushID(gpuKey(entry).c_str());
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
             ui::beginPanel();
             ui::panelRow(ui::Size::control);
             ImGui::AlignTextToFramePadding();
@@ -151,9 +150,8 @@ namespace vkBasalt
         const OverlayPalette& palette = activePalette();
         if (latency.tripGpus.empty())
             return;
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
+        ui::groupGap();
         ui::sectionLabel(tripLabel(latency.tripGpus).c_str());
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
         if (!latency.effectsOn || !latency.roundTripMilliseconds)
         {
             ui::beginPanel();
@@ -195,7 +193,6 @@ namespace vkBasalt
             for (const Part& part : parts)
                 bar.push_back({part.ms, part.colour});
             ui::splitBar(bar);
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
         }
         ui::beginPanel();
         const auto cell = [&](const Part& part, float width) {
@@ -222,7 +219,7 @@ namespace vkBasalt
         ui::factRow("Round trip", total, ui::Mark::Sum);
         ImGui::SetItemTooltip("Measured on GPU 1, from the end of its copy out to the start of its copy back.\n"
                               "GPU 1's own two copies are not in it. Each frame waits this long for the other GPUs.%s",
-                              split ? "" : "\nTurn on Per-effect GPU timing on the Performance card to split it into its parts.");
+                              split ? "" : "\nTurn on Per-effect GPU timing on the Performance page to split it into its parts.");
         ui::endPanel();
     }
 

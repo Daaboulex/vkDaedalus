@@ -5,11 +5,11 @@ comes back to GPU 1, so the swapchain, present mode, VRR and vsync stay the game
 
 ## Move effects to another GPU
 
-1. Open the GPUs card and click Add beside the GPU.
-2. Click the effect under its GPU on the GPUs card, or open GPU in its row menu, and pick the GPU. The
+1. Open the GPUs page and click Add beside the GPU.
+2. Click the effect under its GPU on the GPUs page, or open GPU in its row menu, and pick the GPU. The
    effect and the rows after it run there, until a row picks another GPU.
 
-The card lists under each GPU what runs on it, with frame generation under the GPU it runs on and
+The page lists under each GPU what runs on it, with frame generation under the GPU it runs on and
 MAKO's scaling locked to the game's GPU, and shows every GPU's usage and memory, the trip to the other GPUs and back, and each GPU's
 copies in and out while Per-effect GPU timing is on. The game's device gets the sharing extensions only
 when its profile lists another GPU at launch; after that, a row moved to that GPU runs there at once.
@@ -29,7 +29,7 @@ two of the same model. A row's `.gpu` applies to it and the rows after it.
 
 - The frame crosses through system memory, which costs latency on every frame.
 - A row that reads depth, a texture shared across GPUs or a format the other GPU cannot use keeps the
-  chain on GPU 1, and the card says why.
+  chain on GPU 1, and the page says why.
 - A GPU that fails a hand-off, or takes more than a second for a frame, sends its rows back to GPU 1
   until the next reload.
 - NVIDIA needs `nvidia_drm modeset=1`.

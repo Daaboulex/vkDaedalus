@@ -90,6 +90,12 @@ namespace vkBasalt
         bool                 rowsAfterReturn = false;
     };
 
+    struct OverlayWarning
+    {
+        std::string words;
+        std::string detail;
+    };
+
     enum class OverlaySection
     {
         Effects,
@@ -284,15 +290,16 @@ namespace vkBasalt
         void changeGpus(const std::vector<GpuListEntry>& list, const std::vector<std::pair<std::string, uint32_t>>& rows);
         void renderGpuReadings();
         void renderRoundTrip();
-        void         renderFrameTopBar(const FrameLayout& layout, const OverlayPalette& palette);
-        void         renderWarnings(const LayoutRect& rect, const OverlayPalette& palette);
-        void         renderProfileTile(const LayoutRect& rect, const OverlayPalette& palette);
-        void         renderEffectsSwitchTile(const LayoutRect& rect, const OverlayPalette& palette);
-        void         renderSafeAntiCheatTile(const LayoutRect& rect, const OverlayPalette& palette);
-        void         renderSectionTiles(const FrameLayout& layout, const OverlayPalette& palette, const FrameGenerationState& fg);
-        void         renderRightTiles(const FrameLayout& layout, const OverlayPalette& palette);
+        void         renderFrameHeader(const FrameLayout& layout, const OverlayPalette& palette);
+        void         renderProfilePicker(const LayoutRect& rect, const OverlayPalette& palette);
+        void         renderRail(const FrameLayout& layout, const OverlayPalette& palette, const FrameGenerationState& fg);
+        void         renderStatusLine(const FrameLayout& layout, const OverlayPalette& palette);
+        void         renderWarnings(const FrameLayout& layout, const std::vector<OverlayWarning>& warnings, const OverlayPalette& palette);
+        void         renderEffectsHeading();
+        void         renderSafeAntiCheat();
+        std::vector<OverlayWarning> overlayWarnings() const;
         void         renderKeysCard(const KeyboardState& keyboard);
-        void         applyFrameScale(float scale);
+        void         applyLook(float scale);
         DesktopScale desktopScale() const;
         void saveOverlaySettings();
         void renderLatencyView();
@@ -321,6 +328,7 @@ namespace vkBasalt
         std::unique_ptr<OverlayRenderer>     renderer;
         OverlayFonts                         fonts;
         ImGuiStyle                           baseStyle;
+        OverlayColours                       colours;
         float                                appliedScale      = 0.0f;
         bool                                 previewingByKey   = false;
         bool                                 previewingByMouse = false;
@@ -340,6 +348,8 @@ namespace vkBasalt
             std::string effectType;
         };
         std::vector<PendingEffect> pendingAddEffects;
+        size_t                     pendingShown = 0;
+        bool                       accentUnsaved = false;
         void startAddedEffects(EffectAddBatch batch);
         bool inSelectionMode = false;
         std::optional<size_t> insertPosition;

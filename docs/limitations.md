@@ -24,7 +24,7 @@
 - MAKO FG, MAKO's own frame generation model, is published for x86-64 only. Elsewhere MAKO generates
   frames only with the Lossless Scaling model and `Lossless.dll`, and scales either way.
 - Whether MAKO FG is installed is read beside the MAKO library the game loaded, so in a game started
-  without MAKO the card cannot tell and does not say it is missing.
+  without MAKO the page cannot tell and does not say it is missing.
 - GPU headroom is offered only on an AMD GPU: MAKO reads it from AMD's `gpu_busy_percent`.
 - Frame generation runs on another GPU than the game's only with MAKO LSFG, and only between some GPUs. As measured,
   MAKO LSFG generated frames with the game on one of two AMD GPUs and MAKO on the other, and none between an NVIDIA and

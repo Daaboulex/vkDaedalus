@@ -36,41 +36,34 @@ namespace vkBasalt
         bool renderPreprocessorDef(PreprocessorDefinition& def, EffectRegistry* registry, const std::string& effectName, bool& changed,
                                    const std::vector<std::string>* users)
         {
-            const OverlayPalette& palette  = activePalette();
-            const bool            added    = def.defaultValue.empty();
-            const float           gap      = ImGui::GetStyle().ItemSpacing.x;
-            const float           control  = ui::px(ui::Size::control);
-            const bool            switched = definitionIsSwitch(def.name, def.value, def.defaultValue);
-            int                   whole    = 0;
-            const bool            stepped  = !switched && parseWhole(def.value, whole);
-            bool                  remove   = false;
-            std::string           caption  = def.name;
+            const bool  added    = def.defaultValue.empty();
+            const float gap      = ImGui::GetStyle().ItemSpacing.x;
+            const float control  = ui::px(ui::Size::control);
+            const bool  switched = definitionIsSwitch(def.name, def.value, def.defaultValue);
+            int         whole    = 0;
+            const bool  stepped  = !switched && parseWhole(def.value, whole);
+            bool        remove   = false;
+            std::string detail;
             if (users && users->empty())
-                caption += ", no loaded effect reads it";
+                detail = ", no loaded effect reads it";
             else if (users)
             {
-                caption += ", used by ";
+                detail = ", used by ";
                 for (size_t i = 0; i < users->size() && i < 3; i++)
-                    caption += (i ? ", " : "") + (*users)[i];
+                    detail += (i ? ", " : "") + (*users)[i];
                 if (users->size() > 3)
-                    caption += " and " + std::to_string(users->size() - 3) + " more";
+                    detail += " and " + std::to_string(users->size() - 3) + " more";
             }
+            const float textW  = ui::px(120.0f);
+            const float valueW = switched ? ui::px(ui::Size::switchWidth) : stepped ? 2.0f * control + ui::px(52.0f) + 2.0f * gap : textW;
+            const float atEnd  = valueW + (added ? gap + control : 0.0f);
             ui::panelRow(ui::Size::tallRow);
-            ImGui::BeginGroup();
-            ImGui::TextUnformatted(definitionTitle(def.name).c_str());
-            ImGui::PushFont(nullptr, FontSize::caption);
-            ImGui::TextColored(palette.faint, "%s", caption.c_str());
-            ImGui::PopFont();
-            ImGui::EndGroup();
-            const float nameLeft  = ImGui::GetItemRectMin().x;
-            const float nameRight = ImGui::GetItemRectMax().x;
-            const float valueW    = switched ? ui::px(ui::Size::box) : stepped ? 2.0f * control + ui::px(52.0f) + 2.0f * gap : ui::px(160.0f);
-            ui::alignRight(valueW + gap + (added ? control : ui::px(defaultMarkSize)));
-            const ImVec2 valueAt = ImGui::GetCursorScreenPos();
+            ui::twoLineName(definitionTitle(def.name), def.name, detail, atEnd + (added ? 0.0f : ui::resetMarkRoom()));
+            ui::alignRight(atEnd);
             if (switched)
             {
                 bool on = def.value == "1";
-                if (ui::checkbox(("##" + def.name).c_str(), &on))
+                if (ui::toggle(("##" + def.name).c_str(), &on))
                 {
                     registry->setPreprocessorDefValue(effectName, def.name, on ? "1" : "0");
                     changed = true;
@@ -89,7 +82,7 @@ namespace vkBasalt
                 char valueBuf[64];
                 strncpy(valueBuf, def.value.c_str(), sizeof(valueBuf) - 1);
                 valueBuf[sizeof(valueBuf) - 1] = '\0';
-                if (ui::textField(def.name.c_str(), valueBuf, sizeof(valueBuf), "", ui::px(160.0f)))
+                if (ui::textField(def.name.c_str(), valueBuf, sizeof(valueBuf), "", textW))
                 {
                     registry->setPreprocessorDefValue(effectName, def.name, valueBuf);
                     changed = true;
@@ -101,14 +94,11 @@ namespace vkBasalt
                 remove = ui::button(("x##" + def.name).c_str(), ui::Kind::Secondary, control);
                 ImGui::SetItemTooltip("Remove this definition");
             }
-            else if (defaultMark(def.name.c_str(), def.value != def.defaultValue, def.defaultValue, palette))
+            else if (ui::resetMark(def.name.c_str(), def.value != def.defaultValue, def.defaultValue))
             {
                 registry->setPreprocessorDefValue(effectName, def.name, def.defaultValue);
                 changed = true;
             }
-            const std::string shown = def.name + " name";
-            UiMap::nameNextItem(shown.c_str());
-            ImGui::ItemAdd(ImRect(nameLeft, valueAt.y, std::max(nameRight, valueAt.x - ui::px(ui::Size::gap)), valueAt.y + control), ImGui::GetID("##definitionname"));
             return remove;
         }
 
@@ -142,11 +132,11 @@ namespace vkBasalt
             ui::panelRow(ui::Size::tallRow);
             const float gap      = ImGui::GetStyle().ItemSpacing.x;
             const float addWidth = ui::buttonWidth("Add##globaldefinition");
-            const float valueW   = ui::px(160.0f);
-            if (ui::textField("##globalname", draft.name, sizeof(draft.name), "NAME of a new definition", ImGui::GetContentRegionAvail().x - valueW - addWidth - 2.0f * gap))
+            const float valueW   = ui::px(52.0f) + 2.0f * ui::px(ui::Size::control) + gap - addWidth;
+            if (ui::textField("##globalname", draft.name, sizeof(draft.name), "New definition", ImGui::GetContentRegionAvail().x - valueW - addWidth - 2.0f * gap))
                 draft.error.clear();
             ImGui::SameLine();
-            if (ui::textField("##globalvalue", draft.value, sizeof(draft.value), "value", valueW))
+            if (ui::textField("##globalvalue", draft.value, sizeof(draft.value), "Value", valueW))
                 draft.error.clear();
             ImGui::SameLine();
             const bool add = ui::button("Add##globaldefinition", ui::Kind::Secondary, addWidth);
@@ -254,7 +244,7 @@ namespace vkBasalt
             const bool flipped = ui::parameterSwitch("Half precision", &half);
             ImGui::EndGroup();
             ImGui::SetItemTooltip("16-bit math: faster, but it can band or flicker. Applies at the next rebuild.");
-            const bool reset = defaultMark("Half precision", half, "off", palette);
+            const bool reset = ui::resetMark("Half precision", half, "off");
             if (flipped || reset)
             {
                 pEffectRegistry->setAllowHalfPrecision(effectName, half && !reset);
@@ -272,14 +262,9 @@ namespace vkBasalt
             ImGui::PushID(static_cast<int>(i + 1000));
             if (pEffectRegistry->isSetGlobally(defs[i].name))
             {
-                ui::panelRow(ui::Size::tallRow);
-                ImGui::BeginGroup();
-                ImGui::TextUnformatted(definitionTitle(defs[i].name).c_str());
-                ImGui::PushFont(nullptr, FontSize::caption);
-                ImGui::TextColored(palette.faint, "%s", defs[i].name.c_str());
-                ImGui::PopFont();
-                ImGui::EndGroup();
                 const Badge global{Tone::Muted, std::nullopt, "set for every effect"};
+                ui::panelRow(ui::Size::tallRow);
+                ui::twoLineName(definitionTitle(defs[i].name), defs[i].name, "", ui::badgeWidth(global, true));
                 ui::alignRight(ui::badgeWidth(global, true));
                 ui::badge(global, nullptr, true);
             }
@@ -295,74 +280,85 @@ namespace vkBasalt
         ImGui::TreePop();
     }
 
-    void ImGuiOverlay::renderWarnings(const LayoutRect& rect, const OverlayPalette& palette)
+    std::vector<OverlayWarning> ImGuiOverlay::overlayWarnings() const
     {
-        std::vector<std::string> warnings;
+        std::vector<OverlayWarning> warnings;
         if (conflictingLayerLoaded())
-            warnings.push_back("Upstream vkBasalt runs in this game too, from " + conflictingLayerPath()
-                               + ", so effects can apply twice: leave ENABLE_VKBASALT out of its launch options.");
+            warnings.push_back({"Upstream vkBasalt runs too", "Upstream vkBasalt runs in this game too, from " + conflictingLayerPath()
+                                                                 + ", so effects can apply twice: leave ENABLE_VKBASALT out of its launch options."});
         if (saveFailed)
-            warnings.push_back("Profile not saved: changes run now and are lost at next launch.");
+            warnings.push_back({"Profile not saved", "Profile not saved: changes run now and are lost at next launch."});
         if (settingsSaveFailed)
-            warnings.push_back("Settings not saved: changes run now and are lost at next launch.");
+            warnings.push_back({"Settings not saved", "Settings not saved: changes run now and are lost at next launch."});
         if (shaderMgrSaveFailed)
-            warnings.push_back("Shader folders not saved: changes run now and are lost at next launch.");
+            warnings.push_back({"Shader folders not saved", "Shader folders not saved: changes run now and are lost at next launch."});
         if (!isInputBlocked())
-            warnings.push_back(isWayland() ? "The game still gets your input: start it with vkdaedalus-run (in Steam: vkdaedalus-run %command%)."
-                                           : "The game still gets your input: the overlay could not grab the keyboard and pointer. Started with vkdaedalus-run, it would hold them with no grab.");
+            warnings.push_back({"The game still gets your input",
+                                isWayland() ? "The game still gets your input: start it with vkdaedalus-run (in Steam: vkdaedalus-run %command%)."
+                                            : "The game still gets your input: the overlay could not grab the keyboard and pointer. Started with vkdaedalus-run, it would hold them with no grab."});
+        return warnings;
+    }
+
+    void ImGuiOverlay::renderWarnings(const FrameLayout& layout, const std::vector<OverlayWarning>& warnings, const OverlayPalette& palette)
+    {
         if (warnings.empty())
             return;
-        ImDrawList* list  = ImGui::GetWindowDrawList();
-        const float s     = rect.h / 32.0f;
-        const float size  = FontSize::small * s;
-        const ImU32 ink   = ImGui::GetColorU32(palette.warn);
-        const float textY = rect.y + (rect.h - size) * 0.5f;
-        drawIcon(list, Icon::Warning, ImVec2(rect.x, rect.y + (rect.h - 16.0f * s) * 0.5f), 16.0f * s, ink);
-        const ImVec4 clip(rect.x, rect.y, rect.right(), rect.bottom());
-        std::string  shown = warnings.front();
-        if (warnings.size() > 1)
-            shown += ", and " + std::to_string(warnings.size() - 1) + " more";
-        list->AddText(fonts.body, size, ImVec2(rect.x + 24.0f * s, textY), ink, shown.c_str(), nullptr, 0.0f, &clip);
-        if (Logger::logLevel() <= LogLevel::Trace)
-            for (const std::string& warning : warnings)
-                Logger::trace("top bar warning: " + warning);
+        const LayoutRect& rect = layout.warnings;
+        ImDrawList*       list = ImGui::GetWindowDrawList();
+        const float       s    = layout.scale;
+        const float       size = FontSize::small * s;
+        const float       icon = 16.0f * s;
+        const float       pad  = ui::Size::cardPadX * s;
+        const float       lineH = rect.h / static_cast<float>(warnings.size());
+        const ImU32       ink  = ImGui::GetColorU32(palette.warn);
+        list->AddRectFilled(topLeft(rect), bottomRight(rect), ImGui::GetColorU32(ui::mix(palette.panel, palette.warn, 0.12f)));
+        for (size_t i = 0; i < warnings.size(); i++)
+        {
+            const float y = rect.y + static_cast<float>(i) * lineH;
+            drawIcon(list, Icon::Warning, ImVec2(rect.x + pad, y + (lineH - icon) * 0.5f), icon, ink);
+            list->AddText(fonts.body, size, ImVec2(rect.x + pad + icon + ui::Size::gap * s, y + (lineH - size) * 0.5f), ink, warnings[i].words.c_str());
+            Logger::trace("overlay warning: " + warnings[i].detail);
+        }
         ImGui::SetCursorScreenPos(topLeft(rect));
         ImGui::InvisibleButton("##warnings", ImVec2(rect.w, rect.h));
         if (ImGui::BeginItemTooltip())
         {
-            for (const std::string& warning : warnings)
-                ImGui::TextColored(palette.warn, "%s", warning.c_str());
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30.0f);
+            for (const OverlayWarning& warning : warnings)
+                ImGui::TextUnformatted(warning.detail.c_str());
+            ImGui::PopTextWrapPos();
             ImGui::EndTooltip();
         }
     }
 
-    void ImGuiOverlay::renderEffectsSwitchTile(const LayoutRect& rect, const OverlayPalette& palette)
+    void ImGuiOverlay::renderEffectsHeading()
     {
-        ImDrawList*     list = ImGui::GetWindowDrawList();
-        const float     s    = rect.h / 64.0f;
-        const bool      on   = state.effectsEnabled;
-        const TileState tile = ui::tile("Effects###effectsswitch", rect, false);
-        UiMap::markChecked(ImGui::GetItemID(), on);
-        drawIcon(list, Icon::Power, ImVec2(rect.x + 14.0f * s, rect.y + (rect.h - 22.0f * s) * 0.5f), 22.0f * s, ImGui::GetColorU32(on ? palette.accent : palette.faint));
-        const float big = 16.0f * s;
-        list->AddText(fonts.bold, big, ImVec2(rect.x + 48.0f * s, rect.y + (rect.h - big) * 0.5f), ImGui::GetColorU32(palette.text), on ? "Effects on" : "Effects off");
-        const std::string key = settingsManager.getToggleKey();
-        const ImVec2      cap = keyCapSize(fonts.body, FontSize::caption * s, key.c_str());
-        drawKeyCap(list, fonts.body, FontSize::caption * s, ImVec2(rect.right() - 14.0f * s - cap.x, rect.y + (rect.h - cap.y) * 0.5f), key.c_str(), palette);
-        if (tile.clicked)
+        const OverlayPalette& palette = activePalette();
+        const float           caption = FontSize::caption * ui::px(1.0f);
+        const std::string     key     = settingsManager.getToggleKey();
+        ui::heading("Effects");
+        if (ui::switchAtRight("Effects###effectsswitch", state.effectsEnabled).clicked)
             toggleEffectsRequested = true;
+        ImGui::SetItemTooltip("Every effect on or off (%s)", key.c_str());
+        const ImVec2 cap = keyCapSize(fonts.body, caption, key.c_str());
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+        drawKeyCap(ImGui::GetWindowDrawList(), fonts.body, caption, ImVec2(min.x - ui::px(12.0f) - cap.x, min.y + (max.y - min.y - cap.y) * 0.5f), key.c_str(), palette);
     }
 
-    void ImGuiOverlay::renderSafeAntiCheatTile(const LayoutRect& rect, const OverlayPalette& palette)
+    void ImGuiOverlay::renderSafeAntiCheat()
     {
-        ImDrawList*        list          = ImGui::GetWindowDrawList();
-        const float        s             = rect.h / 64.0f;
-        const bool         safeAntiCheat = settingsManager.getSafeAntiCheat();
-        const std::string& lock          = settingsManager.getSafeAntiCheatLock();
-        const bool         noProfile     = activeGameName.empty();
-        const std::optional<std::string> fixed = fixedConfigFile();
-        const TileState    tile          = ui::tile("Safe Anti-Cheat", rect, false, lock.empty() && !noProfile);
-        UiMap::markChecked(ImGui::GetItemID(), safeAntiCheat);
+        const OverlayPalette&            palette   = activePalette();
+        bool                             safe      = settingsManager.getSafeAntiCheat();
+        const std::string&               lock      = settingsManager.getSafeAntiCheatLock();
+        const bool                       noProfile = activeGameName.empty();
+        const bool                       changes   = lock.empty() && !noProfile;
+        const std::optional<std::string> fixed     = fixedConfigFile();
+        ui::beginPanel();
+        ui::panelRow();
+        ImGui::BeginDisabled(!changes);
+        const bool clicked = ui::toggle("Safe Anti-Cheat", &safe);
+        ImGui::EndDisabled();
         if (!lock.empty())
             ImGui::SetItemTooltip("Locked on: this game ships %s.", lock.c_str());
         else if (noProfile)
@@ -377,23 +373,22 @@ namespace vkBasalt
             ImGui::TextColored(palette.warn, "vkDaedalus is still visible to anti-cheat software.");
             ImGui::EndTooltip();
         }
-        drawIcon(list, Icon::Shield, ImVec2(rect.x + 14.0f * s, rect.y + (rect.h - 22.0f * s) * 0.5f), 22.0f * s,
-                 ImGui::GetColorU32(safeAntiCheat ? palette.accent : palette.faint));
-        const float big = 16.0f * s;
-        const float cap = FontSize::caption * s;
-        const float top = rect.y + (rect.h - big - cap - 2.0f * s) * 0.5f;
-        list->AddText(fonts.body, cap, ImVec2(rect.x + 48.0f * s, top), ImGui::GetColorU32(palette.muted), "Safe Anti-Cheat");
-        list->AddText(fonts.bold, big, ImVec2(rect.x + 48.0f * s, top + cap + 2.0f * s), ImGui::GetColorU32(palette.text), safeAntiCheat ? "On" : "Off");
         if (!lock.empty())
-            drawIcon(list, Icon::Lock, ImVec2(rect.right() - 30.0f * s, rect.y + (rect.h - 16.0f * s) * 0.5f), 16.0f * s, ImGui::GetColorU32(palette.muted));
-        if (tile.clicked && lock.empty() && !noProfile)
         {
-            settingsManager.setSafeAntiCheat(!safeAntiCheat);
+            const float icon = ui::px(16.0f);
+            drawIcon(ImGui::GetWindowDrawList(), Icon::Lock,
+                     ImVec2(ui::switchLeft() - ui::px(ui::Size::gap) - icon, ImGui::GetItemRectMin().y + (ImGui::GetItemRectSize().y - icon) * 0.5f), icon,
+                     ImGui::GetColorU32(palette.muted));
+        }
+        if (clicked)
+        {
+            settingsManager.setSafeAntiCheat(safe);
             if (!fixed)
                 ConfigSerializer::saveGameSettings(activeGameName, {settingsManager.getSafeAntiCheat()});
             applyRequested = true;
             lastChangeTime = std::chrono::steady_clock::now();
         }
+        ui::endPanel();
     }
 
     void ImGuiOverlay::refreshProfileList()
@@ -405,31 +400,27 @@ namespace vkBasalt
         profileListStale = false;
     }
 
-    void ImGuiOverlay::renderProfileTile(const LayoutRect& rect, const OverlayPalette& palette)
+    void ImGuiOverlay::renderProfilePicker(const LayoutRect& rect, const OverlayPalette& palette)
     {
-        ImDrawList* list        = ImGui::GetWindowDrawList();
-        const float s           = rect.h / 64.0f;
-        const float big         = 16.0f * s;
-        const float cap         = FontSize::caption * s;
-        const float top         = rect.y + (rect.h - big - cap - 2.0f * s) * 0.5f;
-        const auto  drawContent = [&](const std::string& caption, const std::string& value, bool open) {
-            const ImVec4 clip(rect.x, rect.y, rect.right() - 34.0f * s, rect.bottom());
-            drawIcon(list, Icon::Person, ImVec2(rect.x + 14.0f * s, rect.y + (rect.h - 22.0f * s) * 0.5f), 22.0f * s, ImGui::GetColorU32(open ? palette.accent : palette.secondary));
-            list->AddText(fonts.body, cap, ImVec2(rect.x + 48.0f * s, top), ImGui::GetColorU32(palette.muted), caption.c_str(), nullptr, 0.0f, &clip);
-            list->AddText(fonts.bold, big, ImVec2(rect.x + 48.0f * s, top + cap + 2.0f * s), ImGui::GetColorU32(open ? palette.bright : palette.text), value.c_str(), nullptr, 0.0f, &clip);
-            ui::drawChevron(list, ImVec2(rect.right() - 22.0f * s, rect.y + rect.h * 0.5f), 16.0f * s, open ? 3.0f : 1.0f, ImGui::GetColorU32(palette.muted));
+        ImDrawList* list     = ImGui::GetWindowDrawList();
+        const auto  drawName = [&](const std::string& name, bool open) {
+            const float  s       = rect.h / ui::Size::control;
+            const float  size    = FontSize::body * s;
+            const float  chevron = 14.0f * s;
+            const ImVec4 clip(rect.x, rect.y, rect.right() - chevron - 16.0f * s, rect.bottom());
+            list->AddText(fonts.body, size, ImVec2(rect.x + 12.0f * s, rect.y + (rect.h - size) * 0.5f), ImGui::GetColorU32(palette.text), name.c_str(), nullptr, 0.0f, &clip);
+            ui::drawChevron(list, ImVec2(rect.right() - 10.0f * s - chevron * 0.5f, rect.y + rect.h * 0.5f), chevron, open ? 3.0f : 1.0f, ImGui::GetColorU32(palette.muted));
         };
 
         if (activeGameName.empty() || activeProfileName.empty())
         {
-            ui::tile("Profile###profiletile", rect, false, false);
+            ui::pressable("Profile###profiletile", rect, ui::Kind::Secondary, false);
             const std::optional<std::string> fixed = fixedConfigFile();
             if (activeGameName.empty())
                 ImGui::SetItemTooltip("This program's name could not be read, so it has no profiles.");
             else
                 ImGui::SetItemTooltip("Running %s from VKDAEDALUS_CONFIG_FILE: changes here run now and are not saved.", fixed ? fixed->c_str() : "a fixed config file");
-            drawContent(activeGameName.empty() ? "Profile" : "Config file",
-                        activeGameName.empty() ? "none" : (fixed ? std::filesystem::path(*fixed).filename().string() : std::string("fixed")), false);
+            drawName(activeGameName.empty() ? "No profile" : (fixed ? std::filesystem::path(*fixed).filename().string() : std::string("Fixed file")), false);
             return;
         }
 
@@ -453,17 +444,17 @@ namespace vkBasalt
         bool            openNewProfile    = false;
         bool            openRenameProfile = false;
         bool            openDeleteProfile = false;
-        const TileState opener            = ui::tile("##profile", rect, profileMenuWasOpen);
+        const TileState opener            = ui::pressable("##profile", rect, ui::Kind::Secondary);
         if (ImGui::IsItemActivated())
             profileMenuClosedByPress = profileMenuWasOpen;
         if (opener.clicked && !profileMenuClosedByPress)
             ImGui::OpenPopup("ProfileMenu");
-        if (opener.hovered && !profileMenuWasOpen)
-            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        if (!profileMenuWasOpen)
+            ImGui::SetItemTooltip("The profile %s runs", activeGameName.c_str());
         ImGui::SetNextWindowPos(ImVec2(rect.x, rect.bottom() + ui::px(4.0f)), ImGuiCond_Appearing);
         ImGui::SetNextWindowSizeConstraints(ImVec2(rect.w, 0.0f), ImVec2(FLT_MAX, FLT_MAX));
         const bool menuOpen = ui::beginPopup("ProfileMenu");
-        drawContent("Profile for " + activeGameName, activeProfileName, menuOpen);
+        drawName(activeProfileName, menuOpen);
         if (menuOpen)
         {
             for (size_t p = 0; p < profileList.size(); p++)
@@ -703,7 +694,11 @@ namespace vkBasalt
         const OverlayPalette&    palette         = activePalette();
         const ImGuiStyle&        style           = ImGui::GetStyle();
 
-        ui::heading("Effects");
+        renderEffectsHeading();
+        renderSafeAntiCheat();
+        ImGui::AlignTextToFramePadding();
+        ui::sectionLabel("Chain");
+        ImGui::SetItemTooltip("The effects the game's picture passes through, from the first to the last");
         if (!rowKeyProblem.empty())
         {
             ImGui::SameLine();
@@ -735,15 +730,7 @@ namespace vkBasalt
         }
         bindRowKey(keyboard);
 
-        const float  listWidth = ImGui::GetContentRegionAvail().x;
-        const float  margin    = ui::px(ui::Size::gap);
-        ImGuiWindow* card      = ImGui::GetCurrentWindow();
-        ImGui::PushClipRect(card->Pos, ImVec2(card->Pos.x + card->Size.x, card->Pos.y + card->Size.y), false);
-        ImGui::SetNextWindowContentSize(ImVec2(listWidth - 2.0f * margin, 0.0f));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(margin, 0.0f));
-        ImGui::BeginChild("EffectList", ImVec2(listWidth, ui::heightLeftAboveFooter()), ImGuiChildFlags_AlwaysUseWindowPadding);
-        ImGui::PopStyleVar();
-        ImGui::PushTextWrapPos(0.0f);
+        ui::beginScrollArea("EffectList");
 
         dragTargetIndex.reset();
         std::optional<size_t>                    removeIndex;
@@ -778,24 +765,22 @@ namespace vkBasalt
             const std::string    rowKey     = pEffectRegistry->getEffectKey(effectName);
             ImGui::PushID(effectName.c_str());
 
-            const ImVec2 rowMin   = ImGui::GetCursorScreenPos();
-            const float  rowWidth = ImGui::GetContentRegionAvail().x;
-            const ImVec2 rowMax(rowMin.x + rowWidth, rowMin.y + rowH);
-            const ImVec2 panelMin(rowMin.x - margin, rowMin.y);
-            const ImVec2 panelMax(rowMax.x + margin, rowMax.y);
-            const bool   rowHovered = ImGui::IsMouseHoveringRect(panelMin, panelMax) && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
-            const float  rowHover   = ui::eased(ImGui::GetID("row"), "hover", rowHovered);
-            ImGuiWindow* list       = ImGui::GetCurrentWindow();
-            list->DrawList->PushClipRect(list->Pos, ImVec2(list->Pos.x + list->Size.x, list->Pos.y + list->Size.y), true);
-            const bool   opened     = ui::disclosureOpen("effect");
-            list->DrawList->AddRectFilled(panelMin, panelMax, ImGui::GetColorU32(ui::mix(palette.row, ui::mix(palette.row, palette.accent, 0.07f), rowHover)),
-                                          ui::px(opened ? ui::Size::surface : ui::Size::radius), opened ? ImDrawFlags_RoundTop : ImDrawFlags_RoundAll);
+            const ImVec2  rowMin   = ImGui::GetCursorScreenPos();
+            const float   rowWidth = ImGui::GetContentRegionAvail().x;
+            const ImVec2  rowMax(rowMin.x + rowWidth, rowMin.y + rowH);
+            const ImVec2  fillMin(rowMin.x - gap, rowMin.y);
+            const ImVec2  fillMax(rowMax.x + gap, rowMax.y);
+            const bool    rowHovered = ImGui::IsMouseHoveringRect(fillMin, fillMax) && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+            const ImVec4& rowFill    = palette.control;
+            ImDrawList*   list       = ImGui::GetWindowDrawList();
+            list->AddRectFilled(fillMin, fillMax, ImGui::GetColorU32(ImVec4(rowFill.x, rowFill.y, rowFill.z, 0.7f * ui::eased(ImGui::GetID("row"), "hover", rowHovered))),
+                                ui::px(ui::Size::radius));
+            list->AddLine(rowMin, ImVec2(rowMax.x, rowMin.y), ImGui::GetColorU32(palette.hairline), 1.0f);
             if (isDragging && dragSourceIndex != i && rowHovered)
             {
                 dragTargetIndex = i;
-                list->DrawList->AddRect(panelMin, panelMax, ImGui::GetColorU32(palette.accent), ui::px(ui::Size::radius), 1.0f);
+                list->AddRect(fillMin, fillMax, ImGui::GetColorU32(palette.accent), ui::px(ui::Size::radius), 1.0f);
             }
-            list->DrawList->PopClipRect();
 
             const bool           effectFailed = pEffectRegistry ? pEffectRegistry->hasEffectFailed(effectName) : false;
             const EffectOnDevice onDevice     = pEffectRegistry ? pEffectRegistry->getEffectOnDevice(effectName, pLogicalDevice) : EffectOnDevice{};
@@ -841,14 +826,16 @@ namespace vkBasalt
             const bool        marked      = effectFailed || !leftOut.empty() || !notes.empty() || refusedHere;
             const ImVec4      ink         = !marked ? palette.text : effectFailed ? palette.bad : palette.warn;
             const std::string onGpu       = onDevice.gpu > gameGpu ? "GPU " + std::to_string(onDevice.gpu) : "this GPU";
-            const std::string mark        = effectFailed      ? " (failed)"
-                                          : !leftOut.empty() ? (onDevice.readsDepth ? " (blocked by Safe Anti-Cheat)" : " (left out on " + onGpu + ")")
-                                          : !notes.empty()   ? " (runs differently on " + onGpu + ")"
-                                          : refusedHere      ? " (on GPU 1)"
+            const std::string mark        = effectFailed      ? "failed"
+                                          : !leftOut.empty() ? (onDevice.readsDepth ? "blocked by Safe Anti-Cheat" : "left out on " + onGpu)
+                                          : !notes.empty()   ? "runs differently on " + onGpu
+                                          : refusedHere      ? "on GPU 1"
                                                              : "";
-            const std::string shown       = rowLabelOf(effectName, rowTechniques[i]) + (rowKey.empty() ? "" : " [" + rowKey + "]") + mark;
+            const std::string shown       = rowLabelOf(effectName, rowTechniques[i]) + (rowKey.empty() ? "" : " [" + rowKey + "]");
             ImGui::SameLine(0.0f, gap);
-            const bool treeOpen = ui::disclosure("effect", shown.c_str(), ink, nameEnd - gap - ImGui::GetCursorScreenPos().x);
+            if (marked)
+                ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, rowMin.y));
+            const bool treeOpen = ui::disclosure("effect", shown.c_str(), ink, nameEnd - gap - ImGui::GetCursorScreenPos().x, nullptr, false, marked ? mark.c_str() : nullptr);
             if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
                 ImGui::OpenPopup("effect_context");
             if (effectFailed)
@@ -982,17 +969,20 @@ namespace vkBasalt
                 ui::endPopup();
             }
 
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, 0.0f));
             ImGui::SetCursorScreenPos(rowMin);
             ImGui::Dummy(ImVec2(rowWidth, rowH));
 
             ImGui::PopID();
 
             if (!treeOpen)
+            {
+                ImGui::PopStyleVar();
                 continue;
+            }
 
             const float contentIndent = ui::px(ui::Size::box) + gap;
-            ImGui::SetCursorScreenPos(ImVec2(rowMin.x, rowMax.y));
-            ui::beginPanelUnder(margin);
+            ui::beginPanel();
             ImGui::Indent(contentIndent);
             if (effectFailed)
             {
@@ -1003,7 +993,13 @@ namespace vkBasalt
                 renderEffectRows(effectName);
             ImGui::Unindent(contentIndent);
             ui::endPanel();
+            ImGui::PopStyleVar();
             ImGui::TreePop();
+        }
+        if (!selectedEffects.empty())
+        {
+            const ImVec2 end = ImGui::GetCursorScreenPos();
+            ImGui::GetWindowDrawList()->AddLine(end, ImVec2(end.x + ImGui::GetContentRegionAvail().x, end.y), ImGui::GetColorU32(palette.hairline), 1.0f);
         }
 
         if (removeIndex && *removeIndex < selectedEffects.size())
@@ -1042,44 +1038,35 @@ namespace vkBasalt
             }
         }
 
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
+        ui::groupGap();
         renderGlobalDefinitionsView();
 
-        ImGui::PopTextWrapPos();
-        ImGui::EndChild();
-        ImGui::PopClipRect();
-
+        ui::endScrollArea();
         ui::footer();
-        ImGui::AlignTextToFramePadding();
-        if (activeGameName.empty())
-            ui::note("No profile for this program");
-        else if (activeProfileName.empty())
-        {
-            const std::optional<std::string> fixed = fixedConfigFile();
-            ui::notef("Config file %s, not saved", fixed ? std::filesystem::path(*fixed).filename().string().c_str() : "fixed");
-        }
-        else
-        {
-            refreshProfileList();
-            const auto   found = profileGames.find(activeProfileName);
-            const size_t games = found == profileGames.end() ? 0 : found->second.size();
-            ui::notef("Profile %s, %zu %s", activeProfileName.c_str(), games, games == 1 ? "game" : "games");
-        }
         const float applyWidth  = std::max(ui::px(96.0f), ui::buttonWidth("Apply", ui::Kind::Primary));
         const bool  canUndo     = !profileUndo.empty() && profileUndoPath == activeProfilePath;
         const float undoWidth   = ui::buttonWidth("Undo", ui::Kind::Secondary) + style.ItemSpacing.x;
         const bool  justApplied = appliedAt && std::chrono::steady_clock::now() - *appliedAt < std::chrono::milliseconds(1600);
-        if (justApplied)
+        if (justApplied || waitingForApply || (paramsDirty && !settingsManager.getAutoApply()))
         {
-            const Badge done{Tone::Ok, std::nullopt, "Applied"};
-            ui::alignRight(ui::badgeWidth(done) + style.ItemSpacing.x + undoWidth + applyWidth);
-            ui::badge(done);
+            ImGui::AlignTextToFramePadding();
+            if (justApplied)
+                ui::badge({Tone::Ok, std::nullopt, "Applied"});
+            else
+                ui::badge({Tone::Warn, Icon::Warning, "Waits for Apply"}, nullptr, false, "Waits for Apply");
         }
-        else if (waitingForApply || (paramsDirty && !settingsManager.getAutoApply()))
+        else if (activeGameName.empty())
+            ui::footerNote("No profile for this program", undoWidth + applyWidth);
+        else if (activeProfileName.empty())
         {
-            const Badge waiting{Tone::Warn, Icon::Warning, "Waits for Apply"};
-            ui::alignRight(ui::badgeWidth(waiting) + style.ItemSpacing.x + undoWidth + applyWidth);
-            ui::badge(waiting, nullptr, false, "Waits for Apply");
+            const std::optional<std::string> fixed = fixedConfigFile();
+            ui::footerNote("Config file " + (fixed ? std::filesystem::path(*fixed).filename().string() : std::string("fixed")) + ", not saved", undoWidth + applyWidth);
+        }
+        else
+        {
+            refreshProfileList();
+            const auto found = profileGames.find(activeProfileName);
+            ui::footerNote("Profile " + activeProfileName + ", " + ui::gamesWords(found == profileGames.end() ? 0 : found->second.size()), undoWidth + applyWidth);
         }
         ui::alignRight(undoWidth + applyWidth);
         ImGui::BeginDisabled(!canUndo);

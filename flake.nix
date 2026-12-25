@@ -978,9 +978,9 @@
           checks.every-param-type-can-be-reset =
             pkgs.runCommand "every-param-type-can-be-reset" { fields = ./src/overlay/params/fields; }
               ''
-                grep -q 'defaultMark(' ${./src/overlay/params/field_editor.cpp} \
+                grep -q 'ui::resetMark(' ${./src/overlay/params/field_editor.cpp} \
                   || { echo "the default mark is not in the shared field-editor dispatcher, so it reaches only the types that copy it. That is how the bool editor once ended up as the one param type with no reset"; exit 1; }
-                copies=$(grep -lE 'defaultMark\(|ui::beginContextMenu|ImGui::BeginPopupContextItem' "$fields"/*.cpp 2>/dev/null || true)
+                copies=$(grep -lE 'resetMark\(|ui::beginContextMenu|ImGui::BeginPopupContextItem' "$fields"/*.cpp 2>/dev/null || true)
                 [ -z "$copies" ] \
                   || { echo "a field editor carries its own reset: $copies. One writer, in the dispatcher, or a type gets missed again"; exit 1; }
                 touch $out
@@ -1551,7 +1551,7 @@
                   || { echo "lsfg-vk refused a plain file, so its refusal of a gpu key below proves nothing"; exit 1; }
                 for file in global-gpu profile-gpu; do
                   [ "$(theirs/lsfg-config-probe read $file.toml)" = refused ] \
-                    || { echo "lsfg-vk read a gpu key in $file.toml: it has a GPU setting, which docs/frame-generation.md denies and the Frame generation card does not offer"; exit 1; }
+                    || { echo "lsfg-vk read a gpu key in $file.toml: it has a GPU setting, which docs/frame-generation.md denies and the Frame generation page does not offer"; exit 1; }
                 done
                 touch $out
               '';

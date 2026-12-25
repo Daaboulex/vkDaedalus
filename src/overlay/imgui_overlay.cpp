@@ -58,8 +58,6 @@ namespace vkBasalt
         if (!iniContent.empty())
             ImGui::LoadIniSettingsFromDisk(iniPath.c_str());
 
-        useOverlayPalette(settingsManager.getPalette());
-        applyOverlayStyle(ImGui::GetStyle(), activePalette());
         try
         {
             fonts          = loadOverlayFonts(*io.Fonts);

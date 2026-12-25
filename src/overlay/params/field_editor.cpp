@@ -51,14 +51,15 @@ namespace vkBasalt
         if (!editor)
             return false;
 
-        ui::panelRow();
+        const bool twoLines = editor->hasSlider(param);
+        ui::panelRow(twoLines ? ui::Size::tallRow : ui::Size::row, twoLines ? ui::Size::tallRow : ui::Size::control);
         ImGui::BeginGroup();
         bool changed = editor->render(param);
         ImGui::EndGroup();
         interaction.active  = ImGui::IsItemActive();
         interaction.hovered = ImGui::IsItemHovered();
 
-        const bool cut = !ui::parameterNameFits(param.label.c_str());
+        const bool cut = ui::parameterNameWasCut();
         if ((cut || !param.tooltip.empty()) && ImGui::BeginItemTooltip())
         {
             ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
@@ -71,7 +72,7 @@ namespace vkBasalt
         }
 
         const bool moved = param.hasChanged();
-        if (defaultMark(param.label.c_str(), moved, moved ? defaultShown(param) : "", activePalette()))
+        if (ui::resetMark(param.label.c_str(), moved, moved ? defaultShown(param) : ""))
         {
             editor->resetToDefault(param);
             changed = true;

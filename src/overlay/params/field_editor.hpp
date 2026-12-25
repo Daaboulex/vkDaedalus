@@ -16,6 +16,8 @@ namespace vkBasalt
         virtual bool render(EffectParam& param) = 0;
 
         virtual void resetToDefault(EffectParam& param) = 0;
+
+        virtual bool hasSlider(const EffectParam&) const { return false; }
     };
 
     class FieldEditorFactory

@@ -62,11 +62,7 @@ namespace vkBasalt
     {
         if (why.empty())
             return;
-        ImGui::PushFont(nullptr, FontSize::caption);
-        ImGui::PushStyleColor(ImGuiCol_Text, activePalette().warn);
-        ImGui::TextWrapped("%s", why.c_str());
-        ImGui::PopStyleColor();
-        ImGui::PopFont();
+        ui::rowNote(why.c_str(), activePalette().muted);
     }
 
     template<size_t N>

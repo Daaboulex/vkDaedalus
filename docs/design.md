@@ -191,6 +191,21 @@ check's message or a test already says is not repeated here.
 - No live lane runs two devices with the overlay open. The source check is all that holds the
   context rule.
 
+## Overlay layout
+
+- The overlay is a panel docked at the left edge. A page in the middle of the frame covers the picture
+  an effect is tuned on.
+- It never dims or tints the game around it: that falsifies the colours being judged.
+- Every page is one click away on the rail. Each has its heading and its main switch in one line, one
+  list that scrolls, and a footer that stays in place.
+- A switch sits at the right end of its row and a slider has a line of its own, so every control ends
+  at one edge and a slider is as long as the panel allows.
+- Its lowest opacity is the lowest at which text, warnings and errors still read at 4.5:1 over a white
+  picture. The accent is no text colour: it only has to stand out at 3:1.
+- An accent is lightened or darkened until it reads, so any colour can be picked.
+- The scheme that follows the desktop keeps a dark panel when the desktop is light, or so grey that text
+  cannot read on it, and takes only the accent: a light panel beside a dark game glares.
+
 ## Overlay status
 
 - Every status the overlay states is one badge of the kit: a fill of its tone over the surface, an
@@ -205,7 +220,7 @@ check's message or a test already says is not repeated here.
 
 - It is on by default, so that no game causes a ban by accident.
 - It has one value. That value is read at start, on a config switch and on a file change, and never
-  on a plain rebuild: the tile's own rebuild has to keep the click.
+  on a plain rebuild: the switch's own rebuild has to keep the click.
 - It masks depth capture and does not overwrite it, so the stored setting survives.
 - An effect it refuses is left out and marked. The refusal is never saved and never disables the
   effect.
@@ -300,25 +315,25 @@ check's message or a test already says is not repeated here.
   `vkdaedalus-run` sets the one variable of it MAKO needs, `ENABLE_MAKO=1`.
 - MAKO's Ultra performance holds for a whole process: it locks the flow scale, turns performance mode
   on, raises MAKO FG mode Quality and Balanced to Performance and, while Scaling is on, scales with
-  MAKO Scaler whatever the method says. So the cards grey those by the Ultra performance the running
+  MAKO Scaler whatever the method says. So the pages grey those by the Ultra performance the running
   process started with, and by the saved one while MAKO does not run the profile.
 - MAKO's own layer never reads its Gamescope VRR choice: `mako-vrr-lease` applies it, a helper only
-  MAKO's launchers start. So the card shows the choice greyed and starts no helper.
+  MAKO's launchers start. So the page shows the choice greyed and starts no helper.
 - MAKO follows a display refresh, compares its refresh threshold and sizes a supersampled surface
   only under gamescope, and with Display refresh on there it aims at the saved target only while
-  gamescope reports no refresh. So the card greys those three outside gamescope and Target while
+  gamescope reports no refresh. So the page greys those three outside gamescope and Target while
   Display refresh is on, and takes the target MAKO applies from its status file.
 - The frames shown are timed by a counter layer below frame generation, since the layer above it
   sees only the game's frames. It stamps presents per device, not per swapchain: a frame generation
   layer may hand the game a swapchain of its own, and the device is the handle both sides share.
-- The card asks for the layer once. lsfg-vk, MAKO with Lossless Scaling's model and MAKO with its own
+- The page asks for the layer once. lsfg-vk, MAKO with Lossless Scaling's model and MAKO with its own
   are one choice of three: each needs something else installed, and all three take effect at the next
   launch. MAKO's own editors call Lossless Scaling's model LSFG, so the entry is MAKO LSFG.
 - Whether MAKO generates frames on the GPU its file names depends on the pair of GPUs and on the
-  model, so the card offers the GPU and shows what took. MAKO LSFG gets a GPU picker that writes
+  model, so the page offers the GPU and shows what took. MAKO LSFG gets a GPU picker that writes
   MAKO's `gpu` key in MAKO's own vendor and device form, or removes it for the game's GPU. MAKO FG,
   which started on no GPU but the game's, gets the picker greyed and an offer to clear a key that
-  names another GPU. The card names the GPU in a row of its own: read from a tooltip alone, the card
+  names another GPU. The page names the GPU in a row of its own: read from a tooltip alone, the page
   looked as if it lacked a GPU choice.
 - Where MAKO generates frames is read from its status file, never from its settings: the GPU its
   applied profile names and the error it wrote. That GPU is matched by MAKO's own rule, so a name
@@ -329,19 +344,19 @@ check's message or a test already says is not repeated here.
 - What MAKO scales is read from the status file MAKO writes per swapchain, never from its settings:
   with Scaling on MAKO still scales nothing at factor 1 or for a game that asks for the window's full
   size. The file is named by the process and holds no swapchain handle, so the game's own is the one
-  whose source or presentation size the swapchain has. No file is a state the card names and never
+  whose source or presentation size the swapchain has. No file is a state the page names and never
   reads as off. A file whose phase is failed for creating the swapchain means MAKO shows the game's
-  own frames: the card says that, with MAKO's error, and never reads it as waiting for the next
+  own frames: the page says that, with MAKO's error, and never reads it as waiting for the next
   start.
 - MAKO's status file says per swapchain whether frame generation is active, and names a reason only
   when it cannot run at all, which MAKO writes for a game drawing to an offscreen X11 window alone. So
-  the card calls frame generation paused when the file says it is not active, and gives a cause only
+  the page calls frame generation paused when the file says it is not active, and gives a cause only
   when MAKO wrote one.
 - MAKO's status file has no field for its fall back from Lossless Scaling's model to MAKO FG. MAKO
-  changes its model only at the start, so the card reads the fall back from the model the status
+  changes its model only at the start, so the page reads the fall back from the model the status
   file says is applied against the one MAKO's file named at the start.
 - MAKO's power sets are read by MAKO's own rule from `/sys/class/power_supply`, the same check
-  comparing it with MAKO's code, and the card names them by what MAKO switches on, plugged in or on
+  comparing it with MAKO's code, and the page names them by what MAKO switches on, plugged in or on
   battery, not docked or handheld.
 - The loader keeps a layer's first placement and reads the files of one folder in no set order. So
   the default order layer turns itself off when the other order is asked for.

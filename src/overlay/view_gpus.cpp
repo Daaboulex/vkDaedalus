@@ -58,24 +58,18 @@ namespace vkBasalt
         };
 
         ui::beginScrollArea("##gpusbody");
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(12.0f), ui::px(2.0f)));
-        const bool table = ImGui::BeginTable("##gpus", 2, ImGuiTableFlags_SizingStretchSame);
-        ImGui::PopStyleVar();
-        if (!table)
-        {
-            ui::endScrollArea();
-            return;
-        }
-        ImGui::TableNextColumn();
         ui::sectionLabel("Per GPU");
         const float rowH          = ui::px(ui::Size::row);
         const float inRowH        = ui::px(ui::Size::inRow);
         const auto  rowBackground = [&]() {
             const ImVec2 at      = ImGui::GetCursorScreenPos();
             const ImVec2 to      = ImVec2(at.x + ImGui::GetContentRegionAvail().x, at.y + rowH);
-            const float  hover   = ui::eased(ImGui::GetID("row"), "hover", ImGui::IsMouseHoveringRect(at, to) && ImGui::IsWindowHovered());
-            ImGui::GetWindowDrawList()->AddRectFilled(at, to, ImGui::GetColorU32(ui::mix(palette.row, ui::mix(palette.row, palette.accent, 0.07f), hover)),
-                                                      ui::px(ui::Size::radius));
+            const float  hover = ui::eased(ImGui::GetID("row"), "hover", ImGui::IsMouseHoveringRect(at, to) && ImGui::IsWindowHovered());
+            const float  bleed = ui::px(ui::Size::gap);
+            ImDrawList*  draw  = ImGui::GetWindowDrawList();
+            draw->AddRectFilled(ImVec2(at.x - bleed, at.y), ImVec2(to.x + bleed, to.y), ImGui::GetColorU32(ImVec4(palette.control.x, palette.control.y, palette.control.z, 0.7f * hover)),
+                                ui::px(ui::Size::radius));
+            draw->AddLine(ImVec2(at.x, to.y), to, ImGui::GetColorU32(palette.hairline), 1.0f);
             return at;
         };
         const auto rowText = [&](const ImVec2& at, const std::string& number, const std::string& name, const std::string& note, bool dim, bool badgeLine) {
@@ -85,15 +79,17 @@ namespace vkBasalt
             const float line  = badgeLine ? ui::rowBadgeHeight() : small;
             const float top   = at.y + (rowH - big - line - 2.0f * scale) * 0.5f;
             const float noteY = top + big + 2.0f * scale;
-            draw->AddText(fonts.body, FontSize::label * scale, ImVec2(at.x + 12.0f * scale, at.y + (rowH - FontSize::label * scale) * 0.5f), ImGui::GetColorU32(dim ? palette.disabled : palette.muted), number.c_str());
-            draw->AddText(fonts.bold, big, ImVec2(at.x + 32.0f * scale, top), ImGui::GetColorU32(dim ? palette.secondary : palette.text), name.c_str());
-            draw->AddText(fonts.body, small, ImVec2(at.x + 32.0f * scale, noteY + (line - small) * 0.5f), ImGui::GetColorU32(palette.muted), note.c_str());
+            draw->AddText(fonts.body, FontSize::label * scale, ImVec2(at.x + 2.0f * scale, at.y + (rowH - FontSize::label * scale) * 0.5f), ImGui::GetColorU32(dim ? palette.disabled : palette.muted), number.c_str());
+            draw->AddText(fonts.bold, big, ImVec2(at.x + 24.0f * scale, top), ImGui::GetColorU32(dim ? palette.secondary : palette.text), name.c_str());
+            draw->AddText(fonts.body, small, ImVec2(at.x + 24.0f * scale, noteY + (line - small) * 0.5f), ImGui::GetColorU32(palette.muted), note.c_str());
             const float noteW = note.empty() ? 0.0f : fonts.body->CalcTextSizeA(small, FLT_MAX, 0.0f, note.c_str()).x + ui::px(8.0f);
-            return ImVec2(at.x + 32.0f * scale + noteW, noteY);
+            return ImVec2(at.x + 24.0f * scale + noteW, noteY);
         };
         const auto nextRow = [&](const ImVec2& at) {
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
             ImGui::SetCursorScreenPos(at);
             ImGui::Dummy(ImVec2(0.0f, rowH));
+            ImGui::PopStyleVar();
         };
         const std::vector<std::string> active  = pEffectRegistry->getActiveEffects();
         const std::vector<uint32_t>    rowGpus = effectiveGpus(plan.ownGpus);
@@ -121,7 +117,7 @@ namespace vkBasalt
         const std::string fgTip = !mako ? "lsfg-vk generates frames on the GPU the game renders on.\nIt takes each frame as memory only that GPU can import, and has no GPU setting."
                                   : lossless
                                       ? (claim ? makoGpuClaimLine(*claim) : std::string("MAKO generates frames on the GPU its file names when the game starts, the game's unless another is picked"))
-                                            + ".\nPick its GPU in the GPU row of the Frame generation card; MAKO reads it when the game starts."
+                                            + ".\nPick its GPU in the GPU row of the Frame generation page; MAKO reads it when the game starts."
                                       : (claim ? makoGpuClaimLine(*claim) + ".\n" : std::string("MAKO generates frames on the GPU the game renders on.\n"))
                                             + "MAKO FG does not start its frame generation on a GPU other than the game's.";
         const Badge fgBadge = claim && !claim->generating ? Badge{Tone::Bad, Icon::Warning, "Frame generation, MAKO"}
@@ -215,7 +211,7 @@ namespace vkBasalt
             const bool        busy   = hasWork(gpu.number);
             const ImVec2      line   = rowText(at, number, gpu.name.empty() ? gpu.id : shortGpuName(gpu.name),
                                                gpu.number == gameGpu ? "the game draws here" : gpu.status, false, busy);
-            float             limit  = at.x + rowW - ui::px(ui::Size::gap);
+            float             limit  = at.x + rowW;
             ImGui::SetCursorScreenPos(at);
             ImGui::SetNextItemAllowOverlap();
             ImGui::InvisibleButton("##gpuname", ImVec2(rowW * 0.5f, rowH));
@@ -226,7 +222,7 @@ namespace vkBasalt
                 const std::string down   = "Down##" + number;
                 const std::string remove = "Remove##" + number;
                 const float       gap    = ImGui::GetStyle().ItemSpacing.x;
-                const float       right  = at.x + ImGui::GetContentRegionAvail().x - ui::px(ui::Size::gap);
+                const float       right  = at.x + ImGui::GetContentRegionAvail().x;
                 const float       width  = ui::buttonWidth(up.c_str(), ui::Kind::Secondary, true) + ui::buttonWidth(down.c_str(), ui::Kind::Secondary, true)
                                     + inRowH + 2.0f * gap;
                 limit = right - width - ui::px(ui::Size::gap);
@@ -274,7 +270,7 @@ namespace vkBasalt
             gpuTooltip(addable);
             const std::string add  = "Add##" + addable.id;
             const float       addW = ui::buttonWidth(add.c_str(), ui::Kind::Secondary, true);
-            ImGui::SetCursorScreenPos(ImVec2(at.x + ImGui::GetContentRegionAvail().x - ui::px(ui::Size::gap) - addW, at.y + (rowH - inRowH) * 0.5f));
+            ImGui::SetCursorScreenPos(ImVec2(at.x + ImGui::GetContentRegionAvail().x - addW, at.y + (rowH - inRowH) * 0.5f));
             if (ui::rowButton(add.c_str()))
             {
                 list.push_back({addable.id, parseGpuId(addable.id)});
@@ -288,17 +284,14 @@ namespace vkBasalt
         }
 
         renderRoundTrip();
-        ui::nextColumn();
+        ui::groupGap();
         renderGpuReadings();
-        ImGui::EndTable();
         ui::endScrollArea();
         ui::footer();
         if (state.gpus.size() <= 1 && state.addableGpus.empty())
-            ui::note("One GPU");
-        else if (activeProfileName.empty())
-            ui::note("Not saved");
+            ui::footerNote("One GPU");
         else
-            ui::notef("Saved in profile %s", activeProfileName.c_str());
+            ui::footerNote(activeProfileName.empty() ? "Not saved" : "Saved in profile " + activeProfileName);
     }
 
     void ImGuiOverlay::renderGpuChoices(const std::string& effectName, uint32_t gpuBefore)

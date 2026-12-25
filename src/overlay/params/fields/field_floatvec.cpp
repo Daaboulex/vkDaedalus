@@ -27,6 +27,12 @@ namespace vkBasalt
             return changed;
         }
 
+        bool hasSlider(const EffectParam& param) const override
+        {
+            const auto& p = static_cast<const FloatVecParam&>(param);
+            return p.uiType != "color" || p.componentCount < 3;
+        }
+
         void resetToDefault(EffectParam& param) override
         {
             param.resetToDefault();

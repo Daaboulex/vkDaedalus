@@ -16,27 +16,28 @@ and shows what it adds to each frame, with a log and a report for when something
 
 In Steam, set a game's launch options to `vkdaedalus-run %command%`, start the game and press `End`.
 
-![The overlay over a running game, card by card](docs/screenshots/tour.gif)
+![The overlay over a running game, page by page](docs/screenshots/tour.gif)
 
 | Effects | Add effects | Frame generation |
 |---|---|---|
 | ![The Effects page](docs/screenshots/ui-01-effects.png) | ![Adding effects](docs/screenshots/ui-05-add-effects.png) | ![The Frame generation page](docs/screenshots/fg-04-values.png) |
 | **GPUs** | **Performance** | **Settings** |
-| ![The GPUs page](docs/screenshots/gpus-06-timed.png) | ![The Performance card](docs/screenshots/ui-10-performance.png) | ![The Settings card](docs/screenshots/ui-09-settings.png) |
+| ![The GPUs page](docs/screenshots/gpus-06-timed.png) | ![The Performance page](docs/screenshots/ui-10-performance.png) | ![The Settings page](docs/screenshots/ui-09-settings.png) |
 
 The screenshots are real frames from the live test's gallery.
 
 ## Features
 
-- **Overlay** (`End`): see-through over the game, with opaque tiles and cards:
-  the profile, the effects switch and Safe Anti-Cheat; Effects, Frame
+- **Overlay** (`End`): a panel at the left edge, so the picture you tune stays in
+  view beside it. It holds the profile and a page each for Effects, Frame
   generation, Scaling in a profile that runs MAKO, GPUs, Performance, Shaders,
   Debug, Keys and Settings. Hold `F8`
-  or Preview to see the game with its effects while the overlay stays open and
+  or the eye to see the whole picture while the overlay stays open and
   the game still gets no input. It follows the desktop's scale (the Wayland
-  output the game is on, or X11's Xft.dpi, or a size chosen in Settings), turns
-  compact on 4:3, portrait and small displays so its text stays readable, closes
-  with its key or its close button, and draws its own pointer. No action is tied
+  output the game is on, or X11's Xft.dpi, or a size chosen in Settings), shrinks
+  on a small display so the game keeps more than a third of the width, closes
+  with its key or its close button, and draws its own pointer. Its colours are
+  Breeze purple, KDE Plasma's own or another scheme, with any accent. No action is tied
   to Esc, so Esc can be bound like any key. Changes apply live; a setting read
   only when a game starts says so in its tooltip and shows Next launch while a
   saved change waits.
@@ -57,33 +58,33 @@ The screenshots are real frames from the live test's gallery.
   effects before or after it per game, and MAKO's scaling and pauses as MAKO
   reports them. A row MAKO ignores in this run is greyed with the reason. Frames
   are generated on the game's GPU, which lsfg-vk and MAKO FG require; MAKO LSFG
-  can be given another GPU, and the card shows whether MAKO generates frames there.
+  can be given another GPU, and the page shows whether MAKO generates frames there.
 - **Multi-GPU offload**: effects can run on another GPU. The GPUs page lists what
   runs on each GPU, sends an effect to another from there, shows frame generation
   under the GPU it runs on and MAKO's scaling on the game's GPU, and shows every
   GPU's usage and memory.
-- **Performance card**: frame statistics and what vkDaedalus adds to a frame,
+- **Performance page**: frame statistics and what vkDaedalus adds to a frame,
   every formula in [LATENCY.md](LATENCY.md): FPS over the last second, the rest
   over the last 10 seconds, the display's refresh where the compositor reports
   it. Under frame generation it gives the game's rate and the frames shown,
   counted below lsfg-vk or MAKO in a game started with `vkdaedalus-run`, and
-  marks a figure it can only estimate with a ~. The Debug card's Frame path tab
+  marks a figure it can only estimate with a ~. The Debug page's Frame path tab
   lists which figures this run measures and which it estimates.
 - **HUD**: FPS and, by choice, frame time, slowest 1% and effects time at the top
   left while the overlay is closed, in Steam's levels (Settings, Interface), and
   under frame generation the frames shown, with a ~ where estimated; off, it
   draws nothing.
-- **Settings say what you changed**: a filled dot at a row's end, in Settings
-  and on every effect parameter, marks a value changed from its default, which
-  its tooltip names, and a click sets it back.
-- **Colour schemes**, Daaboulex soft by default, each holding text, warnings,
+- **Settings say what you changed**: an arrow behind a name, in Settings and on
+  every effect parameter, marks a value changed from its default, which its
+  tooltip names, and a click sets it back.
+- **Colour schemes**, Breeze purple by default, each holding text, warnings,
   errors and success at 4.5:1 on every surface (Settings, Interface, Colours).
 - **Logs and a report**: the log also goes to
   `$XDG_STATE_HOME/vkdaedalus/vkdaedalus.log`, rotated once it grows past a size
-  limit, lsfg-vk's beside it, and Export on the Debug card's Log tab writes one
+  limit, lsfg-vk's beside it, and Export on the Debug page's Log tab writes one
   report, both logs, the GPUs, the layer order and the profile, to your download
   folder. The Log tab
-  keeps warnings and errors from the start and the rest from when the card
+  keeps warnings and errors from the start and the rest from when the page
   opened.
 - **Safe Anti-Cheat**, on for every game by default: no effect reads depth.
 - **The game gets no input while the overlay is open**: the input hook

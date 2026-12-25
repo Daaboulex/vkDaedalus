@@ -15,10 +15,12 @@
 #include "reshade_compile_defines.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <functional>
 #include <initializer_list>
+#include <string>
 #include <utility>
 
 #include "imgui.h"
@@ -30,7 +32,7 @@ namespace vkBasalt
         return {
             {"Toggle overlay", "Shows or hides this overlay", settingsManager.getOverlayKey(), [](const std::string& key) { settingsManager.setOverlayKey(key); }, KeyBinding::Overlay},
             {"Toggle effects", "Turns every effect on or off", settingsManager.getToggleKey(), [](const std::string& key) { settingsManager.setToggleKey(key); }, KeyBinding::Toggle},
-            {"Apply", "Same as Apply on the Effects card", settingsManager.getReloadKey(),
+            {"Apply", "Same as Apply on the Effects page", settingsManager.getReloadKey(),
              [](const std::string& key) { settingsManager.setReloadKey(key); }, KeyBinding::Reload},
             {"Toggle frame generation", "Turns the profile's frame generation off, and back on, while the game runs", settingsManager.getFrameGenerationKey(),
              [](const std::string& key) { settingsManager.setFrameGenerationKey(key); }, KeyBinding::FrameGeneration},
@@ -91,27 +93,19 @@ namespace vkBasalt
         };
         const auto group = [&](const char* caption, std::initializer_list<size_t> members) {
             ui::sectionLabel(caption);
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
             ui::beginPanel();
             for (const size_t i : members)
                 row(bindings[i]);
             ui::endPanel();
         };
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(12.0f), ui::px(2.0f)));
-        const bool table = ImGui::BeginTable("##keys", 2, ImGuiTableFlags_SizingStretchSame);
-        ImGui::PopStyleVar();
-        if (table)
-        {
-            ImGui::TableNextColumn();
-            group("Overlay", {0, 4});
-            ui::nextColumn();
-            group("In the game", {1, 3, 2});
-            ImGui::EndTable();
-        }
+        ui::beginScrollArea("##keysbody");
+        group("Overlay", {0, 4});
+        ui::groupGap();
+        group("In the game", {1, 3, 2});
+        ui::endScrollArea();
 
         ui::footer();
-        ImGui::AlignTextToFramePadding();
-        ui::note("Saved for every game");
+        ui::footerNote("Saved for every game", ui::buttonWidth("Reset all"));
         ui::alignRight(ui::buttonWidth("Reset all"));
         if (ui::button("Reset all"))
         {
@@ -131,24 +125,15 @@ namespace vkBasalt
 
     void ImGuiOverlay::renderSettingsView()
     {
-        const OverlayPalette& palette = activePalette();
-
         ui::heading("Settings");
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(12.0f), ui::px(2.0f)));
-        const bool table = ImGui::BeginTable("##settings", 2, ImGuiTableFlags_SizingStretchSame);
-        ImGui::PopStyleVar();
-        if (!table)
-            return;
+        ui::beginScrollArea("##settingsbody");
 
-        ImGui::TableNextColumn();
         ui::sectionLabel("Interface");
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
         ui::beginPanel();
-        const float        column  = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
         const DesktopScale desktop = desktopScale();
         ui::panelRow();
         ui::label("Size");
-        ui::atColumn(column);
+        ui::alignRight(ui::px(ui::Size::controlWidth));
         const int   chosen = settingsManager.getOverlaySizePercent();
         ScaleInputs desktopOnly;
         desktopOnly.waylandOutputs     = desktopOutputs;
@@ -159,7 +144,7 @@ namespace vkBasalt
         char               desktopLabel[48];
         std::snprintf(desktopLabel, sizeof(desktopLabel), "Desktop (%.0f%%)", fromDesktop.scale * 100.0f);
         const std::string current = chosen > 0 ? std::to_string(chosen) + "%" : desktopLabel;
-        if (ui::beginCombo("##overlaySize", current.c_str(), ui::px(150.0f)))
+        if (ui::beginCombo("##overlaySize", current.c_str(), ui::px(ui::Size::controlWidth)))
         {
             if (ui::option(desktopLabel, chosen == 0))
             {
@@ -174,16 +159,10 @@ namespace vkBasalt
                 }
             ui::endCombo();
         }
-        ImGui::SameLine();
-        const char* source = fromDesktop.source == ScaleSource::WaylandOutput ? "Wayland"
-                           : fromDesktop.source == ScaleSource::XftDpi        ? "X11"
-                                                                              : "not found";
-        ui::badge({Tone::Muted, std::nullopt, source},
-                  fromDesktop.source == ScaleSource::WaylandOutput ? "From the display the game is on"
-                  : fromDesktop.source == ScaleSource::XftDpi      ? "From X11's DPI setting; a game KWin already scales is not scaled again"
-                                                                   : "No scale found: 100% is used",
-                  true);
-        if (defaultMark("Size", chosen != VkBasaltSettings{}.overlaySizePercent, "Desktop", palette))
+        ImGui::SetItemTooltip("%s", fromDesktop.source == ScaleSource::WaylandOutput ? "Desktop: the scale of the display the game is on"
+                                    : fromDesktop.source == ScaleSource::XftDpi      ? "Desktop: X11's DPI setting; a game KWin already scales is not scaled again"
+                                                                                     : "Desktop: no scale was found, so 100% is used");
+        if (ui::resetMark("Size", chosen != VkBasaltSettings{}.overlaySizePercent, "Desktop"))
         {
             settingsManager.setOverlaySizePercent(VkBasaltSettings{}.overlaySizePercent);
             saveOverlaySettings();
@@ -191,20 +170,18 @@ namespace vkBasalt
         if (desktop.scale != fromDesktop.scale && chosen == 0)
             ui::notef("Shown at %.0f%%, the most that fits", desktop.scale * 100.0f);
 
-        int               backdrop      = settingsManager.getOverlayBackdropPercent();
-        const std::string backdropShown = std::to_string(backdrop) + "%";
-        const float       markRoom      = defaultMarkSize * ImGui::GetStyle().FontScaleMain + ImGui::GetStyle().ItemSpacing.x;
-        ui::panelRow();
-        ui::sliderRowBegin("Backdrop", backdropShown.c_str(), markRoom);
-        if (ui::sliderInt("##overlayBackdrop", &backdrop, OVERLAY_BACKDROP_PERCENT_RANGE.lowest, OVERLAY_BACKDROP_PERCENT_RANGE.highest, ImGuiSliderFlags_AlwaysClamp))
-            settingsManager.setOverlayBackdropPercent(backdrop);
+        int               opacity       = settingsManager.getOverlayOpacityPercent();
+        const std::string opacityShown = std::to_string(opacity) + "%";
+        ui::sliderRowBegin("Opacity", opacityShown.c_str());
+        if (ui::sliderInt("##overlayOpacity", &opacity, OVERLAY_OPACITY_PERCENT_RANGE.lowest, OVERLAY_OPACITY_PERCENT_RANGE.highest, ImGuiSliderFlags_AlwaysClamp))
+            settingsManager.setOverlayOpacityPercent(opacity);
         if (ImGui::IsItemDeactivatedAfterEdit())
             saveOverlaySettings();
-        ImGui::SetItemTooltip("How much the game behind the overlay is darkened");
-        ui::sliderRowEnd(backdropShown.c_str(), markRoom);
-        if (defaultMark("Backdrop", backdrop != VkBasaltSettings{}.overlayBackdropPercent, std::to_string(VkBasaltSettings{}.overlayBackdropPercent) + "%", palette))
+        ImGui::SetItemTooltip("How much of the game shows through the panel; its buttons and lists stay solid");
+        ui::sliderRowEnd(opacityShown.c_str());
+        if (ui::resetMark("Opacity", opacity != VkBasaltSettings{}.overlayOpacityPercent, std::to_string(VkBasaltSettings{}.overlayOpacityPercent) + "%"))
         {
-            settingsManager.setOverlayBackdropPercent(VkBasaltSettings{}.overlayBackdropPercent);
+            settingsManager.setOverlayOpacityPercent(VkBasaltSettings{}.overlayOpacityPercent);
             saveOverlaySettings();
         }
 
@@ -218,10 +195,10 @@ namespace vkBasalt
         ui::panelRow();
         ui::label("Launch notice");
         ImGui::SetItemTooltip("The card at the top that says vkDaedalus loaded, its profile and effects, for 5 seconds after a game starts");
-        ui::atColumn(column);
+        ui::alignRight(ui::px(ui::Size::controlWidth));
         const bool noticeFromEnvironment = launchNoticeFromEnvironment().has_value();
         ImGui::BeginDisabled(noticeFromEnvironment);
-        if (ui::beginCombo("##launchNotice", noticeShown, ui::px(190.0f)))
+        if (ui::beginCombo("##launchNotice", noticeShown, ui::px(ui::Size::controlWidth)))
         {
             for (const auto& [choice, words] : noticeChoices)
                 if (ui::option(words, choice == notice))
@@ -234,37 +211,64 @@ namespace vkBasalt
         ImGui::EndDisabled();
         ImGui::SetItemTooltip(noticeFromEnvironment ? "VKDAEDALUS_LAUNCH_NOTICE sets the notice for this run, over this setting."
                                                     : "Saved for every game. VKDAEDALUS_LAUNCH_NOTICE overrides it for one run.");
-        if (defaultMark("Launch notice", notice != VkBasaltSettings{}.launchNotice, noticeChoices[0].second, palette))
+        if (ui::resetMark("Launch notice", notice != VkBasaltSettings{}.launchNotice, noticeChoices[0].second))
         {
             settingsManager.setLaunchNotice(VkBasaltSettings{}.launchNotice);
             saveOverlaySettings();
         }
 
+        const auto recolour = [&](const std::string& scheme, const std::string& accent) {
+            settingsManager.setPalette(scheme);
+            settingsManager.setAccent(accent);
+        };
         std::string_view paletteShown = paletteNames[0].shown;
         for (const PaletteName& name : paletteNames)
             if (name.word == settingsManager.getPalette())
                 paletteShown = name.shown;
         ui::panelRow();
         ui::label("Colours");
-        ImGui::SetItemTooltip("The overlay's colour scheme; warnings, errors and success keep their own colours in every one");
-        ui::atColumn(column);
-        if (ui::beginCombo("##palette", std::string(paletteShown).c_str(), ui::px(190.0f)))
+        ImGui::SetItemTooltip("The overlay's colour scheme. KDE desktop takes the colours Plasma uses, read when you pick it and when\nthe overlay first draws; where there are none, or they are too light, it draws dark Breeze.");
+        ui::alignRight(ui::px(ui::Size::controlWidth));
+        if (ui::beginCombo("##palette", std::string(paletteShown).c_str(), ui::px(ui::Size::controlWidth)))
         {
             for (const PaletteName& name : paletteNames)
                 if (ui::option(std::string(name.shown).c_str(), name.word == settingsManager.getPalette()))
                 {
-                    settingsManager.setPalette(std::string(name.word));
-                    useOverlayPalette(name.word);
-                    applyOverlayStyle(baseStyle, activePalette());
+                    recolour(std::string(name.word), settingsManager.getAccent());
                     saveOverlaySettings();
                 }
             ui::endCombo();
         }
-        if (defaultMark("Colours", settingsManager.getPalette() != VkBasaltSettings{}.palette, std::string(paletteNames[0].shown), palette))
+        if (ui::resetMark("Colours", settingsManager.getPalette() != VkBasaltSettings{}.palette, std::string(paletteNames[0].shown)))
         {
-            settingsManager.setPalette(VkBasaltSettings{}.palette);
-            useOverlayPalette(VkBasaltSettings{}.palette);
-            applyOverlayStyle(baseStyle, activePalette());
+            recolour(VkBasaltSettings{}.palette, settingsManager.getAccent());
+            saveOverlaySettings();
+        }
+
+        const std::optional<uint32_t> ownAccent = accentFrom(settingsManager.getAccent());
+        const ImVec4                  shown     = ownAccent ? hexColour(*ownAccent) : activePalette().accent;
+        float                         picked[3] = {shown.x, shown.y, shown.z};
+        ui::panelRow();
+        ui::label("Accent");
+        ImGui::SetItemTooltip("The colour of switches, sliders and what is chosen, over any scheme.\nIt is lightened or darkened where it would not read.");
+        ui::alignRight(ui::px(ui::Size::controlWidth));
+        const bool recoloured = ui::colourChoice("Accent", picked, ui::px(ui::Size::controlWidth));
+        if (recoloured)
+        {
+            const auto byte = [](float c) { return static_cast<int>(std::lround(std::clamp(c, 0.0f, 1.0f) * 255.0f)); };
+            char       hex[7];
+            std::snprintf(hex, sizeof(hex), "%02x%02x%02x", byte(picked[0]), byte(picked[1]), byte(picked[2]));
+            recolour(settingsManager.getPalette(), hex);
+            accentUnsaved = true;
+        }
+        if (accentUnsaved && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
+        {
+            accentUnsaved = false;
+            saveOverlaySettings();
+        }
+        if (ui::resetMark("Accent", ownAccent.has_value(), "the scheme's own"))
+        {
+            recolour(settingsManager.getPalette(), "");
             saveOverlaySettings();
         }
 
@@ -281,8 +285,8 @@ namespace vkBasalt
         ui::panelRow();
         ui::label("HUD");
         ImGui::SetItemTooltip("Figures at the top left while the overlay is closed, in Steam's levels; Off draws nothing");
-        ui::atColumn(column);
-        if (ui::beginCombo("##hud", hudShown.c_str(), ui::px(190.0f)))
+        ui::alignRight(ui::px(ui::Size::controlWidth));
+        if (ui::beginCombo("##hud", hudShown.c_str(), ui::px(ui::Size::controlWidth)))
         {
             if (ui::option("Off", !hud))
             {
@@ -321,7 +325,7 @@ namespace vkBasalt
             }
             ui::endCombo();
         }
-        if (defaultMark("HUD", hud != VkBasaltSettings{}.hud, "Off", palette))
+        if (ui::resetMark("HUD", hud != VkBasaltSettings{}.hud, "Off"))
         {
             settingsManager.setHud(VkBasaltSettings{}.hud);
             settingsManager.setHudItems(VkBasaltSettings{}.hudItems);
@@ -330,31 +334,25 @@ namespace vkBasalt
 
         ui::endPanel();
 
-        ui::nextColumn();
+        ui::groupGap();
         ui::sectionLabel("Effects");
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
         ui::beginPanel();
-        const float effectsColumn = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
         ui::panelRow();
         ui::label("Effect limit");
-        ImGui::SetItemTooltip("The most effects the chain can hold; applies at the next rebuild.\nAn effect past it is left out and marked, and adding one past it is refused.");
-        ui::atColumn(effectsColumn);
+        const double bytesPerPixel = reshadeColorBitDepth(convertToUNORM(currentFormat)) == 16 ? 8.0 : 4.0;
+        const double bytesPerSlot  = static_cast<double>(currentImageCount) * currentWidth * currentHeight * bytesPerPixel;
+        const int    fullChainMB   = static_cast<int>(settingsManager.getMaxEffects() * bytesPerSlot / (1024.0 * 1024.0));
+        ImGui::SetItemTooltip("The most effects the chain can hold; applies at the next rebuild.\nAn effect past it is left out and marked, and adding one past it is refused.\n"
+                              "A full chain takes about %d MB at %ux%u: one image per effect and swapchain image, and ReShade effects' own textures on top.",
+                              fullChainMB, currentWidth, currentHeight);
+        ui::alignRight(2.0f * ui::px(ui::Size::control) + ui::px(52.0f) + 2.0f * ImGui::GetStyle().ItemSpacing.x);
         int maxEffectsVal = settingsManager.getMaxEffects();
         if (ui::intField("##maxEffects", &maxEffectsVal, MAX_EFFECTS_RANGE.lowest, MAX_EFFECTS_RANGE.highest))
         {
             settingsManager.setMaxEffects(maxEffectsVal);
             saveOverlaySettings();
         }
-        const double bytesPerPixel = reshadeColorBitDepth(convertToUNORM(currentFormat)) == 16 ? 8.0 : 4.0;
-        const double bytesPerSlot  = static_cast<double>(currentImageCount) * currentWidth * currentHeight * bytesPerPixel;
-        const int    fullChainMB   = static_cast<int>(maxEffectsVal * bytesPerSlot / (1024.0 * 1024.0));
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        ImGui::PushFont(nullptr, FontSize::small);
-        ImGui::TextColored(palette.muted, "~%d MB at %ux%u", fullChainMB, currentWidth, currentHeight);
-        ImGui::PopFont();
-        ImGui::SetItemTooltip("With the chain full, each effect holds one output image per swapchain image.\nReShade effects' own textures come on top.");
-        if (defaultMark("Effect limit", maxEffectsVal != VkBasaltSettings{}.maxEffects, std::to_string(VkBasaltSettings{}.maxEffects), palette))
+        if (ui::resetMark("Effect limit", maxEffectsVal != VkBasaltSettings{}.maxEffects, std::to_string(VkBasaltSettings{}.maxEffects)))
         {
             settingsManager.setMaxEffects(VkBasaltSettings{}.maxEffects);
             saveOverlaySettings();
@@ -362,35 +360,30 @@ namespace vkBasalt
 
         ui::panelRow();
         bool autoApply = settingsManager.getAutoApply();
-        if (ui::checkbox("Apply automatically", &autoApply))
+        if (ui::toggle("Apply automatically", &autoApply))
         {
             settingsManager.setAutoApply(autoApply);
             saveOverlaySettings();
         }
         ImGui::SetItemTooltip("An effect change rebuilds shortly after it, open or closed. Off: changes wait for Apply.");
-        if (defaultMark("Apply automatically", autoApply != VkBasaltSettings{}.autoApply, VkBasaltSettings{}.autoApply ? "on" : "off", palette))
+        if (ui::resetMark("Apply automatically", autoApply != VkBasaltSettings{}.autoApply, VkBasaltSettings{}.autoApply ? "on" : "off"))
         {
             settingsManager.setAutoApply(VkBasaltSettings{}.autoApply);
             saveOverlaySettings();
         }
 
-        ui::panelRow();
         ImGui::BeginDisabled(!autoApply);
-        ui::label("Rebuild after");
-        ImGui::SetItemTooltip("How long after the last change the rebuild starts");
-        ui::atColumn(effectsColumn);
-        ImGui::SetNextItemWidth(ui::px(180.0f));
-        int delay = settingsManager.getAutoApplyDelayMs();
+        int               delay      = settingsManager.getAutoApplyDelayMs();
+        const std::string delayShown = std::to_string(delay) + " ms";
+        ui::sliderRowBegin("Rebuild after", delayShown.c_str());
         if (ui::sliderInt("##autoApplyDelay", &delay, AUTO_APPLY_DELAY_MS_RANGE.lowest, AUTO_APPLY_DELAY_MS_RANGE.highest, ImGuiSliderFlags_AlwaysClamp))
             settingsManager.setAutoApplyDelayMs(delay);
         if (ImGui::IsItemDeactivatedAfterEdit())
             saveOverlaySettings();
         ImGui::SetItemTooltip("How long after the last change the rebuild starts");
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(palette.secondary, "%d ms", delay);
+        ui::sliderRowEnd(delayShown.c_str());
         ImGui::EndDisabled();
-        if (defaultMark("Rebuild after", delay != VkBasaltSettings{}.autoApplyDelayMs, std::to_string(VkBasaltSettings{}.autoApplyDelayMs) + " ms", palette))
+        if (ui::resetMark("Rebuild after", delay != VkBasaltSettings{}.autoApplyDelayMs, std::to_string(VkBasaltSettings{}.autoApplyDelayMs) + " ms"))
         {
             settingsManager.setAutoApplyDelayMs(VkBasaltSettings{}.autoApplyDelayMs);
             saveOverlaySettings();
@@ -398,14 +391,14 @@ namespace vkBasalt
 
         ui::panelRow();
         bool liveReshadeUniforms = settingsManager.getLiveReshadeUniforms();
-        if (ui::checkbox("Instant ReShade sliders", &liveReshadeUniforms))
+        if (ui::toggle("Instant ReShade sliders", &liveReshadeUniforms))
         {
             settingsManager.setLiveReshadeUniforms(liveReshadeUniforms);
             saveOverlaySettings();
             applyRequested = true;
         }
         ImGui::SetItemTooltip("ReShade values change without a rebuild; built-in effects still rebuild.\nChanging this reloads the active effects.");
-        if (defaultMark("Instant ReShade sliders", liveReshadeUniforms != VkBasaltSettings{}.liveReshadeUniforms, VkBasaltSettings{}.liveReshadeUniforms ? "on" : "off", palette))
+        if (ui::resetMark("Instant ReShade sliders", liveReshadeUniforms != VkBasaltSettings{}.liveReshadeUniforms, VkBasaltSettings{}.liveReshadeUniforms ? "on" : "off"))
         {
             settingsManager.setLiveReshadeUniforms(VkBasaltSettings{}.liveReshadeUniforms);
             saveOverlaySettings();
@@ -414,13 +407,13 @@ namespace vkBasalt
 
         ui::panelRow();
         bool enableOnLaunch = settingsManager.getEnableOnLaunch();
-        if (ui::checkbox("Effects on at launch", &enableOnLaunch))
+        if (ui::toggle("Effects on at launch", &enableOnLaunch))
         {
             settingsManager.setEnableOnLaunch(enableOnLaunch);
             saveOverlaySettings();
         }
         ImGui::SetItemTooltip("Off: effects start off and are turned on with the effects switch");
-        if (defaultMark("Effects on at launch", enableOnLaunch != VkBasaltSettings{}.enableOnLaunch, VkBasaltSettings{}.enableOnLaunch ? "on" : "off", palette))
+        if (ui::resetMark("Effects on at launch", enableOnLaunch != VkBasaltSettings{}.enableOnLaunch, VkBasaltSettings{}.enableOnLaunch ? "on" : "off"))
         {
             settingsManager.setEnableOnLaunch(VkBasaltSettings{}.enableOnLaunch);
             saveOverlaySettings();
@@ -431,7 +424,7 @@ namespace vkBasalt
         const bool safeAntiCheat = settingsManager.getSafeAntiCheat();
         const bool running       = depthCaptureRunning.load(std::memory_order_relaxed);
         ImGui::BeginDisabled(safeAntiCheat);
-        if (ui::checkbox("Depth capture", &depthCapture))
+        if (ui::toggle("Depth capture", &depthCapture))
         {
             settingsManager.setDepthCapture(depthCapture);
             saveOverlaySettings();
@@ -441,22 +434,17 @@ namespace vkBasalt
             ImGui::SetItemTooltip("%s", depthCaptureStatus(depthCapture, safeAntiCheat, running).c_str());
         else
             ImGui::SetItemTooltip("For effects that read depth; most do not need it. Read when the game starts.\n%s", depthCaptureStatus(depthCapture, safeAntiCheat, running).c_str());
-        if (safeAntiCheat)
-        {
-            ImGui::SameLine();
-            ui::badge({Tone::Muted, Icon::Shield, "off while Safe Anti-Cheat is on for this game"}, nullptr, true);
-        }
-        else
-            ui::nextLaunch("Depth capture", depthCapture != running);
-        if (defaultMark("Depth capture", depthCapture != VkBasaltSettings{}.depthCapture, VkBasaltSettings{}.depthCapture ? "on" : "off", palette))
+        if (!safeAntiCheat)
+            ui::nextLaunchAtRight("Depth capture", depthCapture != running);
+        if (ui::resetMark("Depth capture", depthCapture != VkBasaltSettings{}.depthCapture, VkBasaltSettings{}.depthCapture ? "on" : "off"))
         {
             settingsManager.setDepthCapture(VkBasaltSettings{}.depthCapture);
             saveOverlaySettings();
         }
         ui::endPanel();
-        ImGui::EndTable();
+        ui::endScrollArea();
         ui::footer();
-        ui::note("Saved for every game");
+        ui::footerNote("Saved for every game");
     }
 
 }

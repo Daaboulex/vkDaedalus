@@ -57,7 +57,7 @@ namespace vkBasalt
         const std::string& getReloadKey() const { return settings.reloadKey; }
         const std::string& getOverlayKey() const { return settings.overlayKey; }
         const std::string& getPreviewKey() const { return settings.previewKey; }
-        int                getOverlayBackdropPercent() const { return settings.overlayBackdropPercent; }
+        int                getOverlayOpacityPercent() const { return settings.overlayOpacityPercent; }
         int                getOverlaySizePercent() const { return settings.overlaySizePercent; }
         bool getEnableOnLaunch() const { return settings.enableOnLaunch; }
         bool getDepthCapture() const { return settings.depthCapture && !safeAntiCheat; }
@@ -69,6 +69,7 @@ namespace vkBasalt
         bool getHud() const { return settings.hud; }
         const std::string& getHudItems() const { return settings.hudItems; }
         const std::string& getPalette() const { return settings.palette; }
+        const std::string& getAccent() const { return settings.accent; }
         const std::string& getLogLevel() const { return settings.logLevel; }
         bool getSafeAntiCheat() const { return safeAntiCheat; }
 
@@ -78,7 +79,7 @@ namespace vkBasalt
         void setReloadKey(const std::string& value) { settings.reloadKey = value; }
         void setOverlayKey(const std::string& value) { settings.overlayKey = value; }
         void setPreviewKey(const std::string& value) { settings.previewKey = value; }
-        void setOverlayBackdropPercent(int value) { settings.overlayBackdropPercent = value; }
+        void setOverlayOpacityPercent(int value) { settings.overlayOpacityPercent = value; }
         void setOverlaySizePercent(int value) { settings.overlaySizePercent = value; }
         void setEnableOnLaunch(bool value) { settings.enableOnLaunch = value; }
         void setDepthCapture(bool value) { settings.depthCapture = value; }
@@ -90,6 +91,7 @@ namespace vkBasalt
         void setHud(bool value) { settings.hud = value; }
         void setHudItems(const std::string& value) { settings.hudItems = value; }
         void setPalette(const std::string& value) { settings.palette = value; }
+        void setAccent(const std::string& value) { settings.accent = value; }
         void setLogLevel(const std::string& value) { settings.logLevel = value; }
         void setSafeAntiCheat(bool value) { safeAntiCheat = value || !getSafeAntiCheatLock().empty(); }
         void setSafeAntiCheatLock(std::shared_future<std::string> reason) { safeAntiCheatLock = std::move(reason); }

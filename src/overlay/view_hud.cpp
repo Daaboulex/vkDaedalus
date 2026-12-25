@@ -21,7 +21,7 @@ namespace vkBasalt
     {
         ImGuiIO&          io     = ImGui::GetIO();
         const float       s      = frameScale(io.DisplaySize.x, io.DisplaySize.y, desktopScale().scale);
-        applyFrameScale(s);
+        applyLook(s);
         ui::beginFrame(fonts);
         const OverlayPalette&         palette    = activePalette();
         const std::vector<HudItem>    items      = *hudItemsFrom(settingsManager.getHudItems());

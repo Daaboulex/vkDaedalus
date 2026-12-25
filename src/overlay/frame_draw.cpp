@@ -6,6 +6,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <string>
+#include <utility>
 
 #include "overlay/ui_map.hpp"
 
@@ -153,34 +154,42 @@ namespace vkBasalt
                 pen.arc(12, 12, 8, 0.0f, 315.0f);
                 pen.lines({{20, 4}, {20, 9}, {15, 9}});
                 break;
+            case Icon::Undo:
+                pen.lines({{9, 14}, {4, 9}, {9, 4}});
+                pen.line(4, 9, 14.5f, 9);
+                pen.arc(14.5f, 14.5f, 5.5f, -90.0f, 90.0f);
+                pen.line(14.5f, 20, 11, 20);
+                break;
             case Icon::Pause:
                 pen.rect(6, 5, 4, 14, 1), pen.rect(14, 5, 4, 14, 1);
                 break;
         }
     }
 
-    void drawWing(ImDrawList* list, ImVec2 at, float height, ImU32 ink, ImU32 cut)
+    void drawWing(ImDrawList* list, ImVec2 at, float side, const OverlayPalette& palette, bool warns)
     {
-        const float  unit   = height / 19.0f;
-        const ImVec2 origin = ImVec2(at.x + 2.0f * unit, at.y + 17.0f * unit);
-        const auto   p      = [&](float x, float y) { return ImVec2(origin.x + x * unit, origin.y + y * unit); };
-        const float  base   = 1.4f;
-        for (int i = 0; i < 6; i++)
+        struct Feather
         {
-            const float angle  = (8.0f + static_cast<float>(i) * 13.5f) * degrees;
-            const float length = 6.0f + static_cast<float>(i) * 1.7f;
-            const float dx     = std::cos(angle);
-            const float dy     = -std::sin(angle);
-            const float bend   = 0.06f * length;
-            const float x0 = base * dx, y0 = base * dy;
-            const float x1 = (base + length) * dx, y1 = (base + length) * dy;
-            list->PathLineTo(p(x0, y0));
-            list->PathBezierQuadraticCurveTo(p((x0 + x1) / 2 + std::sin(angle) * bend, (y0 + y1) / 2 + std::cos(angle) * bend), p(x1, y1));
-            list->PathStroke(ink, std::max(1.0f, 1.15f * unit));
+            ImVec2 above;
+            ImVec2 tip;
+            ImVec2 below;
+        };
+        const ImVec4 ink   = warns ? palette.warn : palette.accent;
+        const float  unit  = side / 48.0f;
+        const auto   p     = [&](const ImVec2& point) { return ImVec2(at.x + point.x * unit, at.y + point.y * unit); };
+        const ImVec2 quill = ImVec2(5.0f, 43.0f);
+        const std::pair<Feather, ImVec4> feathers[] = {
+            {{{22.0f, 31.0f}, {38.0f, 33.0f}, {26.0f, 43.0f}}, ui::mix(ink, palette.bar, 0.55f)},
+            {{{19.0f, 22.0f}, {43.0f, 20.0f}, {29.0f, 36.0f}}, ui::mix(ink, palette.bar, 0.25f)},
+            {{{11.0f, 14.0f}, {44.0f, 5.0f}, {31.0f, 27.0f}}, ink},
+        };
+        for (const auto& [feather, colour] : feathers)
+        {
+            list->PathLineTo(p(quill));
+            list->PathBezierQuadraticCurveTo(p(feather.above), p(feather.tip));
+            list->PathBezierQuadraticCurveTo(p(feather.below), p(quill));
+            list->PathFillConvex(ImGui::GetColorU32(colour));
         }
-        list->PathArcTo(p(0, 0), 5.2f * unit, -82.0f * degrees, -2.0f * degrees);
-        list->PathStroke(cut, std::max(1.0f, 0.34f * unit));
-        list->AddCircleFilled(p(0, 0), 1.8f * unit, ink);
     }
 
     ImVec2 keyCapSize(ImFont* font, float fontSize, const char* key)
@@ -192,38 +201,8 @@ namespace vkBasalt
     void drawKeyCap(ImDrawList* list, ImFont* font, float fontSize, ImVec2 at, const char* key, const OverlayPalette& palette)
     {
         const ImVec2 size = keyCapSize(font, fontSize, key);
-        list->AddRect(at, ImVec2(at.x + size.x, at.y + size.y), ImGui::GetColorU32(hexColour(0x3A424C)), fontSize * 0.3f);
+        list->AddRect(at, ImVec2(at.x + size.x, at.y + size.y), ImGui::GetColorU32(palette.chipEdge), fontSize * 0.3f);
         list->AddText(font, fontSize, ImVec2(at.x + fontSize * 0.45f, at.y + fontSize * 0.15f), ImGui::GetColorU32(palette.secondary), key);
-    }
-
-    bool defaultMark(const char* what, bool changed, const std::string& defaultShown, const OverlayPalette& palette)
-    {
-        const float scale = ImGui::GetStyle().FontScaleMain;
-        const float size  = defaultMarkSize * scale;
-        ui::alignRight(size);
-        const ImVec2      at = ImGui::GetCursorScreenPos();
-        const ImVec2      box(size, ImGui::GetFrameHeight());
-        const ImRect      area(at, ImVec2(at.x + box.x, at.y + box.y));
-        const std::string name = std::string(what) + " default mark";
-        const ImGuiID     id   = ImGui::GetID(name.c_str());
-        ImGui::ItemSize(box);
-        UiMap::nameNextItem(name.c_str());
-        if (!ImGui::ItemAdd(area, id, nullptr, ImGuiItemFlags_NoNav))
-            return false;
-        UiMap::markChecked(id, changed);
-        bool       hovered = false;
-        bool       held    = false;
-        const bool pressed = ImGui::ButtonBehavior(area, id, &hovered, &held);
-        const ImVec2 centre(at.x + size * 0.5f, at.y + box.y * 0.5f);
-        if (changed)
-            ImGui::GetWindowDrawList()->AddCircleFilled(centre, size * 0.28f, ImGui::GetColorU32(hovered ? palette.bright : palette.accent));
-        else
-            ImGui::GetWindowDrawList()->AddCircle(centre, size * 0.28f, ImGui::GetColorU32(palette.faint), 0, scale);
-        if (changed)
-            ImGui::SetItemTooltip("Changed: the default is %s. Click to set it back.", defaultShown.c_str());
-        else
-            ImGui::SetItemTooltip("The default");
-        return changed && pressed;
     }
 
     TileState hitArea(const char* label, const LayoutRect& rect, bool enabled)

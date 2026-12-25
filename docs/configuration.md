@@ -5,7 +5,7 @@ vkDaedalus keeps its files in `~/.config/vkdaedalus/`, made at the first start:
 | File | Written by | Holds |
 |---|---|---|
 | `vkdaedalus.conf` | you | effects and their settings for every program; until you write one, the installed default `share/vkdaedalus/vkdaedalus.conf` is read; the overlay never rewrites it |
-| `settings.conf` | the overlay | the keys, the effect limit, auto-apply and the other options of the Settings card |
+| `settings.conf` | the overlay | the keys, the effect limit, auto-apply and the other options of the Settings page |
 | `profiles/<name>.conf` | the overlay; the application makes, renames, deletes and imports one | a profile any game can run; `default` is the one a game runs until it picks another |
 | `configs/<program>.conf` | the overlay | a program's own settings: Safe Anti-Cheat |
 | `configs/.active_profiles` | the overlay and the application | which profile each program runs, one `program=profile` per line |
@@ -25,8 +25,15 @@ Deleting it loses nothing but that note.
 
 ## settings.conf
 
-Each row of the Settings card ends in a mark: a ring for the default, a filled dot for a value you
-changed. The dot's tooltip names the default, and a click on it sets the default back.
+Behind the name of a setting that differs from its default stands an arrow. Its tooltip names the
+default, and a click on it sets the default back.
+
+- `palette` is the colour scheme. `breeze`, the default, is Breeze dark in purple. `desktop` takes the
+  colours KDE Plasma uses; where there are none, or they are too light, it draws dark Breeze, with the
+  desktop's accent where there is one.
+- `accent` is a colour over any scheme, as six hexadecimal digits such as `2ecc71`; a `#` starts a
+  comment. Without the line the scheme keeps its own. A colour that would not read on the panel is
+  lightened or darkened until it does.
 
 ## Profiles
 

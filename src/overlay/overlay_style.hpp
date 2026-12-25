@@ -1,51 +1,27 @@
 #ifndef OVERLAY_STYLE_HPP_INCLUDED
 #define OVERLAY_STYLE_HPP_INCLUDED
 
-#include <cstdint>
-
-#include <string_view>
+#include <optional>
+#include <string>
 
 #include "imgui.h"
 
+#include "overlay/palette.hpp"
+
 namespace vkBasalt
 {
-    constexpr ImVec4 hexColour(uint32_t rgb, float alpha = 1.0f)
-    {
-        return ImVec4(static_cast<float>((rgb >> 16) & 0xFF) / 255.0f, static_cast<float>((rgb >> 8) & 0xFF) / 255.0f,
-                      static_cast<float>(rgb & 0xFF) / 255.0f, alpha);
-    }
-
-    struct OverlayPalette
-    {
-        ImVec4 accent;
-        ImVec4 strong;
-        ImVec4 onStrong;
-        ImVec4 panel;
-        ImVec4 raised;
-        ImVec4 row;
-        ImVec4 control;
-        ImVec4 bar;
-        ImVec4 tint;
-        ImVec4 warn;
-        ImVec4 ok;
-        ImVec4 bad;
-        ImVec4 info;
-        ImVec4 text      = hexColour(0xE9ECEF);
-        ImVec4 bright    = hexColour(0xFFFFFF);
-        ImVec4 secondary = hexColour(0xC9D0D7);
-        ImVec4 muted     = hexColour(0xA3ACB6);
-        ImVec4 faint     = hexColour(0x919AA6);
-        ImVec4 disabled  = hexColour(0x6B7480);
-        ImVec4 line      = hexColour(0x20262E);
-        ImVec4 edge      = hexColour(0x343C46);
-        ImVec4 chipEdge  = hexColour(0x3A424C);
-        ImVec4 well      = hexColour(0x0C0F13);
-        ImVec4 hairline  = hexColour(0xFFFFFF, 0.06f);
-    };
-
-    const OverlayPalette& overlayPalette(std::string_view word);
     const OverlayPalette& activePalette();
-    void                  useOverlayPalette(std::string_view word);
+
+    class OverlayColours
+    {
+    public:
+        bool follow(const std::string& wantedScheme, const std::string& wantedAccent);
+
+    private:
+        std::string                   scheme;
+        std::string                   accent;
+        std::optional<DesktopColours> desktop;
+    };
 
     struct FontSize
     {

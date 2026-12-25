@@ -93,7 +93,7 @@ namespace vkBasalt
     {
         ImGuiIO&          io     = ImGui::GetIO();
         const float       s      = frameScale(io.DisplaySize.x, io.DisplaySize.y, desktopScale().scale);
-        applyFrameScale(s);
+        applyLook(s);
         ui::beginFrame(fonts);
         const OverlayPalette& palette = activePalette();
 
@@ -122,12 +122,11 @@ namespace vkBasalt
         const ImVec2 squareAt(at.x + ui::Size::groupGap * s, at.y + (size.y - square) * 0.5f);
         const ImVec4 tint       = ui::mix(palette.panel, ink, 0.18f);
         list->AddRectFilled(squareAt, ImVec2(squareAt.x + square, squareAt.y + square), ImGui::GetColorU32(tint), radius);
-        const float wingHeight = 26.0f * s;
-        drawWing(list, ImVec2(squareAt.x + (square - wingHeight * 0.7f) * 0.5f, squareAt.y + (square - wingHeight) * 0.5f), wingHeight, ImGui::GetColorU32(ink),
-                 ImGui::GetColorU32(tint));
+        const float wing = 28.0f * s;
+        drawWing(list, ImVec2(squareAt.x + (square - wing) * 0.5f, squareAt.y + (square - wing) * 0.5f), wing, palette, problem);
         const float textLeft = squareAt.x + square + ui::Size::gap * 1.5f * s;
-        list->AddText(fonts.bold, FontSize::body * s, ImVec2(textLeft, at.y + 12.0f * s), ImGui::GetColorU32(palette.text), title);
-        list->AddText(fonts.body, FontSize::small * s, ImVec2(textLeft, at.y + 35.0f * s), ImGui::GetColorU32(problem ? palette.warn : palette.muted),
+        list->AddText(fonts.bold, FontSize::body * s, ImVec2(textLeft, at.y + 10.0f * s), ImGui::GetColorU32(palette.text), title);
+        list->AddText(fonts.body, FontSize::small * s, ImVec2(textLeft, at.y + 31.0f * s), ImGui::GetColorU32(problem ? palette.warn : palette.muted),
                       line.c_str());
 
         const std::string key   = settingsManager.getOverlayKey();

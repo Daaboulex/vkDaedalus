@@ -15,7 +15,7 @@ cache keyed by the running build, so a new build compiles once and never reads a
 The overlay reads the mouse and keys through its own X11 connection or its own Wayland event queue.
 It reads the mouse only while it is open or a running effect reads the mouse, and takes typed keys
 only while it is open. Closed, it draws only the HUD and the launch notice when they are on, and each
-card computes its figures only while it is the card shown.
+page computes its figures only while it is the page shown.
 While it is open, the input hook that `vkdaedalus-run` preloads drops the game's keys, buttons and
 motion: in libxcb's event reads on X11 and in the game's own Wayland listeners. On X11 a game that
 asks where the pointer is (XQueryPointer, which Wine's GetCursorPos uses) is told it has not moved, and
@@ -58,7 +58,7 @@ the profile's layer in `VKDAEDALUS_RUN_FRAME_GENERATION_LAYER` and sets that lay
 asks for effects after frame generation, so exactly one order layer is on. It keeps the other layer out with its
 `DISABLE_` variable and enables MAKO with `ENABLE_MAKO=1`. A game started with `ENABLE_VKDAEDALUS=1` alone reads no
 order layer and loads no present counter, so the loader places the layers in the order it finds their files. The
-Performance card's Order line
+Performance page's Order line
 shows the order this run got, read from the layers below vkDaedalus.
 
 ## A second GPU

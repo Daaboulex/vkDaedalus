@@ -1,23 +1,23 @@
 # Frame generation
 
 Frame generation comes from [lsfg-vk](https://lsfg-vk.dev) or [MAKO](https://github.com/eugeniosegala/MAKO). Each
-stays its own layer and is not changed. The Frame generation card edits the layer's own file, the one the layer and
+stays its own layer and is not changed. The Frame generation page edits the layer's own file, the one the layer and
 its own settings programs read and write (`lsfg-vk-ui` for lsfg-vk; MAKO's Qt app, `mako-cli` and its Decky plugin for
 MAKO), found by the layer's own rules.
 
 ## Pick the layer
 
-The card's Layer choice has three entries, and each vkDaedalus profile runs one of them:
+The page's Layer choice has three entries, and each vkDaedalus profile runs one of them:
 
 - lsfg-vk, which needs `lsfg-vk.dll`.
 - MAKO LSFG, which is MAKO running Lossless Scaling's model and needs `Lossless.dll`.
 - MAKO FG, which is MAKO running its own model and needs no DLL.
 
 An entry whose layer or model is missing is greyed with that reason. One whose DLL alone is missing is marked with the
-reason and stays selectable, so its card can look for the DLL again. The layer is kept in the vkDaedalus profile
+reason and stays selectable, so its page can look for the DLL again. The layer is kept in the vkDaedalus profile
 and MAKO's model in MAKO's profile. `vkdaedalus-run` loads the profile's layer alone and keeps the other out of the
 game, and MAKO picks its model when the game starts, so every change of the choice applies from the next launch. When
-MAKO cannot start Lossless Scaling's model it runs MAKO FG in its place for that run, which the card marks on MAKO LSFG.
+MAKO cannot start Lossless Scaling's model it runs MAKO FG in its place for that run, which the page marks on MAKO LSFG.
 
 A profile that names no layer runs lsfg-vk when both are installed and the one installed when only one is, so nothing
 changes for anyone until they pick MAKO: launch options that set `ENABLE_MAKO=1` without `DISABLE_MAKO` keep getting
@@ -28,10 +28,10 @@ MAKO. A layer the profile names always wins.
 1. Install the layer: lsfg-vk 2 ([lsfg-vk.dev](https://lsfg-vk.dev)), with Lossless Scaling in Steam on its lsfg-vk
    branch (Properties, Betas), which ships `lsfg-vk.dll`; or MAKO from its releases.
 2. Start the game with `vkdaedalus-run %command%`.
-3. Open the Frame generation card, pick the layer and switch it on.
+3. Open the Frame generation page, pick the layer and switch it on.
 4. Set the multiplier, or for MAKO Adaptive and its target.
 
-The card says first whether the layer is installed where the game's Vulkan loader looks, whether the DLL it needs was
+The page says first whether the layer is installed where the game's Vulkan loader looks, whether the DLL it needs was
 found and whether the layer runs in this game. It also shows this run's order: the game, the effects with the GPUs
 they run on, frame generation, MAKO's scaling and the display.
 
@@ -39,7 +39,7 @@ they run on, frame generation, MAKO's scaling and the display.
 writes the one it finds into the layer's file. No game gets lsfg-vk switched on while `lsfg-vk.dll` is missing, since
 lsfg-vk would then fail the game's swapchain. MAKO needs `Lossless.dll` only for MAKO LSFG and the LS1 scaling methods.
 
-The card's Live, Pacing, Output and Next launch groups belong to the vkDaedalus profile the game runs; its lsfg-vk or
+The page's Live, Pacing, Output and Next launch groups belong to the vkDaedalus profile the game runs; its lsfg-vk or
 MAKO group is the layer's own and the same for every game.
 
 ## What changes when
@@ -49,7 +49,7 @@ MAKO group is the layer's own and the same for every game.
 | lsfg-vk | multiplier, flow scale, performance mode, colour space, transfer function | | vsync, the swapchain image count, half precision, the DLL path, a profile switch |
 | MAKO | On, the multiplier, Adaptive and its target, flow scale, MAKO FG mode, performance mode, the pacing group, HDR quality, the scaling method and sharpness, a profile switch | the scaling factor, supersampling | Ready at start, the choice between MAKO LSFG and MAKO FG, Ultra performance, Scaling on, Keep swapchain image count, Mailbox compatibility, MAKO's GPU, half precision, `Lossless.dll` |
 
-The card greys a row MAKO ignores in this run, such as one Ultra performance overrides or one that works only under
+The page greys a row MAKO ignores in this run, such as one Ultra performance overrides or one that works only under
 gamescope, with MAKO's reason.
 
 lsfg-vk reads a live change and has the game rebuild its swapchain. Off sets the multiplier to 1, which passes frames
@@ -61,17 +61,17 @@ when the game started, since MAKO sets up frame generation only then. The `Inser
 lsfg-vk joins a game, and MAKO sets up frame generation in it, only if the layer's file holds a profile for the game
 when the game starts. `vkdaedalus-run` lists the game in its profile's lsfg-vk profile at multiplier 1, or in its MAKO
 profile with frame generation off, before the start, so the first switch needs no relaunch. A game started without it gets lsfg-vk from the launch after the one where it was
-first switched on, and never MAKO: MAKO loads only with `ENABLE_MAKO=1`, which `vkdaedalus-run` sets, and the card says so.
+first switched on, and never MAKO: MAKO loads only with `ENABLE_MAKO=1`, which `vkdaedalus-run` sets, and the page says so.
 
 ## Per profile
 
 Frame generation belongs to a vkDaedalus profile. Its settings sit in the layer's profile `vkdaedalus <profile>`, whose
 list names every game that runs the vkDaedalus profile. The list follows when a game picks, renames or loses a profile.
-A game that one of your own lsfg-vk or MAKO profiles matches keeps your profile. The card changes only the values that
+A game that one of your own lsfg-vk or MAKO profiles matches keeps your profile. The page changes only the values that
 change and keeps every other byte of the file, comments and other profiles included; MAKO's Qt app and Decky plugin
 rewrite the whole file and drop comments and keys they do not know, so either can follow the other. A file or a value the layer
-would refuse is left alone, with the layer's reason on the card, and an edit made in the layer's own programs shows on
-the card within half a second.
+would refuse is left alone, with the layer's reason on the page, and an edit made in the layer's own programs shows on
+the page within half a second.
 
 A new lsfg-vk profile takes the colour space of the swapchain of the game that switches it on, which games sharing it
 then share.
@@ -80,28 +80,28 @@ then share.
 
 MAKO can keep two sets of a profile's settings and runs the one for the power source it reads: plugged in when any
 mains, USB or wireless supply is online, on battery when a battery is there and nothing charges, and the profile's own
-values until it can tell. A dock alone changes nothing, and a laptop is on battery when unplugged. The card names
+values until it can tell. A dock alone changes nothing, and a laptop is on battery when unplugged. The page names
 the sets by that, edits the set MAKO uses now unless another tab is picked, and shows the tabs on a machine with a
 battery or for a profile that already holds both sets. "Separate settings on battery" makes both sets from the
-profile's values, since MAKO needs both, and removing it folds them back. The On switches, the `Insert` key, the tiles
-and the notices always act on and show the set MAKO uses now; a tab picks only what the card's settings edit.
+profile's values, since MAKO needs both, and removing it folds them back. The On switches, the `Insert` key, the rail
+and the notices always act on and show the set MAKO uses now; a tab picks only what the page's settings edit.
 
 ## Scaling
 
 MAKO also scales. In a window the game draws at the window's size divided by the factor, which MAKO rounds down to an
 even number, and MAKO scales each frame up to the window. Under gamescope the game keeps its size and MAKO presents it
 larger, up to gamescope's output, which is the only place Supersampling does anything: everywhere else the window's size
-is fixed. The card shows under Factor the size the factor gives on this swapchain. The Scaling card appears for a
+is fixed. The page shows under Factor the size the factor gives on this swapchain. The Scaling page appears for a
 profile that runs MAKO, since scaling runs inside MAKO's own layer.
 
 Scaling switched on is not always scaling: MAKO scales nothing at factor 1, or when the game asks for the window's full
 size. MAKO writes what it does for each swapchain into a status file in `runtime-state` beside its own file, and the
-card, its tile and the run's order read the game's own one. They call scaling on only when MAKO reports it active, with
+page, its rail entry and the run's order read the game's own one. They call scaling on only when MAKO reports it active, with
 the size the game draws at and the size MAKO presents. When MAKO reports it inactive they give MAKO's reason on the On
 switch, and while MAKO has written no such file they say that there is no status file. Where MAKO could not start on
-a swapchain it shows the game's own frames and writes that into the file, and the cards say so with MAKO's error.
+a swapchain it shows the game's own frames and writes that into the file, and the pages say so with MAKO's error.
 
-The same file says whether MAKO's frame generation is active, so the card and its tile call it paused while MAKO
+The same file says whether MAKO's frame generation is active, so the page and its rail entry call it paused while MAKO
 reports it inactive, with MAKO's reason when it wrote one.
 
 ## Effects before or after frame generation
@@ -113,12 +113,12 @@ The order of the layers is fixed when a game starts, so you choose it per profil
 - Effects after frame generation: effects run on every frame shown, so an effect that the layer's motion estimation
   would warp, like a CRT filter, looks right, at the multiplier times the cost.
 
-Tick "Effects after frame generation" on the card. A game started through `vkdaedalus-run` picks it up at its next
+Tick "Effects after frame generation" on the page. A game started through `vkdaedalus-run` picks it up at its next
 launch. [How it works](how-it-works.md#the-order-around-frame-generation) explains the order layers behind it.
 
 ## Which GPU
 
-lsfg-vk and MAKO FG generate frames on the GPU the game renders on, and the card's GPU row names that GPU. lsfg-vk 2
+lsfg-vk and MAKO FG generate frames on the GPU the game renders on, and the page's GPU row names that GPU. lsfg-vk 2
 has no GPU setting: it hands each frame to its own device as memory only the same GPU can import. lsfg-vk 2's
 command-line tool takes a GPU for its benchmark and debug commands, which the layer in a game never reads.
 

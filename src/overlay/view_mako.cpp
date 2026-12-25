@@ -20,7 +20,6 @@
 #include "logical_device.hpp"
 #include "overlay/frame_draw.hpp"
 #include "overlay/frame_generation_rows.hpp"
-#include "overlay/ui_map.hpp"
 #include "overlay/widgets.hpp"
 
 #include "imgui.h"
@@ -51,14 +50,7 @@ namespace vkBasalt
 
         void caption(const char* text, const std::string& tag, const char* tip)
         {
-            ui::sectionLabel(text);
-            ImGui::SetItemTooltip("%s", tip);
-            ImGui::SameLine();
-            ImGui::PushFont(nullptr, FontSize::label);
-            ImGui::TextColored(activePalette().faint, "%s", tag.c_str());
-            ImGui::PopFont();
-            ImGui::SetItemTooltip("%s", tip);
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
+            ui::sectionLabel(text, tag.c_str(), tip);
         }
     }
 
@@ -91,6 +83,8 @@ namespace vkBasalt
         }
         if (!makoRead || (!makoFilePoll.due(clock) && !now))
             return;
+        if (makoDll && !makoDll->found)
+            makoDll.reset();
         const std::string                                    path    = makoConfigPath();
         const std::optional<std::filesystem::file_time_type> written = writeTimeOf(path);
         if (!now && written == makoFileTime)
@@ -345,7 +339,6 @@ namespace vkBasalt
         const std::string     shown   = inUse ? inUse->name : frameGenerationProfileNameOf(activeProfileName);
         if (makoLayerLoaded() && makoProfileHere && *makoProfileHere != shown)
             ui::noteBox(("Running " + *makoProfileHere + "; " + shown + " from the next launch").c_str(), palette.warn);
-        ui::divider();
         if (flipped)
         {
             ui::endScrollArea();
@@ -359,10 +352,7 @@ namespace vkBasalt
                 ui::errorText(("Not changed: " + makoProblem).c_str());
             ui::endScrollArea();
             ui::footer();
-            if (activeProfileName.empty())
-                ui::note("Off");
-            else
-                ui::notef("Off for profile %s", activeProfileName.c_str());
+            ui::footerNote(activeProfileName.empty() ? "Off" : "Off for profile " + activeProfileName);
             return;
         }
 
@@ -376,7 +366,6 @@ namespace vkBasalt
         const bool                recovery = set.dynamicCadenceRecovery;
         const auto                pending  = [&](const char* label) { return std::find(waiting.begin(), waiting.end(), std::string(label)) != waiting.end(); };
         const auto                slide    = [&](const char* label, const char* id, auto& value, auto lowest, auto highest, const std::string& valueText, const char* tip) {
-            ui::panelRow();
             ui::sliderRowBegin(label, valueText.c_str());
             if constexpr (std::is_floating_point_v<std::remove_reference_t<decltype(value)>>)
             {
@@ -397,7 +386,7 @@ namespace vkBasalt
         };
         const auto flag = [&](const char* label, bool& value, const char* tip, bool nextLaunch) {
             ui::panelRow();
-            changed = ui::checkbox(label, &value) || changed;
+            changed = ui::toggle(label, &value) || changed;
             ImGui::SetItemTooltip("%s%s", nextLaunch ? "Read when the game starts. " : "", tip);
             if (nextLaunch)
                 ui::nextLaunchAtRight(label, pending(label));
@@ -412,204 +401,195 @@ namespace vkBasalt
         const auto none = std::function<std::string(std::string_view)>();
         char       text[48];
 
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(12.0f), ui::px(2.0f)));
-        const bool table = ImGui::BeginTable("##mako", 2, ImGuiTableFlags_SizingStretchSame);
-        ImGui::PopStyleVar();
-        if (table)
+        const std::string liveTip = "Kept in MAKO's profile " + tuned.name + ", which every game running the vkDaedalus profile " + activeProfileName
+                                    + " shares. Applies at once" + (live ? "." : std::string(" once MAKO runs this profile, ") + later + ".");
+        caption("Live", live ? "profile" : std::string("profile, ") + later, liveTip.c_str());
+        ui::beginPanel();
+        const float         column    = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
+        const MakoSettings  started   = makoSettingsAtStart();
+        const MakoGreyedWhy greyedWhy = makoGreyedWhy(set, live ? &started : nullptr, underGamescope());
+        ui::panelRow();
+        std::string mode = set.adaptive ? "adaptive" : "fixed";
+        if (pickFrom("Mode", makoModes, mode, column, none))
         {
-            ImGui::TableNextColumn();
-            const std::string liveTip = "Kept in MAKO's profile " + tuned.name + ", which every game running the vkDaedalus profile " + activeProfileName
-                                        + " shares. Applies at once" + (live ? "." : std::string(" once MAKO runs this profile, ") + later + ".");
-            caption("Live", live ? "profile" : std::string("profile, ") + later, liveTip.c_str());
-            ui::beginPanel();
-            const float         column    = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
-            const MakoSettings  started   = makoSettingsAtStart();
-            const MakoGreyedWhy greyedWhy = makoGreyedWhy(set, live ? &started : nullptr, underGamescope());
-            ui::panelRow();
-            std::string mode = set.adaptive ? "adaptive" : "fixed";
-            if (pickFrom("Mode", makoModes, mode, column, none))
-            {
-                set.adaptive = mode == "adaptive";
-                changed      = true;
-            }
-            ImGui::SetItemTooltip("Fixed shows a set number of frames per real frame; Adaptive aims at a target frame rate");
-            if (!set.adaptive)
-                slide("Multiplier", "##Multiplier", set.multiplier, MakoLimits::lowestMultiplier, MakoLimits::highestMultiplier, std::to_string(set.multiplier) + "x",
-                      "Frames shown per real frame: 2x doubles them");
-            else
-            {
-                greyed(!greyedWhy.target.empty(), greyedWhy.target.c_str(), [&] {
-                    slide("Target", "##Target", set.targetFps, MakoLimits::lowestTargetFps, MakoLimits::highestTargetFps, std::to_string(set.targetFps) + " FPS",
-                          "The frame rate MAKO aims to show");
-                });
-                const std::optional<AdaptiveTarget> running = frameGenerationAdaptiveHere();
-                const FrameStats                    game    = frameStats(latency.lastSecondMs);
-                if (running && game.count > 0 && (!tuned.power || edited == powerSupplies.source) && !effectsRunAfterFrameGeneration(pLogicalDevice->frameGenerationPlace))
-                    if (const std::optional<std::string> ceiling = adaptiveCeilingWords(game.fps, *running))
-                    {
-                        ui::note(ceiling->c_str());
-                        ImGui::SetItemTooltip("The game's own rate, measured, times Max multiplier, the most frames MAKO shows per real frame.\n"
-                                              "Below the target of %u FPS, this ceiling decides how many frames MAKO shows.",
-                                              running->fps);
-                    }
-                greyed(!greyedWhy.displayRefresh.empty(), greyedWhy.displayRefresh.c_str(), [&] {
-                    flag("Display refresh", set.adaptiveTargetRefreshRate, "Use the display's refresh rate as the target, following it when it changes", false);
-                });
-                slide("Max multiplier", "##Max multiplier", set.adaptiveMaxMultiplier, MakoLimits::lowestAdaptiveMaxMultiplier, MakoLimits::highestAdaptiveMaxMultiplier,
-                      std::to_string(set.adaptiveMaxMultiplier) + "x", "The most frames MAKO shows per real frame");
-                ui::panelRow();
-                greyed(recovery, "Auto while Cadence recovery is on", [&] {
-                    if (pickFrom("Real frames", makoRealFramePriorities, set.adaptiveFractionalRealFramePriority, column, none))
-                        changed = true;
-                });
-                flag("Stable cadence", set.adaptiveStableCadence, "Keeps an even rhythm of real and generated frames", false);
-            }
-            std::snprintf(text, sizeof(text), "%.2f", set.flowScale);
-            greyed(!greyedWhy.flowScale.empty(), greyedWhy.flowScale.c_str(), [&] {
-                slide("Flow scale", "##Flow scale", set.flowScale, MakoLimits::lowestFlowScale, MakoLimits::highestFlowScale, text, "Lower is faster and looks worse");
+            set.adaptive = mode == "adaptive";
+            changed      = true;
+        }
+        ImGui::SetItemTooltip("Fixed shows a set number of frames per real frame; Adaptive aims at a target frame rate");
+        if (!set.adaptive)
+            slide("Multiplier", "##Multiplier", set.multiplier, MakoLimits::lowestMultiplier, MakoLimits::highestMultiplier, std::to_string(set.multiplier) + "x",
+                  "Frames shown per real frame: 2x doubles them");
+        else
+        {
+            greyed(!greyedWhy.target.empty(), greyedWhy.target.c_str(), [&] {
+                slide("Target", "##Target", set.targetFps, MakoLimits::lowestTargetFps, MakoLimits::highestTargetFps, std::to_string(set.targetFps) + " FPS",
+                      "The frame rate MAKO aims to show");
             });
+            const std::optional<AdaptiveTarget> running = frameGenerationAdaptiveHere();
+            const FrameStats                    game    = frameStats(latency.lastSecondMs);
+            if (running && game.count > 0 && (!tuned.power || edited == powerSupplies.source) && !effectsRunAfterFrameGeneration(pLogicalDevice->frameGenerationPlace))
+                if (const std::optional<std::string> ceiling = adaptiveCeilingWords(game.fps, *running))
+                {
+                    ui::rowNote(ceiling->c_str(), palette.muted);
+                    ImGui::SetItemTooltip("The game's own rate, measured, times Max multiplier, the most frames MAKO shows per real frame.\n"
+                                          "Below the target of %u FPS, this ceiling decides how many frames MAKO shows.",
+                                          running->fps);
+                }
+            greyed(!greyedWhy.displayRefresh.empty(), greyedWhy.displayRefresh.c_str(), [&] {
+                flag("Display refresh", set.adaptiveTargetRefreshRate, "Use the display's refresh rate as the target, following it when it changes", false);
+            });
+            slide("Max multiplier", "##Max multiplier", set.adaptiveMaxMultiplier, MakoLimits::lowestAdaptiveMaxMultiplier, MakoLimits::highestAdaptiveMaxMultiplier,
+                  std::to_string(set.adaptiveMaxMultiplier) + "x", "The most frames MAKO shows per real frame");
             ui::panelRow();
-            const auto raised = [&](std::string_view fgMode) { return makoUltraRaises(fgMode) ? greyedWhy.raisedFgModes : std::string(); };
-            greyed(set.frameGenerationModel != "mako-fg", "MAKO FG only", [&] {
-                if (pickFrom("MAKO FG mode", makoFgModes, set.makoFgMode, column, raised))
+            greyed(recovery, "Auto while Cadence recovery is on", [&] {
+                if (pickFrom("Real frames", makoRealFramePriorities, set.adaptiveFractionalRealFramePriority, column, none))
                     changed = true;
             });
-            if (set.frameGenerationModel == "mako-fg")
-                whyGreyed(raised(set.makoFgMode));
-            ui::panelRow();
-            const std::string losslessMissing = makoModelMissing("lossless-scaling");
-            const std::string performanceWhy  = set.frameGenerationModel != "lossless-scaling" ? "MAKO LSFG only"
-                                                : !losslessMissing.empty()                      ? losslessMissing
-                                                                                                : greyedWhy.performanceMode;
-            greyed(!performanceWhy.empty(), performanceWhy.c_str(), [&] {
-                changed = ui::checkbox("Performance mode", &set.performanceMode) || changed;
-                ImGui::SetItemTooltip("Much faster, slightly lower quality");
-            });
-            ui::endPanel();
+            flag("Stable cadence", set.adaptiveStableCadence, "Keeps an even rhythm of real and generated frames", false);
+        }
+        std::snprintf(text, sizeof(text), "%.2f", set.flowScale);
+        greyed(!greyedWhy.flowScale.empty(), greyedWhy.flowScale.c_str(), [&] {
+            slide("Flow scale", "##Flow scale", set.flowScale, MakoLimits::lowestFlowScale, MakoLimits::highestFlowScale, text, "Lower is faster and looks worse");
+        });
+        ui::panelRow();
+        const auto raised = [&](std::string_view fgMode) { return makoUltraRaises(fgMode) ? greyedWhy.raisedFgModes : std::string(); };
+        greyed(set.frameGenerationModel != "mako-fg", "MAKO FG only", [&] {
+            if (pickFrom("MAKO FG mode", makoFgModes, set.makoFgMode, column, raised))
+                changed = true;
+        });
+        if (set.frameGenerationModel == "mako-fg")
+            whyGreyed(raised(set.makoFgMode));
+        ui::panelRow();
+        const std::string losslessMissing = makoModelMissing("lossless-scaling");
+        const std::string performanceWhy  = set.frameGenerationModel != "lossless-scaling" ? "MAKO LSFG only"
+                                            : !losslessMissing.empty()                      ? losslessMissing
+                                                                                            : greyedWhy.performanceMode;
+        greyed(!performanceWhy.empty(), performanceWhy.c_str(), [&] {
+            changed = ui::toggle("Performance mode", &set.performanceMode) || changed;
+            ImGui::SetItemTooltip("Much faster, slightly lower quality");
+        });
+        ui::endPanel();
 
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
-            caption("Pacing", "profile", liveTip.c_str());
-            ui::beginPanel();
+        ui::groupGap();
+        caption("Pacing", "profile", liveTip.c_str());
+        ui::beginPanel();
+        greyed(recovery, "Off while Cadence recovery is on", [&] {
+            slide("Base FPS cap", "##Base FPS cap", set.baseFpsCap, 0u, MakoLimits::highestBaseFpsCap,
+                  set.baseFpsCap == 0 ? "Off" : std::to_string(set.baseFpsCap), "Caps the game's own frames before frame generation; 0 is off");
+        });
+        if (set.adaptive)
+        {
+            ui::panelRow();
             greyed(recovery, "Off while Cadence recovery is on", [&] {
-                slide("Base FPS cap", "##Base FPS cap", set.baseFpsCap, 0u, MakoLimits::highestBaseFpsCap,
-                      set.baseFpsCap == 0 ? "Off" : std::to_string(set.baseFpsCap), "Caps the game's own frames before frame generation; 0 is off");
+                changed = ui::toggle("Auto base cap", &set.adaptiveAutoBaseFpsCap) || changed;
+                ImGui::SetItemTooltip("Caps the game's own frames at half the target");
             });
-            if (set.adaptive)
-            {
-                ui::panelRow();
-                greyed(recovery, "Off while Cadence recovery is on", [&] {
-                    changed = ui::checkbox("Auto base cap", &set.adaptiveAutoBaseFpsCap) || changed;
-                    ImGui::SetItemTooltip("Caps the game's own frames at half the target");
-                });
-            }
-            greyed(!greyedWhy.refreshThreshold.empty(), greyedWhy.refreshThreshold.c_str(), [&] {
-                slide("Refresh threshold", "##Refresh threshold", set.frameGenerationRefreshThreshold, 0u, MakoLimits::highestRefreshThreshold,
-                      set.frameGenerationRefreshThreshold == 0 ? "Off" : std::to_string(set.frameGenerationRefreshThreshold) + " Hz",
-                      "The highest display refresh rate at which frame generation stays paused; 0 is off");
-            });
-            flag("Cadence recovery", set.dynamicCadenceRecovery, "Checks the pacing now and then, for games that change their frame rate; turns the base caps off", false);
-            std::snprintf(text, sizeof(text), "%.2f s", set.dynamicCadenceProbeIntervalSeconds);
-            greyed(!greyedWhy.probeInterval.empty(), greyedWhy.probeInterval.c_str(), [&] {
-                slide("Probe interval", "##Probe interval", set.dynamicCadenceProbeIntervalSeconds, MakoLimits::lowestProbeIntervalSeconds,
-                      MakoLimits::highestProbeIntervalSeconds, text, "How often Cadence recovery checks the pacing");
-            });
-            VkPhysicalDeviceProperties properties{};
-            pLogicalDevice->vki.GetPhysicalDeviceProperties(pLogicalDevice->physicalDevice, &properties);
-            if (properties.vendorID == 0x1002)
-            {
-                ui::panelRow();
-                std::string headroom = std::to_string(set.gpuHeadroomPercent);
-                greyed(recovery, "Off while Cadence recovery is on", [&] {
-                    if (pickFrom("GPU headroom", makoHeadroomPercents, headroom, column, none))
-                    {
-                        set.gpuHeadroomPercent = static_cast<uint32_t>(std::stoul(headroom));
-                        changed                = true;
-                    }
-                });
-            }
-            ui::endPanel();
-            const bool hdr       = swapchainColorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
-            const bool gamescope = underGamescope();
-            if (hdr || gamescope)
-            {
-                ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
-                caption("Output", "profile", liveTip.c_str());
-                ui::beginPanel();
-                if (hdr)
+        }
+        greyed(!greyedWhy.refreshThreshold.empty(), greyedWhy.refreshThreshold.c_str(), [&] {
+            slide("Refresh threshold", "##Refresh threshold", set.frameGenerationRefreshThreshold, 0u, MakoLimits::highestRefreshThreshold,
+                  set.frameGenerationRefreshThreshold == 0 ? "Off" : std::to_string(set.frameGenerationRefreshThreshold) + " Hz",
+                  "The highest display refresh rate at which frame generation stays paused; 0 is off");
+        });
+        flag("Cadence recovery", set.dynamicCadenceRecovery, "Checks the pacing now and then, for games that change their frame rate; turns the base caps off", false);
+        std::snprintf(text, sizeof(text), "%.2f s", set.dynamicCadenceProbeIntervalSeconds);
+        greyed(!greyedWhy.probeInterval.empty(), greyedWhy.probeInterval.c_str(), [&] {
+            slide("Probe interval", "##Probe interval", set.dynamicCadenceProbeIntervalSeconds, MakoLimits::lowestProbeIntervalSeconds,
+                  MakoLimits::highestProbeIntervalSeconds, text, "How often Cadence recovery checks the pacing");
+        });
+        VkPhysicalDeviceProperties properties{};
+        pLogicalDevice->vki.GetPhysicalDeviceProperties(pLogicalDevice->physicalDevice, &properties);
+        if (properties.vendorID == 0x1002)
+        {
+            ui::panelRow();
+            std::string headroom = std::to_string(set.gpuHeadroomPercent);
+            greyed(recovery, "Off while Cadence recovery is on", [&] {
+                if (pickFrom("GPU headroom", makoHeadroomPercents, headroom, column, none))
                 {
-                    ui::panelRow();
-                    changed = pickFrom("HDR quality", makoHdrQualities, set.hdrQuality, column, none) || changed;
+                    set.gpuHeadroomPercent = static_cast<uint32_t>(std::stoul(headroom));
+                    changed                = true;
                 }
-                if (gamescope)
-                {
-                    ui::panelRow();
-                    greyed(true, "MAKO applies it through a helper that only MAKO's own launchers start, and vkDaedalus runs without them", [&] {
-                        changed = pickFrom("Gamescope VRR", makoGamescopeVrrModes, set.gamescopeVrrMode, column, none) || changed;
-                    });
-                }
-                ui::endPanel();
-            }
-
-            ui::nextColumn();
-            caption("Next launch", "profile", "Saved now and read when a game on this profile starts.");
+            });
+        }
+        ui::endPanel();
+        const bool hdr       = swapchainColorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+        const bool gamescope = underGamescope();
+        if (hdr || gamescope)
+        {
+            ui::groupGap();
+            caption("Output", "profile", liveTip.c_str());
             ui::beginPanel();
-            const float nextColumn = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
-            flag("Ready at start", set.frameGenerationProvisioned, "MAKO sets up frame generation when the game starts; needed to switch it on while the game runs", true);
-            flag("Ultra performance", set.ultraPerformance, "Less GPU and memory use for low-power devices, at some cost in quality", true);
-            bool after = effectsAfterFrameGenerationSaved();
-            if (!activeProfilePath.empty())
+            if (hdr)
             {
                 ui::panelRow();
-                if (ui::checkbox("Effects after frame generation", &after))
-                {
-                    effectsAfterFrameGeneration = after;
-                    autoSaveProfile();
-                }
-                ImGui::SetItemTooltip("Read when the game starts. Needs vkdaedalus-run. Saved in the vkDaedalus profile.");
-                ui::nextLaunchAtRight("Effects after frame generation", pending("Effects after frame generation"));
+                changed = pickFrom("HDR quality", makoHdrQualities, set.hdrQuality, column, none) || changed;
             }
-            flag("Keep swapchain image count", set.swapchainImageCountCompatibility, "Only for a game that fails with frame generation", true);
-            flag("Mailbox compatibility", set.mailboxPresentationCompatibility, "Presents through mailbox: may fix a game that hangs with frame generation", true);
+            if (gamescope)
+            {
+                ui::panelRow();
+                greyed(true, "MAKO applies it through a helper that only MAKO's own launchers start, and vkDaedalus runs without them", [&] {
+                    changed = pickFrom("Gamescope VRR", makoGamescopeVrrModes, set.gamescopeVrrMode, column, none) || changed;
+                });
+            }
             ui::endPanel();
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
-            renderMakoGlobals();
-            if (powerSupplies.battery || tuned.power)
+        }
+
+        ui::groupGap();
+        caption("Next launch", "profile", "Saved now and read when a game on this profile starts.");
+        ui::beginPanel();
+        const float nextColumn = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
+        flag("Ready at start", set.frameGenerationProvisioned, "MAKO sets up frame generation when the game starts; needed to switch it on while the game runs", true);
+        flag("Ultra performance", set.ultraPerformance, "Less GPU and memory use for low-power devices, at some cost in quality", true);
+        bool after = effectsAfterFrameGenerationSaved();
+        if (!activeProfilePath.empty())
+        {
+            ui::panelRow();
+            if (ui::toggle("Effects after frame generation", &after))
             {
-                ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
-                caption("Power", "profile",
-                        "MAKO runs its docked set while the machine is plugged in and its handheld set on battery, and switches as the power source changes.");
-                ui::beginPanel();
-                ui::panelRow();
-                bool separate = tuned.power.has_value();
-                if (ui::checkbox("Separate settings on battery", &separate))
-                {
-                    tuned   = makoProfileWithPowerSets(tuned, separate, powerSupplies.source);
-                    makoTab = std::nullopt;
-                    changed = true;
-                }
-                ImGui::SetItemTooltip("%s", separate ? "Off keeps the set MAKO runs now as the profile's settings" : "On starts both sets from these settings");
-                if (tuned.power)
-                {
-                    ui::panelRow();
-                    ui::label("Settings for");
-                    ui::atColumn(nextColumn);
-                    for (const auto& [source, shownTab, makoName] :
-                         {std::tuple{MakoPowerSource::Docked, "Plugged in##Power", "docked"}, std::tuple{MakoPowerSource::Handheld, "On battery##Power", "handheld"}})
-                    {
-                        if (source == MakoPowerSource::Handheld)
-                            ImGui::SameLine(0.0f, ui::px(ui::Size::gap));
-                        UiMap::nameNextItem(shownTab);
-                        if (ui::tab(shownTab, makoEditedSet(tuned) == source))
-                            makoTab = source;
-                        const bool now = powerSupplies.source == source;
-                        if (now)
-                            ui::itemDot(Tone::Ok);
-                        ImGui::SetItemTooltip("MAKO's %s set%s", makoName, now ? ": MAKO runs it now" : "");
-                    }
-                }
-                ui::endPanel();
+                effectsAfterFrameGeneration = after;
+                autoSaveProfile();
             }
-            ImGui::EndTable();
+            ImGui::SetItemTooltip("Read when the game starts. Needs vkdaedalus-run. Saved in the vkDaedalus profile.");
+            ui::nextLaunchAtRight("Effects after frame generation", pending("Effects after frame generation"));
+        }
+        flag("Keep swapchain image count", set.swapchainImageCountCompatibility, "Only for a game that fails with frame generation", true);
+        flag("Mailbox compatibility", set.mailboxPresentationCompatibility, "Presents through mailbox: may fix a game that hangs with frame generation", true);
+        ui::endPanel();
+        ui::groupGap();
+        renderMakoGlobals();
+        if (powerSupplies.battery || tuned.power)
+        {
+            ui::groupGap();
+            caption("Power", "profile",
+                    "MAKO runs its docked set while the machine is plugged in and its handheld set on battery, and switches as the power source changes.");
+            ui::beginPanel();
+            ui::panelRow();
+            bool separate = tuned.power.has_value();
+            if (ui::toggle("Separate settings on battery", &separate))
+            {
+                tuned   = makoProfileWithPowerSets(tuned, separate, powerSupplies.source);
+                makoTab = std::nullopt;
+                changed = true;
+            }
+            ImGui::SetItemTooltip("%s", separate ? "Off keeps the set MAKO runs now as the profile's settings" : "On starts both sets from these settings");
+            if (tuned.power)
+            {
+                ui::panelRow();
+                ui::label("Settings for");
+                ui::atColumn(nextColumn);
+                for (const auto& [source, shownTab, makoName] :
+                     {std::tuple{MakoPowerSource::Docked, "Plugged in##Power", "docked"}, std::tuple{MakoPowerSource::Handheld, "On battery##Power", "handheld"}})
+                {
+                    if (source == MakoPowerSource::Handheld)
+                        ImGui::SameLine(0.0f, ui::px(ui::Size::gap));
+                    if (ui::tab(shownTab, makoEditedSet(tuned) == source))
+                        makoTab = source;
+                    const bool now = powerSupplies.source == source;
+                    if (now)
+                        ui::itemDot(Tone::Ok);
+                    ImGui::SetItemTooltip("MAKO's %s set%s", makoName, now ? ": MAKO runs it now" : "");
+                }
+            }
+            ui::endPanel();
         }
         renderFrameOrderNote();
         if (held)
@@ -622,7 +602,7 @@ namespace vkBasalt
             ui::errorText(("Not changed: " + makoProblem).c_str());
         ui::endScrollArea();
         ui::footer();
-        ui::notef("MAKO profile %s, %zu %s%s", tuned.name.c_str(), tuned.activeIn.size(), tuned.activeIn.size() == 1 ? "game" : "games", setName(edited));
+        ui::footerNote("MAKO profile " + tuned.name + ", " + ui::gamesWords(tuned.activeIn.size()) + setName(edited));
     }
 
     void ImGuiOverlay::refreshMakoStatus()
@@ -663,47 +643,33 @@ namespace vkBasalt
         ImGui::SetItemTooltip("Lossless Scaling's library, which MAKO needs only for the Lossless Scaling model and LS1. Read when a game starts.");
         ui::atColumn(column);
         ImGui::AlignTextToFramePadding();
-        const char* action = nullptr;
+        const bool inOtherLibrary = !makoDll->found && makoDll->inSteamLibrary;
         if (makoDll->found)
-        {
             ui::badge(Badge{Tone::Ok, std::nullopt, "Found"}, makoDll->path->c_str(), true);
-        }
-        else if (makoDll->inSteamLibrary)
+        else if (inOtherLibrary)
         {
             const std::string tip = *makoDll->inSteamLibrary + ", in a Steam library MAKO does not search: Set writes it into MAKO's file";
             ui::badge(Badge{Tone::Warn, Icon::Warning, "In a Steam library"}, tip.c_str(), true);
-            action = "Set";
         }
         else
-        {
-            ui::badge(Badge{Tone::Muted, std::nullopt, "Not found"}, "Install Lossless Scaling in Steam", true);
-            action = "Look again";
-        }
+            ui::badge(Badge{Tone::Muted, std::nullopt, "Not found"}, "Lossless.dll is in none of the places MAKO looks", true);
         const bool dllWaits = makoGlobalAtStart && global.dll != makoGlobalAtStart->dll;
-        if (action)
+        if (inOtherLibrary)
         {
-            ui::alignRight(ui::buttonWidth(action, ui::Kind::Secondary, true) + ui::nextLaunchRoom(dllWaits));
-            UiMap::nameNextItem(action);
-            if (ui::lineButton(action))
+            ui::alignRight(ui::buttonWidth("Set", ui::Kind::Secondary, true) + ui::nextLaunchRoom(dllWaits));
+            if (ui::lineButton("Set"))
             {
-                if (makoDll->inSteamLibrary)
-                {
-                    global.dll = *makoDll->inSteamLibrary;
-                    changed    = true;
-                }
-                else
-                    makoDll.reset();
+                global.dll = *makoDll->inSteamLibrary;
+                changed    = true;
             }
-        }
-        if (action)
             ui::nextLaunch("Lossless.dll", dllWaits);
+        }
         else
             ui::nextLaunchAtRight("Lossless.dll", dllWaits);
+        if (!makoDll->found && !inOtherLibrary)
+            ui::rowNote("Install Lossless Scaling in Steam", activePalette().muted);
         ui::panelRow();
-        ui::label("Half precision");
-        ImGui::SetItemTooltip("Read when a game starts. MAKO: FP16 for the models that support it and MAKO Scaler; LS1 always uses FP32.");
-        ui::atColumn(column);
-        changed = ui::checkbox("##Half precision", &global.allowHalfPrecision) || changed;
+        changed = ui::toggle("##Half precision", "Half precision", &global.allowHalfPrecision) || changed;
         ImGui::SetItemTooltip("Read when a game starts. MAKO: FP16 for the models that support it and MAKO Scaler; LS1 always uses FP32.");
         ui::nextLaunchAtRight("Half precision", makoGlobalAtStart && global.allowHalfPrecision != makoGlobalAtStart->allowHalfPrecision);
         ui::endPanel();
@@ -732,36 +698,35 @@ namespace vkBasalt
         ui::heading("Scaling");
         if (inUse)
             ImGui::SetItemTooltip("Kept in MAKO's profile '%s', used in: %s", inUse->name.c_str(), joined(inUse->activeIn).c_str());
-        ImGui::SameLine();
         const bool        blocked = !blocker.empty();
         const std::string headerTip = blocked || scaling.run == MakoScalingRun::Off ? std::string()
                                       : scales ? "From MAKO's status file for this swapchain: the size the game draws at and the size MAKO presents"
                                       : unsure ? scaling.detail
                                       : loads  ? "MAKO starts scaling when the game starts"
                                                : std::string(makoNeedsVkdaedalusRun);
-        ui::badge(scalingBadge(blocked, scaling, shownChoice(makoScalingMethods, scaling.method), amount, loads), headerTip.c_str());
-        ui::alignRight(ui::px(ui::Size::box) + ui::px(ui::Size::gap) + ImGui::CalcTextSize("On").x + ui::nextLaunchRoom(pending));
-        ImGui::BeginDisabled(blocked);
-        const bool flipped = ui::checkbox("On###scaling", &on);
-        ImGui::EndDisabled();
+        const std::vector<ui::StatusBadge> status = {{scalingBadge(blocked, scaling, shownChoice(makoScalingMethods, scaling.method), amount, loads), headerTip}};
+        const size_t                       beside = ui::badgesBeside(status, ui::px(ui::Size::switchWidth) + ui::nextLaunchRoom(pending));
+        const bool flipped = ui::switchAtRight("On###scaling", on, !blocked).clicked;
+        if (flipped)
+            on = !on;
         const char* readAtStart = "Read when the game starts: MAKO scales the game's frames up to the display. Saved in MAKO's profile.";
         if (unsure)
             ImGui::SetItemTooltip("%s\n%s", scaling.detail.c_str(), readAtStart);
         else
             ImGui::SetItemTooltip("%s", readAtStart);
-        ui::nextLaunch("Scaling", pending);
+        ui::nextLaunchAtRight("Scaling", pending);
+        ui::badgesBelow(status, beside);
         if (unsure)
-            whyGreyed(scaling.detail);
+            ui::noteBox(scaling.detail.c_str(), activePalette().warn);
 
         if (!blocker.empty())
         {
-            ui::divider();
             ui::errorText(blocker.c_str());
             ui::footer();
+            ui::footerNote("Unavailable in this run");
             return;
         }
         ui::beginScrollArea("##scalingbody");
-        ui::divider();
         if (flipped)
         {
             ui::endScrollArea();
@@ -772,7 +737,7 @@ namespace vkBasalt
         {
             ui::endScrollArea();
             ui::footer();
-            ui::notef("Off for profile %s", activeProfileName.c_str());
+            ui::footerNote("Off for profile " + activeProfileName);
             return;
         }
 
@@ -782,7 +747,6 @@ namespace vkBasalt
         const auto                slide = [&](const char* label, const char* id, float& value, float lowest, float highest, const char* format, const char* tip) {
             char shown[24];
             std::snprintf(shown, sizeof(shown), format, value);
-            ui::panelRow();
             ui::sliderRowBegin(label, shown);
             if (ui::sliderFloat(id, &value, lowest, highest, "%.2f", ImGuiSliderFlags_AlwaysClamp))
                 value = std::round(value * 100.0f) / 100.0f;
@@ -791,55 +755,47 @@ namespace vkBasalt
             ImGui::SetItemTooltip("%s", tip);
             ui::sliderRowEnd(shown);
         };
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(12.0f), ui::px(2.0f)));
-        const bool table = ImGui::BeginTable("##scaling", 2, ImGuiTableFlags_SizingStretchSame);
-        ImGui::PopStyleVar();
-        if (table)
+        const bool live = scales;
+        caption("Live", live ? "profile" : unsure ? "profile, once MAKO scales" : loads ? "profile, from the next launch" : "profile, needs vkdaedalus-run",
+                ("Kept in MAKO's profile " + tuned.name + ". Applies at once while MAKO scales the game.").c_str());
+        ui::beginPanel();
+        const float         column    = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
+        const MakoSettings  started   = makoSettingsAtStart();
+        const MakoGreyedWhy greyedWhy = makoGreyedWhy(set, makoLiveHere() && makoAtStart ? &started : nullptr, underGamescope());
+        ui::panelRow();
+        const auto lossless = [&](std::string_view method) { return method.starts_with("ls1") ? makoModelMissing("lossless-scaling") : std::string(); };
+        ImGui::BeginDisabled(!greyedWhy.scalingMethod.empty());
+        if (pickFrom("Method", makoScalingMethods, set.scalingMethod, column, lossless))
         {
-            ImGui::TableNextColumn();
-            const bool live = scales;
-            caption("Live", live ? "profile" : unsure ? "profile, once MAKO scales" : loads ? "profile, from the next launch" : "profile, needs vkdaedalus-run",
-                    ("Kept in MAKO's profile " + tuned.name + ". Applies at once while MAKO scales the game.").c_str());
-            ui::beginPanel();
-            const float         column    = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
-            const MakoSettings  started   = makoSettingsAtStart();
-            const MakoGreyedWhy greyedWhy = makoGreyedWhy(set, makoLiveHere() && makoAtStart ? &started : nullptr, underGamescope());
-            ui::panelRow();
-            const auto lossless = [&](std::string_view method) { return method.starts_with("ls1") ? makoModelMissing("lossless-scaling") : std::string(); };
-            ImGui::BeginDisabled(!greyedWhy.scalingMethod.empty());
-            if (pickFrom("Method", makoScalingMethods, set.scalingMethod, column, lossless))
-            {
-                changed = true;
-                global  = makoGlobalWithDll(set);
-            }
-            ImGui::EndDisabled();
-            if (!greyedWhy.scalingMethod.empty())
-                whyGreyed(greyedWhy.scalingMethod);
-            else if (const std::string why = lossless("ls1"); !why.empty())
-                whyGreyed("LS1: " + why);
-            slide("Sharpness", "##Sharpness", set.scalingSharpness, MakoLimits::lowestScalingSharpness, MakoLimits::highestScalingSharpness, "%.2f",
-                  "Higher is sharper, and can show grain and halos at strong edges");
-            ui::endPanel();
-
-            ui::nextColumn();
-            caption("Swapchain", "profile", "Saved now and used when the game next makes its swapchain, as after a resize or a mode change.");
-            ui::beginPanel();
-            slide("Factor", "##Factor", set.scalingFactor, MakoLimits::lowestScalingFactor, MakoLimits::highestScalingFactor, "%.2fx",
-                  "2x shows the game's frame at twice its width and height");
-            const bool        gamescope = underGamescope();
-            const MakoStatus* scaled    = scales ? makoScalingStatus(makoStatus.ofSwapchain) : nullptr;
-            const uint32_t    width     = scaled ? (gamescope ? scaled->sourceWidth : scaled->presentationWidth) : currentWidth;
-            const uint32_t    height    = scaled ? (gamescope ? scaled->sourceHeight : scaled->presentationHeight) : currentHeight;
-            ui::note(makoFactorEffect(set.scalingFactor, gamescope, width, height).c_str());
-            ui::panelRow();
-            ImGui::BeginDisabled(!greyedWhy.supersampling.empty());
-            changed = ui::checkbox("Supersampling", &set.scalingSupersampling) || changed;
-            ImGui::EndDisabled();
-            ImGui::SetItemTooltip("Lets MAKO exceed a gamescope output limit to scale down at higher quality, at more GPU and memory use");
-            whyGreyed(greyedWhy.supersampling);
-            ui::endPanel();
-            ImGui::EndTable();
+            changed = true;
+            global  = makoGlobalWithDll(set);
         }
+        ImGui::EndDisabled();
+        if (!greyedWhy.scalingMethod.empty())
+            whyGreyed(greyedWhy.scalingMethod);
+        else if (const std::string why = lossless("ls1"); !why.empty())
+            whyGreyed("LS1: " + why);
+        slide("Sharpness", "##Sharpness", set.scalingSharpness, MakoLimits::lowestScalingSharpness, MakoLimits::highestScalingSharpness, "%.2f",
+              "Higher is sharper, and can show grain and halos at strong edges");
+        ui::endPanel();
+
+        ui::groupGap();
+        caption("Swapchain", "profile", "Saved now and used when the game next makes its swapchain, as after a resize or a mode change.");
+        ui::beginPanel();
+        slide("Factor", "##Factor", set.scalingFactor, MakoLimits::lowestScalingFactor, MakoLimits::highestScalingFactor, "%.2fx",
+              "2x shows the game's frame at twice its width and height");
+        const bool        gamescope = underGamescope();
+        const MakoStatus* scaled    = scales ? makoScalingStatus(makoStatus.ofSwapchain) : nullptr;
+        const uint32_t    width     = scaled ? (gamescope ? scaled->sourceWidth : scaled->presentationWidth) : currentWidth;
+        const uint32_t    height    = scaled ? (gamescope ? scaled->sourceHeight : scaled->presentationHeight) : currentHeight;
+        ui::rowNote(makoFactorEffect(set.scalingFactor, gamescope, width, height).c_str(), activePalette().muted);
+        ui::panelRow();
+        ImGui::BeginDisabled(!greyedWhy.supersampling.empty());
+        changed = ui::toggle("Supersampling", &set.scalingSupersampling) || changed;
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("Lets MAKO exceed a gamescope output limit to scale down at higher quality, at more GPU and memory use");
+        whyGreyed(greyedWhy.supersampling);
+        ui::endPanel();
         if (!scales && !unsure && !loads)
             ui::note("MAKO scales a game only from a start with vkdaedalus-run, as vkdaedalus-run %command% in Steam's launch options");
         if (held)
@@ -852,6 +808,6 @@ namespace vkBasalt
             ui::errorText(("Not changed: " + makoProblem).c_str());
         ui::endScrollArea();
         ui::footer();
-        ui::notef("MAKO profile %s, %zu %s%s", tuned.name.c_str(), tuned.activeIn.size(), tuned.activeIn.size() == 1 ? "game" : "games", setName(edited));
+        ui::footerNote("MAKO profile " + tuned.name + ", " + ui::gamesWords(tuned.activeIn.size()) + setName(edited));
     }
 }

@@ -4,9 +4,9 @@
 
 1. Download a pack, for example [reshade-shaders](https://github.com/crosire/reshade-shaders) or
    [CRT-Guest-ReShade](https://github.com/HelelSingh/CRT-Guest-ReShade).
-2. On the Shaders card, add the pack's folder. vkDaedalus finds its `Shaders/` and `Textures/` folders.
+2. On the Shaders page, add the pack's folder. vkDaedalus finds its `Shaders/` and `Textures/` folders.
 3. Click Test all shaders to compile every shader once, off the game's frame.
-4. On the Effects card, add effects from the pack.
+4. On the Effects page, add effects from the pack.
 
 Or place the files in `~/.config/vkdaedalus/reshade/Shaders/` and `Textures/`.
 
@@ -40,9 +40,9 @@ reads the depth buffer is left out; the file's other techniques run.
 
 ## A pack's parameters
 
-An open effect lists its parameters as rows: the name, the control, the value and, at the end, the
-default mark. A filled mark is a value changed from the default, which its tooltip names, and a click
-sets it back. The overlay reads the annotations ReShade's own interface reads:
+An open effect lists its parameters as rows with the name, the value and the control. An arrow behind a
+name marks a value changed from the default, which its tooltip names, and a click sets it back. The
+overlay reads the annotations ReShade's own interface reads:
 
 | Annotation | What the row does |
 |---|---|
@@ -58,8 +58,8 @@ sets it back. The overlay reads the annotations ReShade's own interface reads:
 
 A parameter's change runs at once. A preprocessor definition, an effect's own or one of the definitions
 for every effect, compiles into the effect, so it applies when the chain is rebuilt: by Apply, the Apply
-key or a change to the profile's file. Until then the Effects card's footer says Waits for Apply. With
-Apply automatically off on the Settings card, a change to the chain waits the same way.
+key or a change to the profile's file. Until then the Effects page's footer says Waits for Apply. With
+Apply automatically off on the Settings page, a change to the chain waits the same way.
 
 ## The headers packs expect
 
@@ -115,4 +115,4 @@ A source vkDaedalus does not provide is named in the log, and nothing writes tha
 ## Compiled effects
 
 Compiled effects are kept in `~/.cache/vkdaedalus/` between runs. Clear compiled effects on the Shaders
-card empties it and compiles the chain again; the GPU driver's own shader cache is not touched.
+page empties it and compiles the chain again; the GPU driver's own shader cache is not touched.

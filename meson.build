@@ -255,7 +255,7 @@ if get_option('with_so')
     test('ui-map', ui_map_test, args : [meson.current_build_dir() / 'ui-map-test.map'])
 
     overlay_style_test = executable('overlay-style-test',
-        'test/overlay_style_test.cpp', 'src/overlay/overlay_style.cpp', 'src/overlay/widgets.cpp', 'src/overlay/frame_draw.cpp', 'src/overlay/ui_map.cpp', 'src/logger.cpp', overlay_fonts,
+        'test/overlay_style_test.cpp', 'src/overlay/overlay_style.cpp', 'src/overlay/palette.cpp', 'src/overlay/desktop_colours.cpp', 'src/overlay/widgets.cpp', 'src/overlay/frame_draw.cpp', 'src/overlay/ui_map.cpp', 'src/logger.cpp', overlay_fonts,
         include_directories : include_directories('src'),
         dependencies : [imgui_dep])
     test('overlay-style', overlay_style_test)

@@ -80,6 +80,8 @@ namespace vkBasalt
     {
         if (!frameGenerationRead || (!frameGenerationPoll.due(std::chrono::steady_clock::now()) && !now))
             return;
+        if (frameGenerationDll && !frameGenerationDll->found)
+            frameGenerationDll.reset();
         const std::string                                    path    = lsfgConfigPath();
         const std::optional<std::filesystem::file_time_type> written = writeTimeOf(path);
         if (!now && written == frameGenerationFileTime)
@@ -345,7 +347,6 @@ namespace vkBasalt
 
     void ImGuiOverlay::renderPipelineStrip()
     {
-        const OverlayPalette& palette = activePalette();
         if (frameGenerationGpuName.empty())
         {
             VkPhysicalDeviceProperties properties{};
@@ -374,18 +375,8 @@ namespace vkBasalt
         outputs.swapchainWidth              = currentWidth;
         outputs.swapchainHeight             = currentHeight;
         const std::optional<double> refresh = gameOutputRefreshHz(outputs);
-        const float                 scale   = ImGui::GetStyle().FontScaleMain;
-        const float                 h       = ui::px(ui::Size::row);
-        const float                 gap     = ui::px(ui::Size::gap);
-        const float                 padX    = ui::px(10.0f);
-        const float                 arrow   = ui::px(16.0f);
-        const float                 title   = FontSize::small * scale;
-        const float                 under   = FontSize::caption * scale;
-        ImDrawList*                 draw    = ImGui::GetWindowDrawList();
-        const ImVec2                lead    = fonts.body->CalcTextSizeA(title, FLT_MAX, 0.0f, "In this run");
-        const ImVec2                start   = ImGui::GetCursorScreenPos();
-        draw->AddText(fonts.body, title, ImVec2(start.x, start.y + (h - lead.y) * 0.5f), ImGui::GetColorU32(palette.muted), "In this run");
-        ImGui::ItemSize(ImVec2(lead.x, h));
+        ui::sectionLabel("In this run");
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
         for (size_t i = 0; i < steps.size(); i++)
         {
             const PipelineStep& step       = steps[i];
@@ -407,28 +398,9 @@ namespace vkBasalt
                 std::snprintf(hz, sizeof(hz), "%.0f Hz", *refresh);
                 where = hz;
             }
-            if (i > 0)
-            {
-                ImGui::SameLine(0.0f, gap);
-                const ImVec2 at = ImGui::GetCursorScreenPos();
-                ui::drawChevron(draw, ImVec2(at.x + arrow * 0.5f, at.y + h * 0.5f), arrow, 0.0f, ImGui::GetColorU32(palette.faint));
-                ImGui::ItemSize(ImVec2(arrow, h));
-            }
-            ImGui::SameLine(0.0f, gap);
-            const ImVec2 at    = ImGui::GetCursorScreenPos();
-            const ImVec2 named = fonts.bold->CalcTextSizeA(title, FLT_MAX, 0.0f, name.c_str());
-            const ImVec2 sub   = fonts.body->CalcTextSizeA(under, FLT_MAX, 0.0f, where.c_str());
-            const float  w     = std::max(ui::px(96.0f), std::max(named.x, sub.x) + 2.0f * padX);
-            const float  textY = at.y + (h - named.y - sub.y) * 0.5f;
-            draw->AddRectFilled(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(generation ? ui::mix(palette.row, palette.accent, 0.16f) : palette.row), ui::px(ui::Size::surface));
-            if ((generation && claim && !claim->generating) || (scaler && !scales))
-                draw->AddRect(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(palette.warn), ui::px(ui::Size::surface), ui::px(1.5f));
-            draw->AddText(fonts.bold, title, ImVec2(at.x + padX, textY), ImGui::GetColorU32(generation ? palette.accent : palette.text), name.c_str());
-            draw->AddText(fonts.body, under, ImVec2(at.x + padX, textY + named.y), ImGui::GetColorU32(palette.faint), where.c_str());
-            ImGui::ItemSize(ImVec2(w, h));
-            const std::string item = name + " step";
-            UiMap::nameNextItem(item.c_str());
-            ImGui::ItemAdd(ImRect(at, ImVec2(at.x + w, at.y + h)), ImGui::GetID(item.c_str()));
+            const bool        doubtful = (generation && claim && !claim->generating) || (scaler && !scales);
+            const std::string item     = name + " step";
+            ui::pathStep(item.c_str(), name.c_str(), where.c_str(), generation, doubtful, i == 0, i + 1 == steps.size());
             if (generation && makoRuns)
                 ImGui::SetItemTooltip("%s", claim ? makoGpuClaimLine(*claim).c_str() : "MAKO's status file names no GPU it generates frames on for this swapchain");
             else if (scaler && scales)
@@ -442,6 +414,8 @@ namespace vkBasalt
             else if (step.what == "Display" && refresh)
                 ImGui::SetItemTooltip("The current mode of the display this swapchain fills, as the compositor reports it");
         }
+        ImGui::PopStyleVar();
+        ImGui::Dummy(ImVec2(0.0f, 0.0f));
     }
 
     void ImGuiOverlay::renderFrameGenerationGpuRow(const FrameGenerationTab* chosen, bool gpuWaits)
@@ -453,7 +427,7 @@ namespace vkBasalt
             const std::string shown = "GPU " + std::to_string(gameGpu) + ", " + frameGenerationGpuName;
             const char*       why   = "lsfg-vk 2 generates frames only on the GPU the game renders on: it hands each frame to its pipeline as memory\n"
                                       "only that GPU and its driver can open, and it has no setting for another GPU.\n"
-                                      "Effects can still run on another GPU, chosen on the GPUs card.";
+                                      "Effects can still run on another GPU, chosen on the GPUs page.";
             ui::label("GPU");
             ImGui::SetItemTooltip("%s", why);
             ui::atColumn(column);
@@ -519,7 +493,6 @@ namespace vkBasalt
         else
         {
             ImGui::SetCursorPosX(column);
-            UiMap::nameNextItem("Use the game's GPU");
             if (ui::lineButton("Use the game's GPU"))
                 setMakoGpu(std::nullopt);
             ImGui::SetItemTooltip("Read when the game starts. Removes the GPU from MAKO's profile, so from the next launch MAKO generates frames\n"
@@ -582,7 +555,6 @@ namespace vkBasalt
             ImGui::SetItemTooltip("Kept in lsfg-vk's profile '%s', used in: %s", inUse->name.c_str(), joined(inUse->activeIn).c_str());
         else if (makoInUse)
             ImGui::SetItemTooltip("Kept in MAKO's profile '%s', used in: %s", makoInUse->name.c_str(), joined(makoInUse->activeIn).c_str());
-        ImGui::SameLine();
         FrameGenerationHeader header;
         header.blocked         = !blocker.empty();
         header.notInstalled    = fg.notInstalled;
@@ -602,34 +574,17 @@ namespace vkBasalt
                                       : !loaded           ? notLoaded
                                       : mako ? "MAKO set up no frame generation when this game started: Ready at start was off, or MAKO ran another profile"
                                              : "lsfg-vk was not loaded when this game started";
-        ui::badge(frameGenerationBadge(header), headerTip.c_str());
+        std::vector<ui::StatusBadge> status = {{frameGenerationBadge(header), headerTip}};
         if (!waiting.empty())
-        {
-            ImGui::SameLine();
-            ui::badge(changesWaitingBadge(waiting.size()), ("Saved now, used at next launch: " + joined(waiting)).c_str());
-        }
+            status.push_back({changesWaitingBadge(waiting.size()), "Saved now, used at next launch: " + joined(waiting)});
+        const size_t beside = ui::badgesBeside(status, ui::px(ui::Size::switchWidth));
 
         const bool  neither = !frameGenerationLayerInstalled(FrameGenerationLayer::LsfgVk) && !frameGenerationLayerInstalled(FrameGenerationLayer::Mako);
-        const float gap     = ui::px(ui::Size::gap);
-        float       layerW  = ImGui::CalcTextSize("Layer").x + ui::nextLaunchRoom(layerWaits) + ui::px(ui::Size::groupGap);
-        for (const FrameGenerationTab& tab : frameGenerationTabs)
-            layerW += gap + ui::buttonWidth(std::string(tab.shown).c_str(), ui::Kind::Quiet);
-        const float controls = (neither ? 0.0f : layerW) + ui::px(ui::Size::box) + gap + ImGui::CalcTextSize("On").x;
-        ImGui::SameLine();
-        if (ImGui::GetContentRegionAvail().x < controls)
-        {
-            ImGui::NewLine();
-            ImGui::Dummy(ImVec2(0.0f, 0.0f));
-        }
-        ui::alignRight(controls);
-        if (!neither)
-        {
-            renderLayerChoice(chosen, layerWaits);
-            ImGui::SameLine(0.0f, ui::px(ui::Size::groupGap));
-        }
         ImGui::BeginDisabled(!blocker.empty());
-        const bool flipped = ui::checkbox("On###frameGeneration", &on);
+        const bool flipped = ui::switchAtRight("On###frameGeneration", on, blocker.empty()).clicked;
         ImGui::EndDisabled();
+        if (flipped)
+            on = !on;
         const bool unprovisioned = mako && loaded && makoLiveHere() && makoAtStart && !makoSettingsFor(*makoAtStart, powerSupplies.source).frameGenerationProvisioned;
         if (fg.notInstalled)
             ImGui::SetItemTooltip("%s is not installed", name.c_str());
@@ -638,23 +593,26 @@ namespace vkBasalt
         else if (blocker.empty())
             ImGui::SetItemTooltip("Adds generated frames, about one frame more input lag.\nOff keeps these settings in %s's profile%s.%s", name.c_str(),
                                   fg.live ? ", so On is live again" : "", readyFromFirstLaunch.c_str());
+        ui::badgesBelow(status, beside);
+        if (!neither)
+            renderLayerChoice(chosen, layerWaits);
 
         if (neither)
         {
-            ui::divider();
             ui::errorText("lsfg-vk is not installed where this game's Vulkan loader looks for layers. It comes from lsfg-vk.dev.");
             ui::errorText("MAKO is not installed where this game's Vulkan loader looks for layers. It comes from github.com/eugeniosegala/MAKO.");
             ui::footer();
-            ui::note("No frame generation layer installed");
+            ui::footerNote("No frame generation layer installed");
             return;
         }
         if (!blocker.empty())
         {
-            ui::divider();
             ui::errorText(blocker.c_str());
             ui::footer();
             if (fg.notInstalled)
-                ui::note(mako ? "MAKO not installed" : "lsfg-vk 2 not installed");
+                ui::footerNote(mako ? "MAKO not installed" : "lsfg-vk 2 not installed");
+            else
+                ui::footerNote(name + ", unavailable in this run");
             return;
         }
         if (frameGenerationGpuName.empty())
@@ -666,6 +624,7 @@ namespace vkBasalt
         ui::beginScrollArea("##framegenerationbody");
         renderFrameGenerationGpuRow(chosen, std::find(waiting.begin(), waiting.end(), "GPU") != waiting.end());
         renderPipelineStrip();
+        ui::groupGap();
         if (mako)
             renderMakoBody(flipped, on, waiting);
         else
@@ -740,8 +699,10 @@ namespace vkBasalt
         const std::string kept = "Read when a game starts: vkdaedalus-run loads this layer alone and keeps the other out.\nThe layer is kept in the vkDaedalus profile "
                                  + activeProfileName;
         const bool fellBack = makoLiveHere() && makoAtStart && makoFellBackToMakoFg(makoSettingsAtStart().frameGenerationModel, makoStatus.ofSwapchain);
-        ui::label("Layer");
-        ImGui::SetItemTooltip("%s.", kept.c_str());
+        const float gap    = ui::px(ui::Size::gap);
+        const float across = ImGui::GetContentRegionAvail().x - ui::nextLaunchRoom(waits);
+        const float width  = std::floor((across - gap * static_cast<float>(frameGenerationTabs.size() - 1)) / static_cast<float>(frameGenerationTabs.size()));
+        bool        first  = true;
         for (const FrameGenerationTab& tab : frameGenerationTabs)
         {
             const bool        lossless = tab.makoModel == "lossless-scaling";
@@ -753,9 +714,11 @@ namespace vkBasalt
             const std::string why      = frameGenerationTabGreyed(tab);
             const std::string missing  = why.empty() ? frameGenerationTabDllMissing(tab) : "";
             const std::string item     = std::string(tab.shown) + "##Layer";
-            ImGui::SameLine(0.0f, ui::px(ui::Size::gap));
+            if (!first)
+                ImGui::SameLine(0.0f, gap);
+            first = false;
             ImGui::BeginDisabled(!why.empty());
-            if (ui::tab(item.c_str(), chosen == &tab) && chosen != &tab)
+            if (ui::tab(item.c_str(), chosen == &tab, &tab == &frameGenerationTabs.back() ? across - (width + gap) * static_cast<float>(frameGenerationTabs.size() - 1) : width) && chosen != &tab)
                 chooseFrameGenerationTab(tab);
             ImGui::EndDisabled();
             if ((lossless && fellBack) || !missing.empty())
@@ -764,7 +727,7 @@ namespace vkBasalt
                 ImGui::SetItemTooltip("MAKO could not start Lossless Scaling's model when this game started: this run has MAKO FG in its place.%s%s", why.empty() ? "" : "\n",
                                       why.c_str());
             else if (!missing.empty())
-                ImGui::SetItemTooltip("%s\n%s. Chosen, its card's DLL row looks for it again.", what.c_str(), missing.c_str());
+                ImGui::SetItemTooltip("%s\n%s.", what.c_str(), missing.c_str());
             else
                 ImGui::SetItemTooltip("%s", why.empty() ? what.c_str() : why.c_str());
         }
@@ -804,28 +767,14 @@ namespace vkBasalt
                 char                             shown[48] = "";
                 std::snprintf(game, sizeof(game), "%.0f FPS", rates.gameFps);
                 std::snprintf(shown, sizeof(shown), "%.0f FPS", figure ? figure->fps : rates.shownFps);
-                const float gap    = ImGui::GetStyle().ItemSpacing.x;
-                const float tilde  = ImGui::CalcTextSize("~").x;
-                const float labels = std::max(ImGui::CalcTextSize("Rendered").x, ImGui::CalcTextSize("Shown").x);
-                const float width  = labels + gap + tilde + std::max(ImGui::CalcTextSize(game).x, ImGui::CalcTextSize(shown).x);
-                const auto  rate   = [&](const char* name, const char* value, bool measured) {
-                    ImGui::TextColored(palette.muted, "%s", name);
-                    ImGui::SameLine(labels + gap);
-                    if (!measured)
-                        ImGui::TextColored(palette.warn, "~");
-                    else
-                        ImGui::Dummy(ImVec2(tilde, ImGui::GetTextLineHeight()));
-                    ImGui::SameLine(0.0f, 0.0f);
-                    ImGui::TextUnformatted(value);
-                };
-                ui::alignRight(width);
-                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, 0.0f));
+                const float between = ui::px(ui::Size::groupGap);
+                const float half    = (ImGui::GetContentRegionAvail().x - between) * 0.5f;
+                const auto  mark    = [](bool measured) { return measured ? ui::Mark::Measured : ui::Mark::Estimated; };
                 ImGui::BeginGroup();
-                ImGui::Dummy(ImVec2(0.0f, std::max(0.0f, (ui::px(ui::Size::row) - 2.0f * ImGui::GetTextLineHeight()) * 0.5f)));
-                rate("Rendered", game, rates.gameMeasured);
-                rate("Shown", shown, figure ? figure->measured : rates.shownMeasured);
+                ui::factCell("Rendered", game, mark(rates.gameMeasured), nullptr, half);
+                ImGui::SameLine(0.0f, between);
+                ui::factCell("Shown", shown, mark(figure ? figure->measured : rates.shownMeasured), nullptr, half);
                 ImGui::EndGroup();
-                ImGui::PopStyleVar();
                 if (thisRunAfter)
                     ImGui::SetItemTooltip("Every frame shown passes vkDaedalus, so shown is timed and rendered is it divided by %ux", inUse->multiplier);
                 else if (figure && figure->measured)
@@ -838,17 +787,6 @@ namespace vkBasalt
         const std::string shownProfile = inUse ? inUse->name : frameGenerationProfileNameOf(activeProfileName);
         if (frameGenerationLayerLoaded() && frameGenerationProfileHere && *frameGenerationProfileHere != shownProfile)
             ui::noteBox(("Running " + *frameGenerationProfileHere + "; " + shownProfile + " from the next launch").c_str(), palette.warn);
-        if (!frameGenerationDll)
-            frameGenerationDll = lsfgDllStatus(frameGenerationFile->global);
-        if (!frameGenerationDll->found && !frameGenerationDll->inSteamLibrary)
-        {
-            ui::errorText("lsfg-vk.dll not found");
-            ImGui::SetItemTooltip("Install Lossless Scaling in Steam, on its lsfg-vk branch (Properties, Betas)");
-            if (ui::rowButton("Look again"))
-                frameGenerationDll.reset();
-        }
-        ui::divider();
-
         if (flipped)
         {
             ui::endScrollArea();
@@ -857,116 +795,97 @@ namespace vkBasalt
         }
         if (!inUse)
         {
+            ui::groupGap();
             renderFrameGenerationGlobals();
             if (!frameGenerationProblem.empty())
                 ui::errorText(("Not changed: " + frameGenerationProblem).c_str());
             ui::endScrollArea();
             ui::footer();
-            if (activeProfileName.empty())
-                ui::note("Off");
-            else
-                ui::notef("Off for profile %s", activeProfileName.c_str());
+            ui::footerNote(activeProfileName.empty() ? "Off" : "Off for profile " + activeProfileName);
             return;
         }
 
         FrameGenerationProfile tuned   = frameGenerationDraft ? *frameGenerationDraft : *inUse;
         bool                   changed = false;
         bool                   held    = false;
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(12.0f), ui::px(2.0f)));
-        const bool table = ImGui::BeginTable("##framegen", 2, ImGuiTableFlags_SizingStretchSame);
-        ImGui::PopStyleVar();
-        if (table)
+        const auto caption = [&](const char* text, const char* tip) {
+            ui::sectionLabel(text, "profile", tip);
+        };
+        const std::string liveTip = "Kept in lsfg-vk's profile " + inUse->name + ", which every game running the vkDaedalus profile " + activeProfileName +
+                                    " shares. Applies at once.";
+        caption("Live", liveTip.c_str());
+        ui::beginPanel();
+        if (on)
         {
-            ImGui::TableNextColumn();
-            const auto caption = [&](const char* text, const char* tip) {
-                ui::sectionLabel(text);
-                ImGui::SetItemTooltip("%s", tip);
-                ImGui::SameLine();
-                ImGui::PushFont(nullptr, FontSize::label);
-                ImGui::TextColored(palette.faint, "profile");
-                ImGui::PopFont();
-                ImGui::SetItemTooltip("%s", tip);
-                ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
-            };
-            const std::string liveTip = "Kept in lsfg-vk's profile " + inUse->name + ", which every game running the vkDaedalus profile " + activeProfileName +
-                                        " shares. Applies at once.";
-            caption("Live", liveTip.c_str());
-            ui::beginPanel();
-            if (on)
-            {
-                ui::panelRow();
-                int  multiplier = static_cast<int>(tuned.multiplier);
-                char shown[16];
-                std::snprintf(shown, sizeof(shown), "%dx", multiplier);
-                ui::sliderRowBegin("Multiplier", shown);
-                ui::sliderInt("##Multiplier", &multiplier, lowestOnMultiplier, highestOfferedMultiplier, ImGuiSliderFlags_AlwaysClamp);
-                held             = ImGui::IsItemActive();
-                changed          = ImGui::IsItemDeactivatedAfterEdit();
-                tuned.multiplier = static_cast<uint32_t>(multiplier);
-                ImGui::SetItemTooltip("Frames shown per real frame: 2x doubles them");
-                ui::sliderRowEnd(shown);
-            }
-            ui::panelRow();
-            char flow[16];
-            std::snprintf(flow, sizeof(flow), "%.2f", tuned.flowScale);
-            ui::sliderRowBegin("Flow scale", flow);
-            ui::sliderFloat("##Flow scale", &tuned.flowScale, lowestFlowScale, highestFlowScale, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            tuned.flowScale = std::round(tuned.flowScale * 100.0f) / 100.0f;
-            held            = held || ImGui::IsItemActive();
-            changed         = ImGui::IsItemDeactivatedAfterEdit() || changed;
-            ImGui::SetItemTooltip("Lower is faster and looks worse");
-            ui::sliderRowEnd(flow);
-            ui::panelRow();
-            changed = ui::checkbox("Performance mode", &tuned.performanceMode) || changed;
-            ImGui::SetItemTooltip("Much faster, slightly lower quality");
-            ui::endPanel();
-            const auto startOnly = [&](const char* label, bool& value, const char* tooltip) {
-                const bool flippedHere = ui::checkbox(label, &value);
-                ImGui::SetItemTooltip("Read when the game starts. %s", tooltip);
-                ui::nextLaunchAtRight(label, std::find(waiting.begin(), waiting.end(), std::string(label)) != waiting.end());
-                return flippedHere;
-            };
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
-            caption("Output", liveTip.c_str());
-            ui::beginPanel();
-            const float column = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
-            const auto  combo  = [&](const char* label, const char* id, auto& choices, std::optional<std::string>& value) {
-                ui::label(label);
-                ui::atColumn(column);
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                const bool chosen = chooseFrom(id, choices, value, "sRGB");
-                ImGui::SetItemTooltip("Leave sRGB unless the game outputs HDR");
-                return chosen;
-            };
-            ui::panelRow();
-            changed = combo("Colour space", "##Colour space", lsfgColorSpaces, tuned.colorSpace) || changed;
-            ui::panelRow();
-            changed = combo("Transfer", "##Transfer function", lsfgTransferFunctions, tuned.transferFunction) || changed;
-            ui::endPanel();
-
-            ui::nextColumn();
-            caption("Next launch", "Saved now and read when a game on this profile starts: lsfg-vk builds its swapchain then, and the Vulkan "
-                                                          "loader fixes the order of the layers then.");
-            ui::beginPanel();
-            bool after = effectsAfterFrameGenerationSaved();
-            if (!activeProfilePath.empty())
-            {
-                ui::panelRow();
-                if (startOnly("Effects after frame generation", after, "Needs vkdaedalus-run. Saved in the vkDaedalus profile."))
-                {
-                    effectsAfterFrameGeneration = after;
-                    autoSaveProfile();
-                }
-            }
-            ui::panelRow();
-            changed = startOnly("Force vsync (FIFO)", tuned.overridePresentMode, "lsfg-vk paces its frames on FIFO; its docs say leave it on.") || changed;
-            ui::panelRow();
-            changed = startOnly("Keep swapchain image count", tuned.preserveSwapchainImageCount, "Only if a game crashes with frame generation, says lsfg-vk.") || changed;
-            ui::endPanel();
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
-            renderFrameGenerationGlobals();
-            ImGui::EndTable();
+            int  multiplier = static_cast<int>(tuned.multiplier);
+            char shown[16];
+            std::snprintf(shown, sizeof(shown), "%dx", multiplier);
+            ui::sliderRowBegin("Multiplier", shown);
+            ui::sliderInt("##Multiplier", &multiplier, lowestOnMultiplier, highestOfferedMultiplier, ImGuiSliderFlags_AlwaysClamp);
+            held             = ImGui::IsItemActive();
+            changed          = ImGui::IsItemDeactivatedAfterEdit();
+            tuned.multiplier = static_cast<uint32_t>(multiplier);
+            ImGui::SetItemTooltip("Frames shown per real frame: 2x doubles them");
+            ui::sliderRowEnd(shown);
         }
+        char flow[16];
+        std::snprintf(flow, sizeof(flow), "%.2f", tuned.flowScale);
+        ui::sliderRowBegin("Flow scale", flow);
+        ui::sliderFloat("##Flow scale", &tuned.flowScale, lowestFlowScale, highestFlowScale, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        tuned.flowScale = std::round(tuned.flowScale * 100.0f) / 100.0f;
+        held            = held || ImGui::IsItemActive();
+        changed         = ImGui::IsItemDeactivatedAfterEdit() || changed;
+        ImGui::SetItemTooltip("Lower is faster and looks worse");
+        ui::sliderRowEnd(flow);
+        ui::panelRow();
+        changed = ui::toggle("Performance mode", &tuned.performanceMode) || changed;
+        ImGui::SetItemTooltip("Much faster, slightly lower quality");
+        ui::endPanel();
+        const auto startOnly = [&](const char* label, bool& value, const char* tooltip) {
+            const bool flippedHere = ui::toggle(label, &value);
+            ImGui::SetItemTooltip("Read when the game starts. %s", tooltip);
+            ui::nextLaunchAtRight(label, std::find(waiting.begin(), waiting.end(), std::string(label)) != waiting.end());
+            return flippedHere;
+        };
+        ui::groupGap();
+        caption("Output", liveTip.c_str());
+        ui::beginPanel();
+        const float column = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
+        const auto  combo  = [&](const char* label, const char* id, auto& choices, std::optional<std::string>& value) {
+            ui::label(label);
+            ui::atColumn(column);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            const bool chosen = chooseFrom(id, choices, value, "sRGB");
+            ImGui::SetItemTooltip("Leave sRGB unless the game outputs HDR");
+            return chosen;
+        };
+        ui::panelRow();
+        changed = combo("Colour space", "##Colour space", lsfgColorSpaces, tuned.colorSpace) || changed;
+        ui::panelRow();
+        changed = combo("Transfer", "##Transfer function", lsfgTransferFunctions, tuned.transferFunction) || changed;
+        ui::endPanel();
+
+        ui::groupGap();
+        caption("Next launch", "Saved now and read when a game on this profile starts: lsfg-vk builds its swapchain then, and the Vulkan "
+                                                      "loader fixes the order of the layers then.");
+        ui::beginPanel();
+        bool after = effectsAfterFrameGenerationSaved();
+        if (!activeProfilePath.empty())
+        {
+            ui::panelRow();
+            if (startOnly("Effects after frame generation", after, "Needs vkdaedalus-run. Saved in the vkDaedalus profile."))
+            {
+                effectsAfterFrameGeneration = after;
+                autoSaveProfile();
+            }
+        }
+        ui::panelRow();
+        changed = startOnly("Force vsync (FIFO)", tuned.overridePresentMode, "lsfg-vk paces its frames on FIFO; its docs say leave it on.") || changed;
+        ui::panelRow();
+        changed = startOnly("Keep swapchain image count", tuned.preserveSwapchainImageCount, "Only if a game crashes with frame generation, says lsfg-vk.") || changed;
+        ui::endPanel();
+        ui::groupGap();
+        renderFrameGenerationGlobals();
 
         renderFrameOrderNote();
 
@@ -980,22 +899,14 @@ namespace vkBasalt
             ui::errorText(("Not changed: " + frameGenerationProblem).c_str());
         ui::endScrollArea();
         ui::footer();
-        ui::notef("lsfg-vk profile %s, %zu %s", inUse->name.c_str(), inUse->activeIn.size(), inUse->activeIn.size() == 1 ? "game" : "games");
+        ui::footerNote("lsfg-vk profile " + inUse->name + ", " + ui::gamesWords(inUse->activeIn.size()));
     }
 
     void ImGuiOverlay::renderFrameGenerationGlobals()
     {
         static ImGui::FileBrowser dllBrowser;
         const OverlayPalette&     palette = activePalette();
-        ImGui::AlignTextToFramePadding();
-        ui::sectionLabel("lsfg-vk");
-        ImGui::SetItemTooltip("lsfg-vk's own settings, the same for every game. Read when a game starts.");
-        ImGui::SameLine();
-        ImGui::PushFont(nullptr, FontSize::label);
-        ImGui::TextColored(palette.faint, "all games");
-        ImGui::PopFont();
-        ImGui::SetItemTooltip("lsfg-vk's own settings, the same for every game. Read when a game starts.");
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
+        ui::sectionLabel("lsfg-vk", "all games", "lsfg-vk's own settings, the same for every game. Read when a game starts.");
         if (!frameGenerationLayerLoaded() && frameGenerationLayerVisible() == false)
         {
             ui::note("lsfg-vk is not installed");
@@ -1011,11 +922,8 @@ namespace vkBasalt
             frameGenerationGlobalAtStart = global;
         ui::beginPanel();
         ui::panelRow();
-        const float column = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
-        ui::label("Half precision");
-        ImGui::SetItemTooltip("Read when a game starts. lsfg-vk: it does not affect quality.");
-        ui::atColumn(column);
-        bool changed = ui::checkbox("##Half precision", &global.allowHalfPrecision);
+        const float column  = ImGui::GetCursorPosX() + ui::px(ui::Size::labelColumn);
+        bool        changed = ui::toggle("##Half precision", "Half precision", &global.allowHalfPrecision);
         ImGui::SetItemTooltip("Read when a game starts. lsfg-vk: it does not affect quality.");
         ui::nextLaunchAtRight("Half precision", global.allowHalfPrecision != frameGenerationGlobalAtStart->allowHalfPrecision);
 
@@ -1039,10 +947,7 @@ namespace vkBasalt
         }
         else
             ui::badge(Badge{Tone::Bad, Icon::Warning, "Not found"}, "lsfg-vk.dll is in none of the places lsfg-vk looks", true);
-        const float trailing = ui::buttonWidth("Change...", ui::Kind::Secondary, true)
-                             + (frameGenerationDll->found ? 0.0f : ImGui::GetStyle().ItemSpacing.x + ui::buttonWidth("Look again", ui::Kind::Secondary, true))
-                             + ui::nextLaunchRoom(dllWaits);
-        ui::alignRight(trailing);
+        ui::alignRight(ui::buttonWidth("Change...", ui::Kind::Secondary, true) + ui::nextLaunchRoom(dllWaits));
         if (ui::lineButton("Change..."))
         {
             dllBrowser.SetTitle("Choose lsfg-vk.dll");
@@ -1051,13 +956,9 @@ namespace vkBasalt
             dllBrowser.SetPwd(home ? home : "/");
             dllBrowser.Open();
         }
-        if (!frameGenerationDll->found)
-        {
-            ImGui::SameLine();
-            if (ui::lineButton("Look again"))
-                frameGenerationDll.reset();
-        }
         ui::nextLaunch("lsfg-vk.dll", dllWaits);
+        if (!frameGenerationDll->found && !frameGenerationDll->inSteamLibrary)
+            ui::rowNote("Install Lossless Scaling in Steam, on its lsfg-vk branch (Properties, Betas)", palette.muted);
         ui::endPanel();
         ImGuiErrorRecoveryState beforeBrowser;
         ImGui::ErrorRecoveryStoreState(&beforeBrowser);

@@ -285,6 +285,42 @@ int main(int argc, char** argv)
             return 1;
         }
     }
+    VkBasaltSettings everyOther;
+    everyOther.maxEffects            = 42;
+    everyOther.toggleKey             = "F1";
+    everyOther.reloadKey             = "F2";
+    everyOther.overlayKey            = "F3";
+    everyOther.previewKey            = "F4";
+    everyOther.frameGenerationKey    = "F5";
+    everyOther.overlayOpacityPercent = 97;
+    everyOther.overlaySizePercent    = 150;
+    everyOther.enableOnLaunch        = !defaults.enableOnLaunch;
+    everyOther.depthCapture          = !defaults.depthCapture;
+    everyOther.autoApply             = !defaults.autoApply;
+    everyOther.autoApplyDelayMs      = 350;
+    everyOther.effectGpuTiming       = !defaults.effectGpuTiming;
+    everyOther.liveReshadeUniforms   = !defaults.liveReshadeUniforms;
+    everyOther.logLevel              = "warn";
+    everyOther.launchNotice          = LaunchNotice::Never;
+    everyOther.hud                   = !defaults.hud;
+    everyOther.hudItems              = "fps,frametime";
+    everyOther.palette               = "steel";
+    everyOther.accent                = "2ecc71";
+    for (const VkBasaltSettings& chosen : {everyOther, defaults})
+        if (!ConfigSerializer::saveSettings(chosen) || !(ConfigSerializer::loadSettings() == chosen))
+        {
+            std::printf("FAIL: a setting saved to settings.conf did not come back as it was saved\n");
+            return 1;
+        }
+    for (const char* refused : {"accent = #2ecc71", "accent = 2ecc7", "accent = green", "accent ="})
+    {
+        std::ofstream(settingsFile) << refused << "\n";
+        if (!ConfigSerializer::loadSettings().accent.empty())
+        {
+            std::printf("FAIL: the settings.conf line \"%s\" must leave the scheme its own accent\n", refused);
+            return 1;
+        }
+    }
     std::ofstream(settingsFile) << "launchNotice = sometimes\n";
     if (ConfigSerializer::loadSettings().launchNotice != defaults.launchNotice)
     {

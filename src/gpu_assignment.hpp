@@ -298,7 +298,7 @@ namespace vkBasalt
         if (facts.notMade)
             return "could not start: " + *facts.notMade;
         if (!facts.rowsAssigned)
-            return "no effect runs on it: pick it in an effect's GPU menu on the Effects card";
+            return "no effect runs on it: pick it in an effect's GPU menu on the Effects page";
         if (facts.runsChain)
             return "in use";
         if (!facts.sharingEnabled)
@@ -309,7 +309,7 @@ namespace vkBasalt
             return "starting";
         if (!facts.refusal.empty())
             return "its effects run on GPU 1: " + facts.refusal;
-        return "its effects run on GPU 1, and the Effects card says why";
+        return "its effects run on GPU 1, and the Effects page says why";
     }
 
     inline std::vector<uint32_t> otherGpusUsed(const std::vector<uint32_t>& ownNumbers)

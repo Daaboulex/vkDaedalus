@@ -1,8 +1,6 @@
 #include "overlay/overlay_style.hpp"
 #include "overlay/palette_names.hpp"
 
-#include <array>
-#include <cstdint>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -15,75 +13,24 @@ namespace vkBasalt
 {
     namespace
     {
-        struct Surfaces
-        {
-            uint32_t panel, raised, row, control, bar;
-        };
-
-        constexpr Surfaces plain{0x101317, 0x1A222C, 0x151A21, 0x1B2129, 0x0B0D10};
-
-        OverlayPalette paletteOf(uint32_t accent, uint32_t strong, uint32_t tint, Surfaces surfaces, uint32_t warn, uint32_t ok, uint32_t bad, uint32_t info)
-        {
-            OverlayPalette p;
-            p.accent   = hexColour(accent);
-            p.strong   = hexColour(strong);
-            p.onStrong = hexColour(0xFFFFFF);
-            p.panel    = hexColour(surfaces.panel);
-            p.raised   = hexColour(surfaces.raised);
-            p.row      = hexColour(surfaces.row);
-            p.control  = hexColour(surfaces.control);
-            p.bar      = hexColour(surfaces.bar);
-            p.tint     = hexColour(tint);
-            p.warn     = hexColour(warn);
-            p.ok       = hexColour(ok);
-            p.bad      = hexColour(bad);
-            p.info     = hexColour(info);
-            return p;
-        }
-
-        OverlayPalette neutral(uint32_t accent, uint32_t strong, uint32_t tint)
-        {
-            return paletteOf(accent, strong, tint, plain, 0xF2A541, 0x7EE0A1, 0xF06A6A, accent);
-        }
-
-        const std::array<OverlayPalette, paletteNames.size()>& palettes()
-        {
-            static const std::array<OverlayPalette, paletteNames.size()> all = {
-                paletteOf(0xA88FD0, 0x6E4E8C, 0x241F30, {0x121117, 0x1E1B26, 0x17151D, 0x201D29, 0x0B0A0E}, 0xDEAA7C, 0xC6E8AA, 0xD16563, 0xACCEDF),
-                paletteOf(0xC455FC, 0x8B2FD0, 0x26173A, {0x121019, 0x211A2E, 0x18151F, 0x221C2D, 0x0B0A10}, 0xFC8C54, 0xA4FC4C, 0xF45C54, 0x9CDCFC),
-                neutral(0xC455FC, 0x8B2FD0, 0x26173A),
-                neutral(0x6EA8FE, 0x2F6FDE, 0x13223A),
-                neutral(0x7C9CFF, 0x3D5BD9, 0x172040),
-                neutral(0x9DB4D0, 0x47627F, 0x1A222C),
-                neutral(0x67D4F5, 0x11779A, 0x0E2A33),
-                neutral(0xE879F9, 0xA3329F, 0x2C1530),
-                paletteOf(0x6EA8FE, 0x2F6FDE, 0x1C2A42, {0x1C2129, 0x283040, 0x232A33, 0x2A313C, 0x151920}, 0xF2A541, 0x7EE0A1, 0xF17070, 0x6EA8FE),
-            };
-            return all;
-        }
-
-        size_t activeIndex = 0;
-    }
-
-    const OverlayPalette& overlayPalette(std::string_view word)
-    {
-        for (size_t i = 0; i < paletteNames.size(); i++)
-            if (paletteNames[i].word == word)
-                return palettes()[i];
-        return palettes()[0];
+        OverlayPalette activeColours = overlayPalette(paletteNames[0].word);
     }
 
     const OverlayPalette& activePalette()
     {
-        return palettes()[activeIndex];
+        return activeColours;
     }
 
-    void useOverlayPalette(std::string_view word)
+    bool OverlayColours::follow(const std::string& wantedScheme, const std::string& wantedAccent)
     {
-        activeIndex = 0;
-        for (size_t i = 0; i < paletteNames.size(); i++)
-            if (paletteNames[i].word == word)
-                activeIndex = i;
+        if (wantedScheme == scheme && wantedAccent == accent)
+            return false;
+        if (wantedScheme != scheme)
+            desktop = wantedScheme == followDesktop ? desktopColours() : std::nullopt;
+        scheme        = wantedScheme;
+        accent        = wantedAccent;
+        activeColours = overlayPalette(scheme, accent, desktop);
+        return true;
     }
 
     OverlayFonts loadOverlayFonts(ImFontAtlas& atlas)
@@ -212,7 +159,7 @@ namespace vkBasalt
         c[ImGuiCol_DragDropTargetBg]           = p.tint;
         c[ImGuiCol_UnsavedMarker]              = p.warn;
         c[ImGuiCol_NavWindowingHighlight]      = p.accent;
-        c[ImGuiCol_NavWindowingDimBg]          = hexColour(0x05070A, 0.5f);
-        c[ImGuiCol_ModalWindowDimBg]           = hexColour(0x05070A, 0.5f);
+        c[ImGuiCol_NavWindowingDimBg]          = none;
+        c[ImGuiCol_ModalWindowDimBg]           = none;
     }
 }

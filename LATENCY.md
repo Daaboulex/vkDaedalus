@@ -1,6 +1,6 @@
-# How the overlay's Performance card gets its numbers
+# How the overlay's Performance page gets its numbers
 
-Every figure on the Performance card is one of three kinds, and the card says which:
+Every figure on the Performance page is one of three kinds, and the page says which:
 
 - measured: read from a clock, with the formula below;
 - derived: computed only from measured figures;
@@ -61,7 +61,7 @@ A game started with `vkdaedalus-run` with its effects before frame generation al
 counter, a layer of vkDaedalus's own library that the order layers place directly below lsfg-vk or
 MAKO. It times every present frame generation makes on the game's device, on the clock the layer
 uses, so there the frames shown are measured, at a fixed multiplier and in Adaptive alike, and the
-Performance card adds their gaps over the last 10 s. The estimates above apply only where the
+Performance page adds their gaps over the last 10 s. The estimates above apply only where the
 counter is not loaded.
 
 ```example
@@ -119,7 +119,7 @@ older than 15 frames: 8.74%
   written before the effect ahead of it ends, so their sum is no bound.
 - Effects on other GPUs and the hand-offs to and from them, measured: from the game's GPU
   finishing its copy out to the same GPU starting its copy back, both stamps on the same queue,
-  read back only while the Performance or GPUs card shows them.
+  read back only while the Performance or GPUs page shows them.
 - The round trip's parts, with Per-effect GPU timing on, measured: on each other GPU the upload,
   its effects and the download, each between two timestamps on that GPU. Waiting is worked out,
   not measured: the round trip less those parts, the hand-offs between the GPUs and their queues.

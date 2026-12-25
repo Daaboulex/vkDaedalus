@@ -41,7 +41,7 @@ gap is a 60 Hz display's 16.67 ms but the shortest 1% are a small fraction of a 
 tables show, because lsfg-vk queues a generated frame right behind a real one. A counter that turns one gap
 into an FPS figure then shows tens of thousands of FPS while the screen shows 120. MAKO LSFG queues its
 frames the same way: timed below it at 2x, the longest gap of each second was the game's own frame time
-and the shortest a small fraction of a millisecond. vkDaedalus's own Performance card counts the presents
+and the shortest a small fraction of a millisecond. vkDaedalus's own Performance page counts the presents
 over a second and over 10 seconds instead, and where its present counter runs below frame generation it
 gives the shortest gap between the frames shown as a time, not as an FPS figure, as
 [LATENCY.md](../LATENCY.md) describes.

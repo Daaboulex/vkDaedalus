@@ -21,32 +21,35 @@ namespace vkBasalt
 {
     namespace
     {
-        void centredText(ImDrawList* list, ImFont* font, float size, float centreX, float y, ImU32 colour, const char* text)
+        ImVec4 seeThrough(const ImVec4& colour, float opacity)
         {
-            const ImVec2 extent = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
-            list->AddText(font, size, ImVec2(centreX - extent.x * 0.5f, y), colour, text);
+            return ImVec4(colour.x, colour.y, colour.z, colour.w * opacity);
         }
 
-        TileState compactTile(const char* label, const char* title, const LayoutRect& rect, Icon icon, bool selected, bool dim, const char* note, ImFont* font,
-                              const OverlayPalette& palette)
+        void drawRailItem(const char* label, const char* shown, const LayoutRect& rect, Icon icon, bool selected, bool dim, bool warns, const std::string& tip, float s,
+                          ImFont* font, const OverlayPalette& palette, bool& clicked)
         {
-            const TileState state = ui::tile(label, rect, selected);
-            if (note != nullptr && *note != '\0')
-                ImGui::SetItemTooltip("%s", note);
-            ImDrawList*  list = ImGui::GetWindowDrawList();
-            const float  s    = rect.h / 64.0f;
-            const float  size = 22.0f * s;
-            const ImVec4 ink  = dim ? palette.disabled : (selected ? palette.accent : palette.secondary);
-            const float       textSize = FontSize::caption * s;
-            const std::string shown    = title;
-            const ImVec2      extent   = font->CalcTextSizeA(textSize, FLT_MAX, rect.w - 6.0f * s, shown.c_str());
-            const bool        wrapped  = extent.y > textSize * 1.5f;
-            const ImVec4      clip(rect.x, rect.y, rect.right(), rect.bottom());
-            if (!wrapped)
-                drawIcon(list, icon, ImVec2(rect.x + (rect.w - size) * 0.5f, rect.y + 10.0f * s), size, ImGui::GetColorU32(ink));
-            list->AddText(font, textSize, ImVec2(rect.x + std::max(3.0f * s, (rect.w - extent.x) * 0.5f), wrapped ? rect.y + (rect.h - extent.y) * 0.5f : rect.y + 38.0f * s),
-                          ImGui::GetColorU32(dim ? palette.disabled : (selected ? palette.bright : palette.text)), shown.c_str(), nullptr, rect.w - 6.0f * s, &clip);
-            return state;
+            clicked = ui::railItem(label, rect, selected).clicked;
+            if (!selected && !tip.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+            {
+                ImGui::SetNextWindowPos(ImVec2(rect.right() + 4.0f * s, rect.y + rect.h * 0.5f), ImGuiCond_Always, ImVec2(0.0f, 0.5f));
+                ImGui::BeginTooltip();
+                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+                ImGui::TextUnformatted(tip.c_str());
+                ImGui::PopTextWrapPos();
+                ImGui::EndTooltip();
+            }
+            ImDrawList*  list    = ImGui::GetWindowDrawList();
+            const float  side    = 22.0f * s;
+            const float  size    = FontSize::caption * s;
+            const float  centre  = rect.x + rect.w * 0.5f;
+            const float  iconTop = rect.y + 9.0f * s;
+            const ImVec2 extent  = font->CalcTextSizeA(size, FLT_MAX, 0.0f, shown);
+            drawIcon(list, icon, ImVec2(centre - side * 0.5f, iconTop), side, ImGui::GetColorU32(dim ? palette.disabled : selected ? palette.accent : palette.secondary));
+            list->AddText(font, size, ImVec2(centre - extent.x * 0.5f, iconTop + side + 3.0f * s),
+                          ImGui::GetColorU32(dim ? palette.disabled : selected ? palette.bright : palette.muted), shown);
+            if (warns)
+                list->AddCircleFilled(ImVec2(centre + side * 0.5f + 3.0f * s, iconTop + 2.0f * s), 3.0f * s, ImGui::GetColorU32(palette.warn));
         }
     }
 
@@ -62,10 +65,11 @@ namespace vkBasalt
         return resolveDesktopScale(inputs);
     }
 
-    void ImGuiOverlay::applyFrameScale(float scale)
+    void ImGuiOverlay::applyLook(float scale)
     {
-        if (scale == appliedScale)
+        if (!colours.follow(settingsManager.getPalette(), settingsManager.getAccent()) && scale == appliedScale)
             return;
+        applyOverlayStyle(baseStyle, activePalette());
         scaleOverlayStyle(ImGui::GetStyle(), baseStyle, scale);
         appliedScale = scale;
     }
@@ -84,19 +88,18 @@ namespace vkBasalt
                              && (makoLayerLoaded() || !frameGenerationLayerDisabledBy(FrameGenerationLayer::Mako));
         if (!scaling && openSection == OverlaySection::Scaling)
             openSection = OverlaySection::FrameGeneration;
-        const FrameLayout layout = frameLayout(io.DisplaySize.x, io.DisplaySize.y, desktopScale().scale, scaling ? 4 : 3);
-        applyFrameScale(layout.scale);
+        const std::vector<OverlayWarning> warnings = overlayWarnings();
+        const FrameLayout layout = frameLayout(io.DisplaySize.x, io.DisplaySize.y, desktopScale().scale, scaling ? 9 : 8, warnings.size());
+        applyLook(layout.scale);
         ui::beginFrame(fonts);
         const OverlayPalette& palette = activePalette();
 
         frameShown = approach(frameShown, 1.0f, io.DeltaTime, Motion::openSeconds);
 
-        const float backdrop = static_cast<float>(settingsManager.getOverlayBackdropPercent()) / 100.0f * frameShown;
-        ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), io.DisplaySize, ImGui::GetColorU32(ImVec4(5.0f / 255.0f, 7.0f / 255.0f, 10.0f / 255.0f, backdrop)));
-
+        const float opacity = static_cast<float>(settingsManager.getOverlayOpacityPercent()) / 100.0f;
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, frameShown);
-        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
+        ImGui::SetNextWindowPos(topLeft(layout.panel), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(layout.panel.w, layout.panel.h), ImGuiCond_Always);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         ImGui::Begin("vkDaedalus", nullptr,
@@ -105,24 +108,33 @@ namespace vkBasalt
         ImGui::PopStyleVar(2);
 
         processShaderTest();
-        renderFrameTopBar(layout, palette);
-        renderWarnings(layout.warnings, palette);
-        renderProfileTile(layout.leftTiles[0], palette);
-        renderEffectsSwitchTile(layout.leftTiles[1], palette);
-        renderSafeAntiCheatTile(layout.leftTiles[2], palette);
-        renderSectionTiles(layout, palette, fg);
-        renderRightTiles(layout, palette);
+        ImDrawList*  list  = ImGui::GetWindowDrawList();
+        const ImU32  bar   = ImGui::GetColorU32(seeThrough(palette.bar, opacity));
+        const ImU32  line  = ImGui::GetColorU32(palette.line);
+        const ImVec2 inner = topLeft(layout.status);
+        list->AddRectFilled(topLeft(layout.header), bottomRight(layout.header), bar);
+        list->AddRectFilled(topLeft(layout.rail), bottomRight(layout.rail), bar);
+        list->AddRectFilled(inner, bottomRight(layout.warnings), ImGui::GetColorU32(seeThrough(palette.panel, opacity)));
+        list->AddLine(ImVec2(0.0f, inner.y), ImVec2(layout.panel.right(), inner.y), line);
+        list->AddLine(ImVec2(inner.x, layout.status.bottom()), ImVec2(layout.panel.right(), layout.status.bottom()), line);
+        renderFrameHeader(layout, palette);
+        renderRail(layout, palette, fg);
+        renderStatusLine(layout, palette);
+        renderWarnings(layout, warnings, palette);
         ImGui::End();
 
         if (openSection)
         {
-            const LayoutRect card = layout.card();
+            const LayoutRect& card = layout.card;
             ImGui::PushStyleVar(ImGuiStyleVar_Alpha, frameShown);
             ImGui::SetNextWindowPos(topLeft(card), ImGuiCond_Always);
             ImGui::SetNextWindowSize(ImVec2(card.w, card.h), ImGuiCond_Always);
+            ImGui::SetNextWindowBgAlpha(opacity);
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ui::px(ui::Size::cardPadX), ui::px(ui::Size::cardPadY)));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
             ImGui::Begin("vkDaedalus card", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-            ImGui::PopStyleVar();
+            ImGui::PopStyleVar(3);
             ImGui::PushTextWrapPos(0.0f);
             switch (*openSection)
             {
@@ -151,47 +163,60 @@ namespace vkBasalt
         ImGui::PopStyleVar();
     }
 
-    void ImGuiOverlay::renderFrameTopBar(const FrameLayout& layout, const OverlayPalette& palette)
+    void ImGuiOverlay::renderFrameHeader(const FrameLayout& layout, const OverlayPalette& palette)
     {
-        ImDrawList*       list = ImGui::GetWindowDrawList();
-        const float       s    = layout.scale;
-        const LayoutRect& bar  = layout.topBar;
-        list->AddRectFilled(topLeft(bar), bottomRight(bar), ImGui::GetColorU32(palette.bar));
+        ImDrawList*       list  = ImGui::GetWindowDrawList();
+        const float       s     = layout.scale;
+        const LayoutRect& bar   = layout.header;
+        const float       side  = ui::Size::control * s;
+        const float       top   = bar.y + (bar.h - side) * 0.5f;
+        const float       wing  = 26.0f * s;
+        const float       brand = FontSize::tile * s;
+        const float       left  = bar.x + 14.0f * s;
+        drawWing(list, ImVec2(left, bar.y + (bar.h - wing) * 0.5f), wing, palette);
+        list->AddText(fonts.heading, brand, ImVec2(left + wing + ui::Size::gap * s, bar.y + (bar.h - brand) * 0.5f), ImGui::GetColorU32(palette.text), "vkDaedalus");
 
-        const float barLeft    = layout.compact ? layout.contentLeft : bar.x + 18.0f * s;
-        const float barRight   = layout.compact ? layout.contentLeft + layout.contentWidth : bar.right() - 16.0f * s;
-        const float wingHeight = 32.0f * s;
-        drawWing(list, ImVec2(barLeft, bar.y + (bar.h - wingHeight) * 0.5f), wingHeight, ImGui::GetColorU32(palette.accent), ImGui::GetColorU32(palette.bar));
-        const float brandSize = FontSize::brand * s;
-        list->AddText(fonts.heading, brandSize, ImVec2(barLeft + 32.0f * s, bar.y + (bar.h - brandSize) * 0.5f), ImGui::GetColorU32(palette.text), "vkDaedalus");
-
-        const float      side = ui::Size::control * s;
-        const float      top  = bar.y + (bar.h - side) * 0.5f;
-        const LayoutRect close{barRight - side, top, side, side};
+        const auto drawGlyph = [&](Icon icon, const LayoutRect& rect, float size) {
+            drawIcon(list, icon, ImVec2(rect.x + (rect.w - size) * 0.5f, rect.y + (rect.h - size) * 0.5f), size, ImGui::GetColorU32(palette.text));
+        };
+        const LayoutRect close{bar.right() - ui::Size::gap * s - side, top, side, side};
         const TileState  closeState = ui::pressable("Close##frame", close, ui::Kind::Quiet);
         ImGui::SetItemTooltip("Close (%s)", settingsManager.getOverlayKey().c_str());
-        const float iconSize = 18.0f * s;
-        drawIcon(list, Icon::Close, ImVec2(close.x + (side - iconSize) * 0.5f, close.y + (side - iconSize) * 0.5f), iconSize, ImGui::GetColorU32(palette.text));
+        drawGlyph(Icon::Close, close, 18.0f * s);
         if (closeState.clicked)
             closeRequested = true;
 
         const std::string previewKey = settingsManager.getPreviewKey();
-        const float       textSize   = FontSize::body * s;
-        const float       icon       = 16.0f * s;
-        const float       pad        = 14.0f * s;
-        const float       gap        = ui::Size::gap * s;
-        const ImVec2      label      = fonts.body->CalcTextSizeA(textSize, FLT_MAX, 0.0f, "Preview");
-        const ImVec2      cap        = keyCapSize(fonts.body, FontSize::caption * s, previewKey.c_str());
-        const float       width      = pad + icon + gap + label.x + gap + cap.x + pad;
-        const LayoutRect  preview{close.x - ui::Size::gap * s - width, top, width, side};
-        const TileState   previewState = ui::pressable("Preview", preview, ui::Kind::Secondary);
+        const LayoutRect  preview{close.x - side, top, side, side};
+        const TileState   previewState = ui::pressable("Preview", preview, ui::Kind::Quiet);
         if (!previewState.held)
-            ImGui::SetItemTooltip(isInputBlocked() ? "Hold %s or this button: the overlay hides, the game still gets no input" : "Hold %s or this button: the overlay hides", previewKey.c_str());
-        drawIcon(list, Icon::Eye, ImVec2(preview.x + pad, preview.y + (side - icon) * 0.5f), icon, ImGui::GetColorU32(palette.text));
-        list->AddText(fonts.body, textSize, ImVec2(preview.x + pad + icon + gap, preview.y + (side - textSize) * 0.5f), ImGui::GetColorU32(palette.text), "Preview");
-        drawKeyCap(list, fonts.body, FontSize::caption * s, ImVec2(preview.right() - pad - cap.x, preview.y + (side - cap.y) * 0.5f), previewKey.c_str(), palette);
+            ImGui::SetItemTooltip(isInputBlocked() ? "Hold this button or %s: the overlay hides, the game still gets no input" : "Hold this button or %s: the overlay hides", previewKey.c_str());
+        drawGlyph(Icon::Eye, preview, 18.0f * s);
         if (previewState.held)
             previewingByMouse = true;
+
+        const float width = 160.0f * s;
+        renderProfilePicker({preview.x - ui::Size::gap * s - width, top, width, side}, palette);
+    }
+
+    void ImGuiOverlay::renderStatusLine(const FrameLayout& layout, const OverlayPalette& palette)
+    {
+        const FrameStats                    stats      = frameStats(latency.lastSecondMs);
+        const std::optional<uint32_t>       multiplier = frameGenerationMultiplierHere();
+        const std::optional<AdaptiveTarget> adaptive   = frameGenerationAdaptiveHere();
+        const std::string                   rate       = stats.count > 0 ? rateLine(stats.fps, multiplier, adaptive,
+                                                                                    (multiplier || adaptive) && effectsRunAfterFrameGeneration(pLogicalDevice->frameGenerationPlace))
+                                                                         : "";
+        ImDrawList*       list = ImGui::GetWindowDrawList();
+        const LayoutRect& line = layout.status;
+        const float       size = FontSize::small * layout.scale;
+        const float       pad  = ui::Size::cardPadX * layout.scale;
+        const float       y    = line.y + (line.h - size) * 0.5f;
+        const float       wide = fonts.body->CalcTextSizeA(size, FLT_MAX, 0.0f, rate.c_str()).x;
+        const ImVec4      clip(line.x, line.y, line.right() - pad - wide - ui::Size::gap * layout.scale, line.bottom());
+        list->AddText(fonts.body, size, ImVec2(line.x + pad, y), ImGui::GetColorU32(palette.muted), activeGameName.empty() ? "This program" : activeGameName.c_str(), nullptr, 0.0f,
+                      &clip);
+        list->AddText(fonts.body, size, ImVec2(line.right() - pad - wide, y), ImGui::GetColorU32(palette.secondary), rate.c_str());
     }
 
     ImGuiOverlay::EffectsRunning ImGuiOverlay::effectsRunning()
@@ -208,11 +233,8 @@ namespace vkBasalt
         return running;
     }
 
-    void ImGuiOverlay::renderSectionTiles(const FrameLayout& layout, const OverlayPalette& palette, const FrameGenerationState& fg)
+    void ImGuiOverlay::renderRail(const FrameLayout& layout, const OverlayPalette& palette, const FrameGenerationState& fg)
     {
-        ImDrawList* list = ImGui::GetWindowDrawList();
-        const float s    = layout.scale;
-
         const EffectsRunning running    = effectsRunning();
         const size_t         effectsOn  = running.on;
         const size_t         effectsRun = running.run;
@@ -220,7 +242,6 @@ namespace vkBasalt
         const std::string effectsLine  = !state.effectsEnabled ? "Off"
                                        : effectsShort         ? std::to_string(effectsRun) + " of " + std::to_string(effectsOn) + " on"
                                                               : std::to_string(effectsOn) + " on";
-        const ImVec4      effectsInk   = !state.effectsEnabled ? palette.muted : effectsShort ? palette.warn : palette.accent;
 
         const bool         mako      = fg.layer == FrameGenerationLayer::Mako;
         const std::string  layerName = mako ? "MAKO" : "lsfg-vk";
@@ -228,42 +249,39 @@ namespace vkBasalt
         const MakoSettings* makoSet  = makoInUse ? &makoSettingsFor(*makoInUse, powerSupplies.source) : nullptr;
         std::string        fgLine    = "Off";
         std::string        fgTip     = fg.blocker;
-        ImVec4             fgInk     = palette.muted;
+        bool               fgWarns   = false;
         if (!fg.blocker.empty())
         {
             fgLine = fg.notInstalled ? "Not installed" : "Unavailable";
-            fgInk  = palette.disabled;
         }
         else if (!fg.unavailable.empty())
         {
             fgLine = mako ? "MAKO, needs a model" : "Unavailable";
             fgTip  = fg.unavailable;
-            fgInk  = palette.warn;
+            fgWarns = true;
         }
         else if (!fg.paused.empty())
         {
             fgLine = layerName + ", paused";
             fgTip  = fg.paused;
-            fgInk  = palette.warn;
+            fgWarns = true;
         }
         else if (fg.on && fg.live)
         {
             fgLine = layerName + " " + (makoSet ? (makoSet->adaptive ? std::string("adaptive") : std::to_string(makoSet->multiplier) + "x")
                                                 : std::to_string(frameGenerationProfileInUse()->multiplier) + "x");
-            fgInk  = palette.accent;
         }
         else if (fg.on)
         {
             fgLine = layerName + (fg.loadsNextLaunch ? ", next launch" : ", needs vkdaedalus-run");
-            fgInk  = palette.warn;
+            fgWarns = true;
         }
         std::string  scalingLine = "Off";
         std::string  scalingTip  = fg.blocker;
-        ImVec4       scalingInk  = palette.muted;
+        bool         scalingWarns = false;
         if (!fg.blocker.empty())
         {
             scalingLine = "Unavailable";
-            scalingInk  = palette.disabled;
         }
         else if (const MakoScalingShown scaling = mako ? makoScaling() : MakoScalingShown{}; scaling.run != MakoScalingRun::Off)
         {
@@ -274,134 +292,50 @@ namespace vkBasalt
                                 : fg.loadsNextLaunch                        ? "Next launch"
                                                                             : "Needs vkdaedalus-run";
             scalingTip        = scales || scaling.run == MakoScalingRun::NotStarted ? "" : scaling.detail;
-            scalingInk        = scales ? palette.accent : palette.warn;
+            scalingWarns      = !scales;
         }
         const size_t gpusRunning = 1 + static_cast<size_t>(std::count_if(state.gpus.begin(), state.gpus.end(),
                                                                        [](const OverlayGpu& gpu) { return gpu.number != gameGpu && gpu.runsChain; }));
         const size_t      gpuTotal = std::max<size_t>(1, state.gpus.size()) + state.addableGpus.size();
         const std::string gpuLine  = gpusInUseLine(gpusRunning, gpuTotal);
 
-        struct Tile
+        const bool        scaled = layout.sectionCount == 9;
+        const std::string states = "Frame generation entry: " + fgLine + (fgTip.empty() ? "" : " (" + fgTip + ")") + (scaled ? "; Scaling entry: " + scalingLine + (scalingTip.empty() || scalingTip == fgTip ? "" : " (" + scalingTip + ")") : "; no Scaling entry");
+        if (states != tilesLogged)
+        {
+            tilesLogged = states;
+            Logger::debug(states);
+        }
+
+        struct Entry
         {
             OverlaySection section;
             const char*    label;
-            std::string    title;
+            const char*    shown;
             Icon           icon;
             std::string    line;
-            ImVec4         lineInk;
-            bool           dim;
-            std::string    tip;
+            std::string    why;
+            bool           dim   = false;
+            bool           warns = false;
         };
-        const size_t      count = layout.sectionCount;
-        const std::string tiles = "Frame generation tile: " + fgLine + (fgTip.empty() ? "" : " (" + fgTip + ")") + (count == 4 ? "; Scaling tile: " + scalingLine + (scalingTip.empty() || scalingTip == fgTip ? "" : " (" + scalingTip + ")") : "; no Scaling tile");
-        if (tiles != tilesLogged)
+        std::vector<Entry> entries = {{OverlaySection::Effects, "Effects", "Effects", Icon::Sliders, effectsLine, "", false, effectsShort && state.effectsEnabled},
+                                      {OverlaySection::FrameGeneration, "Frame generation", "Frame gen", Icon::Frames, fgLine, fgTip, !fg.blocker.empty(), fgWarns},
+                                      {OverlaySection::Gpus, "GPUs", gpuTotal == 1 ? "GPU" : "GPUs", Icon::Chip, gpuLine, ""},
+                                      {OverlaySection::Performance, "Performance", "Performance", Icon::Chart, "", ""},
+                                      {OverlaySection::Shaders, "Shaders", "Shaders", Icon::Layers, "", ""},
+                                      {OverlaySection::Debug, "Debug", "Debug", Icon::Bug, "", ""},
+                                      {OverlaySection::Keys, "Keys", "Keys", Icon::Keyboard, "", ""},
+                                      {OverlaySection::Settings, "Settings", "Settings", Icon::Gear, "", ""}};
+        if (scaled)
+            entries.insert(entries.begin() + 2, Entry{OverlaySection::Scaling, "Scaling", "Scaling", Icon::Scale, scalingLine, scalingTip, !fg.blocker.empty(), scalingWarns});
+        for (size_t i = 0; i < entries.size() && i < layout.sectionCount; i++)
         {
-            tilesLogged = tiles;
-            Logger::debug(tiles);
-        }
-        if (!layout.compact)
-            list->AddRectFilled(topLeft(layout.sectionTiles[0]), bottomRight(layout.sectionTiles[count - 1]), ImGui::GetColorU32(palette.bar), ui::px(ui::Size::radius));
-        std::vector<Tile> shown = {{OverlaySection::Effects, "Effects", "Effects", Icon::Sliders, effectsLine, effectsInk, false, ""},
-                                   {OverlaySection::FrameGeneration, "Frame generation", "Frame generation", Icon::Frames, fgLine, fgInk, !fgTip.empty(), fgTip},
-                                   {OverlaySection::Gpus, "GPUs", gpuTotal == 1 ? "GPU" : "GPUs", Icon::Chip, gpuLine, palette.accent, false, ""}};
-        if (count == 4)
-            shown.insert(shown.begin() + 2, Tile{OverlaySection::Scaling, "Scaling", "Scaling", Icon::Scale, scalingLine, scalingInk, !scalingTip.empty(), scalingTip});
-        for (size_t i = 0; i < count; i++)
-        {
-            const Tile&       tile     = shown[i];
-            const LayoutRect& rect     = layout.sectionTiles[i];
-            const bool        selected = openSection == tile.section;
-            if (layout.compact)
-            {
-                const std::string note = tile.dim ? tile.tip : tile.line;
-                if (compactTile(tile.label, tile.title.c_str(), rect, tile.icon, selected, tile.dim, note.c_str(), fonts.body, palette).clicked)
-                    openSection = tile.section;
-                continue;
-            }
-            const TileState clicked = ui::tile(tile.label, rect, selected);
-            if (tile.dim)
-                ImGui::SetItemTooltip("%s", tile.tip.c_str());
-            const float centre = rect.x + rect.w * 0.5f;
-            const auto  fitted = [&](ImFont* font, float size, const std::string& text) {
-                const float wide = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text.c_str()).x;
-                const float room = rect.w - 16.0f * s;
-                return wide > room ? size * room / wide : size;
-            };
-            centredText(list, fonts.heading, fitted(fonts.heading, FontSize::tile * s, tile.title), centre, rect.y + 16.0f * s,
-                        ImGui::GetColorU32(selected ? palette.bright : palette.text), tile.title.c_str());
-            const ImVec4 iconInk = tile.dim ? palette.disabled : (selected ? palette.accent : palette.secondary);
-            drawIcon(list, tile.icon, ImVec2(centre - 32.0f * s, rect.y + (rect.h - 64.0f * s) * 0.5f), 64.0f * s, ImGui::GetColorU32(iconInk));
-            centredText(list, fonts.body, fitted(fonts.body, FontSize::label * s, tile.line), centre, rect.bottom() - 18.0f * s - FontSize::label * s,
-                        ImGui::GetColorU32(tile.lineInk), tile.line.c_str());
-            if (clicked.clicked)
-                openSection = tile.section;
-        }
-    }
-
-    void ImGuiOverlay::renderRightTiles(const FrameLayout& layout, const OverlayPalette& palette)
-    {
-        ImDrawList* list = ImGui::GetWindowDrawList();
-        const float s    = layout.scale;
-
-        const auto columnItem = [&](const char* label, const LayoutRect& rect, Icon icon, OverlaySection section, const char* caption) {
-            const bool selected = openSection == section;
-            if (layout.compact)
-            {
-                if (compactTile(label, label, rect, icon, selected, false, caption, fonts.body, palette).clicked)
-                    openSection = section;
-                return;
-            }
-            const TileState state = ui::tile(label, rect, selected);
-            drawIcon(list, icon, ImVec2(rect.x + 14.0f * s, rect.y + (rect.h - 22.0f * s) * 0.5f), 22.0f * s, ImGui::GetColorU32(selected ? palette.accent : palette.secondary));
-            const float textX = rect.x + 48.0f * s;
-            const ImU32 ink   = ImGui::GetColorU32(selected ? palette.bright : palette.text);
-            const float big   = 16.0f * s;
-            const float cap   = FontSize::caption * s;
-            if (caption != nullptr && *caption != '\0')
-            {
-                const float top = rect.y + (rect.h - big - cap - 2.0f * s) * 0.5f;
-                list->AddText(fonts.bold, big, ImVec2(textX, top), ink, label);
-                list->AddText(fonts.body, cap, ImVec2(textX, top + big + 2.0f * s), ImGui::GetColorU32(palette.muted), caption);
-            }
-            else
-                list->AddText(fonts.bold, big, ImVec2(textX, rect.y + (rect.h - big) * 0.5f), ink, label);
-            if (state.clicked)
-                openSection = section;
-        };
-
-        const FrameStats                    stats      = frameStats(latency.lastSecondMs);
-        const std::optional<uint32_t>       multiplier = frameGenerationMultiplierHere();
-        const std::optional<AdaptiveTarget> adaptive   = frameGenerationAdaptiveHere();
-        const std::string                   fps        = stats.count > 0 ? rateLine(stats.fps, multiplier, adaptive,
-                                                                                    (multiplier || adaptive) && effectsRunAfterFrameGeneration(pLogicalDevice->frameGenerationPlace))
-                                                                         : "";
-        columnItem("Performance", layout.rightTiles[0], Icon::Chart, OverlaySection::Performance, fps.c_str());
-        columnItem("Shaders", layout.rightTiles[1], Icon::Layers, OverlaySection::Shaders, nullptr);
-
-        struct IconTile
-        {
-            const char* label;
-            Icon        icon;
-            bool        selected;
-        };
-        const IconTile icons[3] = {{"Debug", Icon::Bug, openSection == OverlaySection::Debug},
-                                   {"Keys", Icon::Keyboard, openSection == OverlaySection::Keys},
-                                   {"Settings", Icon::Gear, openSection == OverlaySection::Settings}};
-        for (size_t i = 0; i < 3; i++)
-        {
-            const LayoutRect& rect  = layout.iconTiles[i];
-            const TileState   state = layout.compact ? compactTile(icons[i].label, icons[i].label, rect, icons[i].icon, icons[i].selected, false, nullptr, fonts.body, palette)
-                                                     : ui::tile(icons[i].label, rect, icons[i].selected);
-            UiMap::markChecked(ImGui::GetItemID(), icons[i].selected);
-            if (!layout.compact)
-            {
-                ImGui::SetItemTooltip("%s", icons[i].label);
-                drawIcon(list, icons[i].icon, ImVec2(rect.x + (rect.w - 24.0f * s) * 0.5f, rect.y + (rect.h - 24.0f * s) * 0.5f), 24.0f * s,
-                         ImGui::GetColorU32(icons[i].selected ? palette.accent : palette.secondary));
-            }
-            if (!state.clicked)
-                continue;
-            openSection = i == 0 ? OverlaySection::Debug : i == 1 ? OverlaySection::Keys : OverlaySection::Settings;
+            const Entry&      entry   = entries[i];
+            const std::string tip     = entry.line.empty() ? "" : std::string(entry.label) + ": " + entry.line + (entry.why.empty() ? "" : "\n" + entry.why);
+            bool              clicked = false;
+            drawRailItem(entry.label, entry.shown, layout.sections[i], entry.icon, openSection == entry.section, entry.dim, entry.warns, tip, layout.scale, fonts.body, palette, clicked);
+            if (clicked)
+                openSection = entry.section;
         }
     }
 }

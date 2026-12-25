@@ -28,7 +28,7 @@ namespace vkBasalt
 
     constexpr SettingRange MAX_EFFECTS_RANGE        = {1, 200};
     constexpr SettingRange AUTO_APPLY_DELAY_MS_RANGE = {20, 1000};
-    constexpr SettingRange OVERLAY_BACKDROP_PERCENT_RANGE = {0, 80};
+    constexpr SettingRange OVERLAY_OPACITY_PERCENT_RANGE = {90, 100};
     constexpr SettingRange OVERLAY_SIZE_PERCENT_RANGE     = {0, 300};
 
     struct VkBasaltSettings
@@ -39,7 +39,7 @@ namespace vkBasalt
         std::string overlayKey = "End";
         std::string previewKey = "F8";
         std::string frameGenerationKey = "Insert";
-        int overlayBackdropPercent = 42;
+        int overlayOpacityPercent = 95;
         int overlaySizePercent = 0;
         bool enableOnLaunch = true;
         bool depthCapture = false;
@@ -51,7 +51,10 @@ namespace vkBasalt
         LaunchNotice launchNotice = LaunchNotice::EveryLaunch;
         bool hud = false;
         std::string hudItems = "fps";
-        std::string palette = "soft";
+        std::string palette = "breeze";
+        std::string accent;
+
+        bool operator==(const VkBasaltSettings&) const = default;
     };
 
     struct ProfileSettings

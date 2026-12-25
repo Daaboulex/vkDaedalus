@@ -106,17 +106,7 @@ namespace vkBasalt
 
         ui::heading("Performance");
         ui::beginScrollArea("##performancebody");
-        const float cellPaddingY = ui::px(2.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ui::px(12.0f), cellPaddingY));
-        const bool table = ImGui::BeginTable("##performance", 2, ImGuiTableFlags_SizingStretchSame);
-        ImGui::PopStyleVar();
-        if (!table)
-        {
-            ui::endScrollArea();
-            return;
-        }
 
-        ImGui::TableNextColumn();
         if (frames.count == 0)
             ui::note("Waiting for frames");
         else
@@ -214,19 +204,14 @@ namespace vkBasalt
             for (float x = plotMin.x + inset; x < plotMax.x - inset; x += ui::px(8.0f))
                 draw->AddLine(ImVec2(x, avgY), ImVec2(std::min(x + ui::px(4.0f), plotMax.x - inset), avgY), rule, 1.0f);
             char top[32];
-            char average[32];
             std::snprintf(top, sizeof(top), "%.0f ms", ceiling);
-            std::snprintf(average, sizeof(average), "%.1f avg", frames.averageMs);
-            const float labelY = std::clamp(avgY - size - ui::px(2.0f), plotMin.y + size + ui::px(6.0f), plotMax.y - 2.0f * size - ui::px(6.0f));
             draw->AddText(fonts.body, size, ImVec2(plotMin.x + inset, plotMin.y + ui::px(4.0f)), legend, top);
-            draw->AddText(fonts.body, size, ImVec2(plotMin.x + inset, labelY), legend, average);
             const ImVec2 windowSize = fonts.body->CalcTextSizeA(size, FLT_MAX, 0.0f, "last 10 s");
             draw->AddText(fonts.body, size, ImVec2(plotMax.x - inset - windowSize.x, plotMax.y - ui::px(4.0f) - windowSize.y), legend, "last 10 s");
         }
 
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
+        ui::groupGap();
         ui::sectionLabel("Swapchain");
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
         ui::beginPanel();
         {
             const auto fact = [&](const char* name, const std::string& value, const char* tooltip) {
@@ -261,20 +246,10 @@ namespace vkBasalt
         }
         ui::endPanel();
 
-        ui::nextColumn();
+        ui::groupGap();
         ImGui::AlignTextToFramePadding();
         ui::sectionLabel("Added per frame");
         ImGui::SetItemTooltip("Input to screen is not covered: it needs a camera or a light sensor on the display.");
-        bool effectGpuTiming = settingsManager.getEffectGpuTiming();
-        ui::alignRight(ui::px(ui::Size::box) + ui::px(ui::Size::gap) + ImGui::CalcTextSize("Per-effect GPU timing").x);
-        if (ui::checkbox("Per-effect GPU timing", &effectGpuTiming))
-        {
-            settingsManager.setEffectGpuTiming(effectGpuTiming);
-            saveOverlaySettings();
-            applyRequested = true;
-        }
-        ImGui::SetItemTooltip("Saved for every game. Off: effects are not timed; a chain that crosses to another GPU still times its trip there and back.\n"
-                              "Changing it rebuilds the active effects.");
         const EffectsSpanState span =
             effectsSpanState(latency.effectsOn, latency.effectTimingSetting, latency.effectTimingOn, latency.effectsSpanMilliseconds.has_value());
         const bool   effectsMeasured = span == EffectsSpanState::Measured;
@@ -283,7 +258,6 @@ namespace vkBasalt
         const double tripMs          = tripMeasured ? *latency.roundTripMilliseconds : 0.0;
         if (effectsMeasured || tripMeasured)
             ui::splitBar({{effectsMs, palette.accent}, {tripMs, palette.info}});
-        ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
         ui::beginPanel();
         const char* effectsHow = span == EffectsSpanState::EffectsOff     ? "The effects are off."
                                  : span == EffectsSpanState::TimingOff    ? "Turn on Per-effect GPU timing to measure them."
@@ -297,7 +271,7 @@ namespace vkBasalt
         {
             ui::factRow(tripLabel(latency.tripGpus).c_str(), tripMeasured ? milliseconds(tripMs).c_str() : "waiting", tripMeasured ? ui::Mark::Measured : ui::Mark::Absent,
                         &palette.info);
-            ImGui::SetItemTooltip(tripMeasured ? "From GPU 1 finishing its copy out to it starting the copy back:\ntwo timestamps on one queue of GPU 1.\nThe GPUs card splits it into its parts."
+            ImGui::SetItemTooltip(tripMeasured ? "From GPU 1 finishing its copy out to it starting the copy back:\ntwo timestamps on one queue of GPU 1.\nThe GPUs page splits it into its parts."
                                                : "The first timing has not come back from the GPU yet.");
         }
         ui::factRow("Total", effectsMeasured || tripMeasured ? milliseconds(effectsMs + tripMs).c_str() : "not measured", effectsMeasured || tripMeasured ? ui::Mark::Sum : ui::Mark::Absent);
@@ -322,9 +296,8 @@ namespace vkBasalt
             char window[160];
             std::snprintf(window, sizeof(window), "Over the last %.1f s (%zu frame%s). Slowest 1%%: %s.\nLATENCY.md has every formula.", frames.windowMs / 1000.0, frames.count,
                           frames.count == 1 ? "" : "s", frames.slowestCount == 1 ? "the longest frame" : ("the mean of the " + std::to_string(frames.slowestCount) + " longest").c_str());
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
+            ui::groupGap();
             ui::sectionLabel("Frame times, last 10 s");
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
             ui::beginPanel();
             ui::factRow("Shortest", milliseconds(frames.minMs).c_str());
             ImGui::SetItemTooltip("%s", window);
@@ -342,9 +315,8 @@ namespace vkBasalt
                           "A shortest gap far below the average means frames reached the driver in bursts,\n"
                           "which a counter that turns a single gap into FPS reads as a spike.",
                           std::string(loadedFrameGenerationLayerName()).c_str(), shownFrames.windowMs / 1000.0, shownFrames.count, shownFrames.count == 1 ? "" : "s");
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::groupGap)));
+            ui::groupGap();
             ui::sectionLabel("Shown frame times, last 10 s");
-            ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
             ui::beginPanel();
             ui::factRow("Average", milliseconds(shownFrames.averageMs).c_str());
             ImGui::SetItemTooltip("%s", gaps);
@@ -354,14 +326,22 @@ namespace vkBasalt
             ImGui::SetItemTooltip("%s", gaps);
             ui::endPanel();
         }
-        ImGui::EndTable();
         ui::endScrollArea();
 
         ui::footer();
+        bool effectGpuTiming = settingsManager.getEffectGpuTiming();
+        if (ui::checkbox("Per-effect GPU timing", &effectGpuTiming))
+        {
+            settingsManager.setEffectGpuTiming(effectGpuTiming);
+            saveOverlaySettings();
+            applyRequested = true;
+        }
+        ImGui::SetItemTooltip("Saved for every game. Off: effects are not timed; a chain that crosses to another GPU still times its trip there and back.\n"
+                              "Changing it rebuilds the active effects.");
         if (estimated)
         {
+            ui::alignRight(ImGui::CalcTextSize("~ estimate").x);
             ImGui::AlignTextToFramePadding();
-            ui::rightAlign(ImGui::CalcTextSize("~ estimate").x);
             ImGui::TextColored(palette.warn, "~");
             ImGui::SameLine(0.0f, ImGui::CalcTextSize(" ").x);
             ImGui::TextColored(palette.muted, "estimate");

@@ -129,26 +129,13 @@ namespace vkBasalt
                 ImGui::SetItemTooltip("%s", tooltip.c_str());
         };
 
-        const float gap         = ui::px(ui::Size::gap);
-        const float columnWidth = (ImGui::GetContentRegionAvail().x - gap) * 0.5f;
-        const auto  beginWell   = [&](const char* id) {
-            ImGui::PushStyleColor(ImGuiCol_ChildBg, palette.well);
-            ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, ui::px(ui::Size::radius));
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ui::px(6.0f), ui::px(6.0f)));
-            ImGui::BeginChild(id, ImVec2(columnWidth, ui::heightLeftAboveFooter()), ImGuiChildFlags_AlwaysUseWindowPadding);
-        };
-        const auto endWell = [&] {
-            ImGui::EndChild();
-            ImGui::PopStyleVar(2);
-            ImGui::PopStyleColor();
-        };
-
-        const float listsTop = ImGui::GetCursorPosY() + ui::px(ui::Size::control) + style.ItemSpacing.y;
-        ImGui::BeginGroup();
-        bool hasSearch = addEffectsSearch[0] != '\0';
-        ui::textField("##search", addEffectsSearch, sizeof(addEffectsSearch), "Search", columnWidth, ImGuiInputTextFlags_AutoSelectAll);
-        ImGui::SetCursorPosY(listsTop);
-        beginWell("EffectList");
+        const float  rowH      = ui::px(ui::Size::control);
+        const size_t shownRows = std::min<size_t>(pendingAddEffects.size(), 4);
+        const float  adding    = shownRows == 0 ? 0.0f : ui::px(ui::Size::control) + 2.0f * style.ItemSpacing.y + rowH * static_cast<float>(shownRows);
+        const bool   hasSearch = addEffectsSearch[0] != '\0';
+        ui::textField("##search", addEffectsSearch, sizeof(addEffectsSearch), "Search", ImGui::GetContentRegionAvail().x, ImGuiInputTextFlags_AutoSelectAll);
+        ui::beginScrollArea("EffectList", adding);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, 0.0f));
 
         std::vector<std::string> sortedCurrentConfig = state.currentConfigEffects;
         std::vector<std::string> sortedDefaultConfig = state.defaultConfigEffects;
@@ -162,7 +149,10 @@ namespace vkBasalt
             if (!anyMatch(names))
                 return false;
             if (!hasSearch)
+            {
+                ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap)));
                 ui::sectionLabel(title.c_str());
+            }
             for (const auto& effectType : names)
             {
                 if (!matchesSearch(effectType, addEffectsSearch))
@@ -180,54 +170,46 @@ namespace vkBasalt
         if (hasSearch && !hasBuiltinMatches && !hasCurrentMatches && !hasDefaultMatches)
             ui::notef("No effects match '%s'", addEffectsSearch);
 
-        endWell();
-        ImGui::EndGroup();
+        ImGui::PopStyleVar();
+        ui::endScrollArea();
 
-        ImGui::SameLine(0.0f, gap);
-
-        ImGui::BeginGroup();
-        ui::sectionLabel("Adding");
         if (!pendingAddEffects.empty())
         {
-            ImGui::SameLine();
-            ImGui::TextColored(palette.muted, "%zu", pendingAddEffects.size());
-        }
-        ImGui::SetCursorPosY(listsTop);
-        beginWell("PendingList");
-        for (size_t i = 0; i < pendingAddEffects.size(); i++)
-        {
-            ImGui::PushID(static_cast<int>(i));
-            const std::string removeLabel = "x##" + pendingAddEffects[i].instanceName;
-            const ImVec2      rowMin      = ImGui::GetCursorScreenPos();
-            const float       rowW        = ImGui::GetContentRegionAvail().x;
-            const float       rowH        = ui::px(ui::Size::row);
-            const float       button      = ui::px(ui::Size::inRow);
-            ImDrawList*       list        = ImGui::GetWindowDrawList();
-            list->AddRectFilled(rowMin, ImVec2(rowMin.x + rowW, rowMin.y + rowH), ImGui::GetColorU32(palette.row), ui::px(ui::Size::radius));
-            const float removeX = rowMin.x + rowW - ui::px(ui::Size::gap) - button;
-            ImGui::SetCursorScreenPos(ImVec2(removeX, rowMin.y + (rowH - button) * 0.5f));
-            if (ui::iconButton(removeLabel.c_str(), Icon::Close, "Take it back out"))
+            ImGui::AlignTextToFramePadding();
+            ui::sectionLabel("Adding, in this order");
+            ui::beginScrollArea("PendingList");
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, 0.0f));
+            std::optional<size_t> takenOut;
+            for (size_t i = 0; i < pendingAddEffects.size(); i++)
             {
-                pendingAddEffects.erase(pendingAddEffects.begin() + i);
+                const auto& [instanceName, effectType] = pendingAddEffects[i];
+                ImGui::PushID(static_cast<int>(i));
+                const ImVec2 rowMin = ImGui::GetCursorScreenPos();
+                const float  rowW   = ImGui::GetContentRegionAvail().x;
+                const float  button = ui::px(ui::Size::inRow);
+                const float  textX  = rowMin.x + ui::px(ui::Size::gap);
+                const float  textY  = rowMin.y + (rowH - ImGui::GetFontSize()) * 0.5f;
+                ImDrawList*  list   = ImGui::GetWindowDrawList();
+                list->AddText(ImVec2(textX, textY), ImGui::GetColorU32(palette.text), instanceName.c_str());
+                if (instanceName != effectType)
+                    list->AddText(ImVec2(textX + ImGui::CalcTextSize(instanceName.c_str()).x + ui::px(ui::Size::gap), textY), ImGui::GetColorU32(palette.muted), effectType.c_str());
+                ImGui::SetCursorScreenPos(ImVec2(rowMin.x + rowW - button, rowMin.y + (rowH - button) * 0.5f));
+                if (ui::iconButton(("x##" + instanceName).c_str(), Icon::Close, "Take it back out"))
+                    takenOut = i;
+                ImGui::SetCursorScreenPos(rowMin);
+                ImGui::Dummy(ImVec2(rowW, rowH));
                 ImGui::PopID();
-                continue;
             }
-            const auto& [instanceName, effectType] = pendingAddEffects[i];
-            const float nameX = rowMin.x + ui::px(12.0f);
-            list->AddText(ImVec2(nameX, rowMin.y + (rowH - ImGui::GetFontSize()) * 0.5f), ImGui::GetColorU32(palette.text), instanceName.c_str());
-            const char*  tag     = instanceName != effectType ? effectType.c_str() : (isBuiltIn(effectType) ? "built in" : "ReShade");
-            const float  tagSize = FontSize::caption * ui::px(1.0f);
-            const ImVec2 tagText = fonts.body->CalcTextSizeA(tagSize, FLT_MAX, 0.0f, tag);
-            list->AddText(fonts.body, tagSize, ImVec2(removeX - ui::px(ui::Size::gap) - tagText.x, rowMin.y + (rowH - tagSize) * 0.5f), ImGui::GetColorU32(palette.muted), tag);
-            ImGui::SetCursorScreenPos(rowMin);
-            ImGui::Dummy(ImVec2(rowW, rowH));
-            ImGui::PopID();
+            if (pendingAddEffects.size() > pendingShown)
+                ImGui::SetScrollHereY(1.0f);
+            pendingShown = pendingAddEffects.size();
+            if (takenOut)
+                pendingAddEffects.erase(pendingAddEffects.begin() + static_cast<std::ptrdiff_t>(*takenOut));
+            ImGui::PopStyleVar();
+            ui::endScrollArea();
         }
-
-        if (pendingAddEffects.empty())
-            ui::note("Nothing chosen");
-        endWell();
-        ImGui::EndGroup();
+        else
+            pendingShown = 0;
 
         ui::footer();
 
@@ -242,7 +224,7 @@ namespace vkBasalt
         const bool addChosen = ui::button(addLabel.c_str(), ui::Kind::Primary);
         ImGui::EndDisabled();
         if (chosen == 0)
-            ImGui::SetItemTooltip("Click an effect on the left first");
+            ImGui::SetItemTooltip("Click an effect in the list first");
         if (addChosen)
         {
             EffectAddBatch batch;

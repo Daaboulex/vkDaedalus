@@ -20,12 +20,10 @@ namespace vkBasalt
     ImVec2 bottomRight(const LayoutRect& rect);
 
     void drawIcon(ImDrawList* list, Icon icon, ImVec2 at, float size, ImU32 colour);
-    void drawWing(ImDrawList* list, ImVec2 at, float height, ImU32 ink, ImU32 cut);
+    void drawWing(ImDrawList* list, ImVec2 at, float side, const OverlayPalette& palette, bool warns = false);
     void drawKeyCap(ImDrawList* list, ImFont* font, float fontSize, ImVec2 at, const char* key, const OverlayPalette& palette);
     ImVec2 keyCapSize(ImFont* font, float fontSize, const char* key);
 
-    constexpr float defaultMarkSize = 14.0f;
-    bool            defaultMark(const char* what, bool changed, const std::string& defaultShown, const OverlayPalette& palette);
     TileState hitArea(const char* label, const LayoutRect& rect, bool enabled);
 }
 

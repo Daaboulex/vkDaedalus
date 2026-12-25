@@ -346,8 +346,8 @@ namespace vkBasalt
                 settings.overlayKey = value;
             else if (key == "previewKey")
                 settings.previewKey = value;
-            else if (key == "overlayBackdrop")
-                readSettingInt(settings.overlayBackdropPercent, key, value, OVERLAY_BACKDROP_PERCENT_RANGE);
+            else if (key == "overlayOpacity")
+                readSettingInt(settings.overlayOpacityPercent, key, value, OVERLAY_OPACITY_PERCENT_RANGE);
             else if (key == "overlaySize")
                 readSettingInt(settings.overlaySizePercent, key, value, OVERLAY_SIZE_PERCENT_RANGE);
             else if (key == "enableOnLaunch")
@@ -370,6 +370,13 @@ namespace vkBasalt
                     settings.palette = value;
                 else
                     Logger::warn("setting palette = " + std::string(value) + " names no colour scheme vkDaedalus has, so it stays " + settings.palette);
+            }
+            else if (key == "accent")
+            {
+                if (accentFrom(value))
+                    settings.accent = value;
+                else
+                    Logger::warn("setting accent = " + std::string(value) + " is not six hexadecimal digits such as 2ecc71, without the # that starts a comment, so the scheme keeps its own");
             }
             else if (key == "hudItems")
             {
@@ -423,7 +430,7 @@ namespace vkBasalt
         file << "previewKey = " << settings.previewKey << "\n";
 
         file << "\n# Overlay look\n";
-        file << "overlayBackdrop = " << settings.overlayBackdropPercent << "\n";
+        file << "overlayOpacity = " << settings.overlayOpacityPercent << "\n";
         file << "overlaySize = " << settings.overlaySizePercent << "\n";
 
         file << "\n# Startup behavior\n";
@@ -433,6 +440,8 @@ namespace vkBasalt
         file << "hud = " << (settings.hud ? "true" : "false") << "\n";
         file << "hudItems = " << settings.hudItems << "\n";
         file << "palette = " << settings.palette << "\n";
+        if (!settings.accent.empty())
+            file << "accent = " << settings.accent << "\n";
 
         file << "\n# Debug\n";
         file << "effectGpuTiming = " << (settings.effectGpuTiming ? "true" : "false") << "\n";
