@@ -54,8 +54,10 @@ running game:
 - **Profiles** makes, duplicates, renames and deletes profiles, and exports and imports them. An
   exported profile leaves out what belongs to one machine: its GPUs and the folders its files lie in.
   Importing looks each effect's file up in your shader folders and names the ones that are not there.
-- **Settings** picks the colours, the accent and the shape of the buttons and lists. The colours and the
-  shape follow the desktop and the accent is Breeze purple until you pick something else.
+- **Settings** has two parts. "Overlay in games" picks the key that opens the overlay, its colours and
+  accent, the HUD and the launch notice; a running game follows within a second. "This window" picks the
+  application's own colours, accent and the shape of its buttons and lists. The colours and the shape
+  follow the desktop and the accent is Breeze purple until you pick something else.
 
 The effects themselves, their values and their order are set in the overlay, over the running game.
 

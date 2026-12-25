@@ -69,7 +69,7 @@ Kirigami.ScrollablePage {
             position: Kirigami.InlineMessage.Position.Header
             type: Kirigami.MessageType.Information
             visible: games.runCommandFound && games.gamesFound && !games.everOn
-            text: "Switch a game on and start it from its launcher. In the game, " + overlayKey + " opens the overlay."
+            text: "Switch a game on and start it from its launcher. In the game, " + gameOverlay.keyShown + " opens the overlay."
         }
         Repeater {
             model: games.runningLaunchers

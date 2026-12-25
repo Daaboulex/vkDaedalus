@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -13,6 +14,18 @@ namespace vkBasalt
         FirstLaunch,
         Never
     };
+
+    struct LaunchNoticeChoice
+    {
+        LaunchNotice notice;
+        const char*  shown;
+    };
+
+    inline constexpr std::array<LaunchNoticeChoice, 3> launchNoticeChoices = {{
+        {LaunchNotice::EveryLaunch, "Every launch"},
+        {LaunchNotice::FirstLaunch, "First launch of a game"},
+        {LaunchNotice::Never, "Never"},
+    }};
 
     inline std::optional<LaunchNotice> launchNoticeFrom(const std::string& word)
     {

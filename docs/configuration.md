@@ -5,7 +5,7 @@ vkDaedalus keeps its files in `~/.config/vkdaedalus/`, made at the first start:
 | File | Written by | Holds |
 |---|---|---|
 | `vkdaedalus.conf` | you | effects and their settings for every program; until you write one, the installed default `share/vkdaedalus/vkdaedalus.conf` is read; the overlay never rewrites it |
-| `settings.conf` | the overlay | the keys, the effect limit, auto-apply and the other options of the Settings page |
+| `settings.conf` | the overlay and the application | the keys, the effect limit, auto-apply and the other options of the Settings page |
 | `profiles/<name>.conf` | the overlay; the application makes, renames, deletes and imports one | a profile any game can run; `default` is the one a game runs until it picks another |
 | `configs/<program>.conf` | the overlay | a program's own settings: Safe Anti-Cheat |
 | `configs/.active_profiles` | the overlay and the application | which profile each program runs, one `program=profile` per line |
@@ -28,8 +28,8 @@ Deleting it loses nothing but that note.
 Behind the name of a setting that differs from its default stands an arrow. Its tooltip names the
 default, and a click on it sets the default back.
 
-A running game follows this file: a key, a colour or the HUD changed in another game counts
-at once. `maxEffects`, `enableOnLaunch`, `depthCapture`, `effectGpuTiming` and
+A running game follows this file: a key, a colour or the HUD changed in another game or in the
+application counts at once. `maxEffects`, `enableOnLaunch`, `depthCapture`, `effectGpuTiming` and
 `liveReshadeUniforms`, changed there, count from the game's next start.
 
 - `palette` is the colour scheme. `breeze`, the default, is Breeze dark in purple. `desktop` takes the

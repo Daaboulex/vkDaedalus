@@ -1,5 +1,6 @@
 #include "appearance.hpp"
 
+#include "choice.hpp"
 #include "control_style.hpp"
 
 #include <KColorScheme>
@@ -85,11 +86,6 @@ namespace
             if (text.isValid() && under.isValid())
                 group.writeEntry("ForegroundInactive", over(text, under, fadedTextAtHighContrast));
         }
-    }
-
-    QVariantMap choice(const QString& text, const QString& value)
-    {
-        return {{QStringLiteral("text"), text}, {QStringLiteral("value"), value}};
     }
 }
 

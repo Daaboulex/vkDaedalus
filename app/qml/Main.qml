@@ -28,6 +28,7 @@ Kirigami.ApplicationWindow {
     function readAgain() {
         profiles.list();
         games.list();
+        gameOverlay.readAgain();
     }
 
     function pageOf(name) {

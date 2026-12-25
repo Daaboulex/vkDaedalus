@@ -11,29 +11,82 @@ Kirigami.ScrollablePage {
 
     readonly property bool ownColour: appearance.accent !== "breeze-purple" && appearance.accent !== "scheme"
 
-    component Choice: Controls.ComboBox {
-        id: choice
+    component Section: Kirigami.Separator {
+        required property string title
+        Kirigami.FormData.isSection: true
+        Kirigami.FormData.label: title
+    }
 
-        required property string chosen
-        required property var choices
-        readonly property int chosenIndex: choices.findIndex(offered => offered.value === chosen)
-
-        signal picked(string value)
-
-        model: choices
-        textRole: "text"
-        valueRole: "value"
-        currentIndex: chosenIndex
-        onActivated: {
-            picked(currentValue);
-            currentIndex = Qt.binding(() => chosenIndex);
-        }
+    header: Kirigami.InlineMessage {
+        position: Kirigami.InlineMessage.Position.Header
+        type: Kirigami.MessageType.Error
+        visible: gameOverlay.problem !== ""
+        text: gameOverlay.problem
     }
 
     Kirigami.FormLayout {
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: "Appearance"
+        Section {
+            title: "Overlay in games"
+        }
+        Choice {
+            objectName: "overlayKey"
+            Kirigami.FormData.label: "Opens with:"
+            choices: gameOverlay.keyChoices
+            chosen: gameOverlay.key
+            onPicked: value => gameOverlay.key = value
+        }
+        Choice {
+            objectName: "overlayColours"
+            Kirigami.FormData.label: "Colours:"
+            choices: gameOverlay.colourChoices
+            chosen: gameOverlay.colours
+            onPicked: value => gameOverlay.colours = value
+        }
+        ColumnLayout {
+            Kirigami.FormData.label: "Accent:"
+            Kirigami.FormData.buddyFor: overlaySchemeAccent
+            spacing: Kirigami.Units.smallSpacing
+            Controls.RadioButton {
+                id: overlaySchemeAccent
+                objectName: "overlayAccentScheme"
+                text: "The one that comes with the colours"
+                checked: !gameOverlay.ownAccent
+                onToggled: gameOverlay.useSchemeAccent()
+            }
+            RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+                Controls.RadioButton {
+                    id: overlayOwnAccent
+                    objectName: "overlayAccentOwn"
+                    text: "My own"
+                    checked: gameOverlay.ownAccent
+                    onToggled: overlayColourDialog.open()
+                }
+                Controls.Button {
+                    visible: overlayOwnAccent.checked
+                    text: "Choose…"
+                    icon.name: "color-picker-symbolic"
+                    onClicked: overlayColourDialog.open()
+                }
+            }
+        }
+        Choice {
+            objectName: "overlayHud"
+            Kirigami.FormData.label: "HUD:"
+            choices: gameOverlay.hudChoices
+            chosen: gameOverlay.hud
+            onPicked: value => gameOverlay.hud = value
+        }
+        Choice {
+            objectName: "overlayNotice"
+            Kirigami.FormData.label: "Launch notice:"
+            choices: gameOverlay.noticeChoices
+            chosen: gameOverlay.notice
+            onPicked: value => gameOverlay.notice = value
+        }
+
+        Section {
+            title: "This window"
         }
         Choice {
             objectName: "colours"
@@ -102,6 +155,17 @@ Kirigami.ScrollablePage {
         }
     }
 
+    Dialogs.ColorDialog {
+        id: overlayColourDialog
+        objectName: "overlayColourDialog"
+        title: "Overlay accent"
+        selectedColor: gameOverlay.ownAccent ? gameOverlay.accent : appearance.shownAccent
+        onAccepted: gameOverlay.accent = selectedColor
+        onRejected: {
+            overlaySchemeAccent.checked = Qt.binding(() => !gameOverlay.ownAccent);
+            overlayOwnAccent.checked = Qt.binding(() => gameOverlay.ownAccent);
+        }
+    }
     Dialogs.ColorDialog {
         id: colourDialog
         objectName: "colourDialog"

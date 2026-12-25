@@ -185,11 +185,9 @@ namespace vkBasalt
             saveOverlaySettings();
         }
 
-        static constexpr std::pair<LaunchNotice, const char*> noticeChoices[] = {
-            {LaunchNotice::EveryLaunch, "Every launch"}, {LaunchNotice::FirstLaunch, "First launch of a game"}, {LaunchNotice::Never, "Never"}};
         const LaunchNotice notice      = settingsManager.getLaunchNotice();
-        const char*        noticeShown = noticeChoices[0].second;
-        for (const auto& [choice, words] : noticeChoices)
+        const char*        noticeShown = launchNoticeChoices[0].shown;
+        for (const auto& [choice, words] : launchNoticeChoices)
             if (choice == notice)
                 noticeShown = words;
         ui::panelRow();
@@ -200,7 +198,7 @@ namespace vkBasalt
         ImGui::BeginDisabled(noticeFromEnvironment);
         if (ui::beginCombo("##launchNotice", noticeShown, ui::px(ui::Size::controlWidth)))
         {
-            for (const auto& [choice, words] : noticeChoices)
+            for (const auto& [choice, words] : launchNoticeChoices)
                 if (ui::option(words, choice == notice))
                 {
                     settingsManager.setLaunchNotice(choice);
@@ -211,7 +209,7 @@ namespace vkBasalt
         ImGui::EndDisabled();
         ImGui::SetItemTooltip(noticeFromEnvironment ? "VKDAEDALUS_LAUNCH_NOTICE sets the notice for this run, over this setting."
                                                     : "Saved for every game. VKDAEDALUS_LAUNCH_NOTICE overrides it for one run.");
-        if (ui::resetMark("Launch notice", notice != VkBasaltSettings{}.launchNotice, noticeChoices[0].second))
+        if (ui::resetMark("Launch notice", notice != VkBasaltSettings{}.launchNotice, launchNoticeChoices[0].shown))
         {
             settingsManager.setLaunchNotice(VkBasaltSettings{}.launchNotice);
             saveOverlaySettings();

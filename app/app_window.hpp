@@ -5,6 +5,7 @@
 #include "control_style.hpp"
 #include "desktop_portal.hpp"
 #include "games_model.hpp"
+#include "overlay_settings.hpp"
 #include "profiles_model.hpp"
 
 #include <QQmlApplicationEngine>
@@ -28,6 +29,7 @@ private:
     DesktopPortal         portal;
     GamesModel            games;
     ProfilesModel         profiles;
+    OverlaySettings       gameOverlay;
     QQmlApplicationEngine engine;
 };
 

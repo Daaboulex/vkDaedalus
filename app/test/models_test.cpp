@@ -1,3 +1,4 @@
+#include "../overlay_settings.hpp"
 #include "../profiles_model.hpp"
 #include "made_up_library.hpp"
 
@@ -6,6 +7,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -152,6 +155,41 @@ int main(int argc, char** argv)
     expect(profiles.rename("from a friend", "borrowed").isEmpty() && changes == 1, "renaming a profile says the profiles changed");
     games.list();
     expect(programsOf(games, 2).value(0).toMap()["profile"] == "borrowed", "the program follows its renamed profile");
+
+    const fs::path  settingsFile = config / "settings.conf";
+    OverlaySettings overlay;
+    const auto      offers = [&](const char* key) {
+        const QVariantList choices = overlay.keyChoices();
+        return std::ranges::any_of(choices, [&](const QVariant& offered) { return offered.toMap().value("value") == QString::fromLatin1(key); });
+    };
+    expect(overlay.key() == "End" && offers("End") && offers("F1") && !offers("Home") && !offers("F8"), "the overlay's key is offered from the keys no other action has");
+    int told = 0;
+    QObject::connect(&overlay, &OverlaySettings::changed, [&told] { ++told; });
+    write(settingsFile, "overlayKey = KP_Add\ntoggleKey = F1\nhud = true\nhudItems = slowest\npalette = steel\naccent = 112233\n");
+    fs::last_write_time(settingsFile, fs::file_time_type::clock::now() + std::chrono::seconds(5));
+    overlay.readAgain();
+    expect(told == 1 && overlay.colours() == "steel" && overlay.ownAccent() && overlay.accent() == QColor(0x11, 0x22, 0x33), "what a game saved is read again");
+    expect(offers("KP_Add") && !offers("F1") && offers("Home"), "a key that is not in the list is offered while it is the one in use");
+    expect(overlay.hudChoices().last().toMap().value("text") == "Custom" && overlay.hudChoices().last().toMap().value("value") == overlay.hud(), "HUD figures picked one by one are named Custom");
+    overlay.readAgain();
+    expect(told == 1, "nothing is announced while nothing changed");
+    write(settingsFile, "overlayKey = Home\ntoggleKey = Home\n");
+    fs::last_write_time(settingsFile, fs::file_time_type::clock::now() + std::chrono::seconds(10));
+    overlay.readAgain();
+    expect(offers("Home"), "the key in use is offered though another action has it too");
+    write(settingsFile, "overlayKey = KP_Add\ntoggleKey = F1\nhud = true\nhudItems = slowest\n");
+    fs::last_write_time(settingsFile, fs::file_time_type::clock::now() + std::chrono::seconds(15));
+    overlay.readAgain();
+    overlay.setKey("Prior");
+    overlay.setAccent(QColor(0xab, 0xcd, 0xef));
+    expect(overlay.keyShown() == "Page Up" && read(settingsFile).find("overlayKey = Prior\n") != std::string::npos && read(settingsFile).find("accent = abcdef\n") != std::string::npos
+               && read(settingsFile).find("toggleKey = F1\n") != std::string::npos && overlay.problem().isEmpty(),
+           "a choice is saved beside what the game saved");
+    fs::remove(settingsFile);
+    fs::create_directory(settingsFile);
+    write(settingsFile / "in the way", "");
+    overlay.setHud("");
+    expect(!overlay.problem().isEmpty(), "settings that cannot be saved are said");
 
     if (failures == 0)
         std::printf("app models: all cases passed\n");

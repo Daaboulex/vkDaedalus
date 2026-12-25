@@ -12,6 +12,7 @@
 #include <QSettings>
 #include <QTest>
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -243,6 +244,45 @@ private slots:
         QTRY_VERIFY(saying("Open Again"));
     }
 
+    void theOverlayIsSetForGames()
+    {
+        QTRY_VERIFY(find("overlayKey"));
+        QVERIFY(tabTo(named("overlayKey")));
+        QTest::keyClick(window, Qt::Key_End);
+        QTRY_VERIFY(overlaySettings().contains("overlayKey = F12\n"));
+
+        QVERIFY(tabTo(named("overlayColours")));
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(overlaySettings().contains("palette = desktop\n"));
+
+        click(named("overlayAccentOwn"));
+        QTRY_VERIFY(isOpen("overlayColourDialog"));
+        QVERIFY(window->findChild<QObject*>(QStringLiteral("overlayColourDialog"))->setProperty("selectedColor", QColor(0x2e, 0xcc, 0x71)));
+        click(saying("OK"));
+        backFrom("overlayColourDialog");
+        QTRY_VERIFY(overlaySettings().contains("accent = 2ecc71\n"));
+        click(named("overlayAccentScheme"));
+        QTRY_VERIFY(!overlaySettings().contains("accent"));
+
+        QVERIFY(tabTo(named("overlayHud")));
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(overlaySettings().contains("hud = true\nhudItems = fps\n"));
+        QVERIFY(tabTo(named("overlayNotice")));
+        QTest::keyClick(window, Qt::Key_End);
+        QTRY_VERIFY(overlaySettings().contains("launchNotice = never\n"));
+
+        write(library.config / "settings.conf", "overlayKey = F1\n");
+        std::filesystem::last_write_time(library.config / "settings.conf", std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5));
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_COMPARE(shownIn("overlayKey"), QStringLiteral("F1"));
+        const int offered = named("overlayKey")->property("count").toInt();
+        write(library.config / "settings.conf", "overlayKey = F1\nreloadKey = F8\n");
+        std::filesystem::last_write_time(library.config / "settings.conf", std::filesystem::file_time_type::clock::now() + std::chrono::seconds(10));
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_COMPARE(named("overlayKey")->property("count").toInt(), offered + 1);
+        QCOMPARE(shownIn("overlayKey"), QStringLiteral("F1"));
+    }
+
     void theKeyboardClosesTheWindow()
     {
         QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
@@ -356,6 +396,11 @@ private:
     QByteArray launchOptions() const
     {
         return QByteArray::fromStdString(read(library.localConfig));
+    }
+
+    QByteArray overlaySettings() const
+    {
+        return QByteArray::fromStdString(read(library.config / "settings.conf"));
     }
 
     QByteArray activeProfiles() const

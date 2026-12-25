@@ -49,8 +49,9 @@ The screenshots are real frames from the live test's gallery.
   `.exe` under Wine and Proton), runs one, and `none` keeps the layer out of a program.
 - **Application** (`vkdaedalus`): a switch per game of Steam, Lutris, Heroic and Faugus Launcher instead
   of a launch option, the window system each game ran on (Wayland, XWayland or X11), the profile each of
-  its programs runs, and profiles made, exported and imported. It looks like the desktop it runs on, in
-  any KDE colour scheme and with Breeze purple, the scheme's accent or your own.
+  its programs runs, and profiles made, exported and imported. The overlay's key, colours and HUD are set
+  there too. It looks like the desktop it runs on, in any KDE colour scheme and with Breeze purple, the
+  scheme's accent or your own.
 - **Shader manager**: point it at shader packs; it finds their `Shaders/` and
   `Textures/` folders and test-compiles every shader.
 - **Frame generation** through lsfg-vk, MAKO with Lossless Scaling's model or

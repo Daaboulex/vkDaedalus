@@ -16,15 +16,15 @@ endif
 configure_file(output : 'config_paths.hpp', configuration : conf_paths)
 
 app_moc = qt6.compile_moc(
-    headers : ['appearance.hpp', 'control_style.hpp', 'desktop_portal.hpp', 'games_model.hpp', 'profiles_model.hpp'],
+    headers : ['appearance.hpp', 'control_style.hpp', 'desktop_portal.hpp', 'games_model.hpp', 'overlay_settings.hpp', 'profiles_model.hpp'],
     dependencies : qt6_dep)
 app_resources = qt6.compile_resources(sources : 'app.qrc')
 
 app_window = static_library('app-window',
     'app_window.cpp', 'appearance.cpp', 'control_style.cpp', 'desktop_portal.cpp', 'desktop_sheet.cpp',
-    'games_model.cpp', 'profiles_model.cpp', app_moc,
+    'games_model.cpp', 'overlay_settings.cpp', 'profiles_model.cpp', app_moc,
     '../src/launchers/library.cpp', '../src/run_record.cpp', '../src/profile_share.cpp',
-    '../src/config_serializer.cpp', '../src/logger.cpp',
+    '../src/config_serializer.cpp', '../src/settings_manager.cpp', '../src/logger.cpp',
     cpp_args : [
         '-DBREEZE_LIGHT_SCHEME="' + color_schemes / 'BreezeLight.colors' + '"',
         '-DBREEZE_DARK_SCHEME="' + color_schemes / 'BreezeDark.colors' + '"',

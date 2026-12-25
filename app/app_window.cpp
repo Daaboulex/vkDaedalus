@@ -1,7 +1,5 @@
 #include "app_window.hpp"
 
-#include "config_serializer.hpp"
-
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QStandardPaths>
@@ -37,7 +35,7 @@ AppWindow::AppWindow(const QString& firstPage, const vkBasalt::GamesEnvironment&
 
     useControlStyle(shown, engine, sheet);
     QQmlContext* const names = engine.rootContext();
-    names->setContextProperty(QStringLiteral("overlayKey"), QString::fromStdString(vkBasalt::ConfigSerializer::loadSettings().overlayKey));
+    names->setContextProperty(QStringLiteral("gameOverlay"), &gameOverlay);
     names->setContextProperty(QStringLiteral("appearance"), &appearance);
     names->setContextProperty(QStringLiteral("games"), &games);
     names->setContextProperty(QStringLiteral("profiles"), &profiles);
