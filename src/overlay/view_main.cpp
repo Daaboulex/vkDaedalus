@@ -407,8 +407,7 @@ namespace vkBasalt
             const float  s       = rect.h / ui::Size::control;
             const float  size    = FontSize::body * s;
             const float  chevron = 14.0f * s;
-            const ImVec4 clip(rect.x, rect.y, rect.right() - chevron - 16.0f * s, rect.bottom());
-            list->AddText(fonts.body, size, ImVec2(rect.x + 12.0f * s, rect.y + (rect.h - size) * 0.5f), ImGui::GetColorU32(palette.text), name.c_str(), nullptr, 0.0f, &clip);
+            ui::textWithin(ImVec2(rect.x + 12.0f * s, rect.y + (rect.h - size) * 0.5f), rect.right() - chevron - 16.0f * s, name, palette.text, FontSize::body);
             ui::drawChevron(list, ImVec2(rect.right() - 10.0f * s - chevron * 0.5f, rect.y + rect.h * 0.5f), chevron, open ? 3.0f : 1.0f, ImGui::GetColorU32(palette.muted));
         };
 
@@ -721,8 +720,9 @@ namespace vkBasalt
         {
             std::string names;
             for (const std::string& name : compiling)
-                names += (names.empty() ? "" : ", ") + name;
-            ui::badge(Badge{Tone::Warn, Icon::Restart, "Compiling: " + names});
+                names += (names.empty() ? "" : "\n") + name;
+            const std::string count = std::to_string(compiling.size()) + (compiling.size() == 1 ? " effect" : " effects");
+            ui::badge(Badge{Tone::Warn, Icon::Restart, "Compiling " + count}, names.c_str(), false, "Compiling");
             ImGui::SameLine();
             if (ui::lineButton("Cancel##compiling"))
                 effectCompileJobs.cancel();

@@ -113,6 +113,7 @@ namespace vkBasalt::ui
     void      errorText(const char* text);
     void      rightAlign(float width);
     std::string elideStart(const std::string& text, float room);
+    float     textWithin(const ImVec2& at, float to, const std::string& words, const ImVec4& ink, float fontSize, ImFont* font = nullptr);
     void      sliderRowBegin(const char* text, const char* value);
     void      sliderRowEnd(const char* value);
     void      noteBox(const char* text, const ImVec4& ink);

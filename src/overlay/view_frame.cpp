@@ -207,16 +207,14 @@ namespace vkBasalt
         const std::string                   rate       = stats.count > 0 ? rateLine(stats.fps, multiplier, adaptive,
                                                                                     (multiplier || adaptive) && effectsRunAfterFrameGeneration(pLogicalDevice->frameGenerationPlace))
                                                                          : "";
-        ImDrawList*       list = ImGui::GetWindowDrawList();
         const LayoutRect& line = layout.status;
         const float       size = FontSize::small * layout.scale;
         const float       pad  = ui::Size::cardPadX * layout.scale;
         const float       y    = line.y + (line.h - size) * 0.5f;
-        const float       wide = fonts.body->CalcTextSizeA(size, FLT_MAX, 0.0f, rate.c_str()).x;
-        const ImVec4      clip(line.x, line.y, line.right() - pad - wide - ui::Size::gap * layout.scale, line.bottom());
-        list->AddText(fonts.body, size, ImVec2(line.x + pad, y), ImGui::GetColorU32(palette.muted), activeGameName.empty() ? "This program" : activeGameName.c_str(), nullptr, 0.0f,
-                      &clip);
-        list->AddText(fonts.body, size, ImVec2(line.right() - pad - wide, y), ImGui::GetColorU32(palette.secondary), rate.c_str());
+        const float       right = line.right() - pad;
+        const float       rateX = right - fonts.body->CalcTextSizeA(size, FLT_MAX, 0.0f, rate.c_str()).x;
+        ui::textWithin(ImVec2(line.x + pad, y), rateX - ui::Size::gap * layout.scale, activeGameName.empty() ? "This program" : activeGameName, palette.muted, FontSize::small);
+        ui::textWithin(ImVec2(rateX, y), right, rate, palette.secondary, FontSize::small);
     }
 
     ImGuiOverlay::EffectsRunning ImGuiOverlay::effectsRunning()

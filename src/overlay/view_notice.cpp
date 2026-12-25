@@ -7,6 +7,7 @@
 #include "overlay/widgets.hpp"
 #include "settings_manager.hpp"
 
+#include <algorithm>
 #include <cfloat>
 #include <cstdlib>
 #include <string>
@@ -97,9 +98,19 @@ namespace vkBasalt
         ui::beginFrame(fonts);
         const OverlayPalette& palette = activePalette();
 
+        const std::string key       = settingsManager.getOverlayKey();
+        const ImVec2      cap       = keyCapSize(fonts.body, FontSize::caption * s, key.c_str());
+        const ImVec2      press     = fonts.body->CalcTextSizeA(FontSize::small * s, FLT_MAX, 0.0f, "Press");
+        const float       margin    = ui::Size::groupGap * s;
+        const float       gap       = ui::Size::gap * s;
+        const float       square    = 44.0f * s;
+        const float       textStart = margin + square + 1.5f * gap;
+        const float       keptRight = gap + press.x + gap + cap.x + margin;
+        const float       lineWidth = fonts.body->CalcTextSizeA(FontSize::small * s, FLT_MAX, 0.0f, line.c_str()).x;
+        const float       widest    = std::max(420.0f * s, io.DisplaySize.x - 2.0f * margin);
+
         const NoticeLook look = noticeLookAt(std::chrono::duration<float>(now - start).count(), duration);
-        const ImVec2     size(420.0f * s, 64.0f * s);
-        const float      margin = ui::Size::groupGap * s;
+        const ImVec2     size(std::clamp(textStart + lineWidth + keptRight, 420.0f * s, widest), 64.0f * s);
         const ImVec2     at((io.DisplaySize.x - size.x) * 0.5f, margin - (size.y + margin) * (1.0f - look.shown));
         const ImVec2     end(at.x + size.x, at.y + size.y);
 
@@ -118,29 +129,24 @@ namespace vkBasalt
         ui::popupShadow();
         list->AddRectFilled(at, end, ImGui::GetColorU32(palette.panel), radius);
 
-        const float  square     = 44.0f * s;
-        const ImVec2 squareAt(at.x + ui::Size::groupGap * s, at.y + (size.y - square) * 0.5f);
+        const ImVec2 squareAt(at.x + margin, at.y + (size.y - square) * 0.5f);
         const ImVec4 tint       = ui::mix(palette.panel, ink, 0.18f);
         list->AddRectFilled(squareAt, ImVec2(squareAt.x + square, squareAt.y + square), ImGui::GetColorU32(tint), radius);
         const float wing = 28.0f * s;
         drawWing(list, ImVec2(squareAt.x + (square - wing) * 0.5f, squareAt.y + (square - wing) * 0.5f), wing, palette, problem);
-        const float textLeft = squareAt.x + square + ui::Size::gap * 1.5f * s;
-        list->AddText(fonts.bold, FontSize::body * s, ImVec2(textLeft, at.y + 10.0f * s), ImGui::GetColorU32(palette.text), title);
-        list->AddText(fonts.body, FontSize::small * s, ImVec2(textLeft, at.y + 31.0f * s), ImGui::GetColorU32(problem ? palette.warn : palette.muted),
-                      line.c_str());
+        const float textLeft  = at.x + textStart;
+        const float textRight = end.x - keptRight;
+        ui::textWithin(ImVec2(textLeft, at.y + 10.0f * s), textRight, title, palette.text, FontSize::body, fonts.bold);
+        ui::textWithin(ImVec2(textLeft, at.y + 31.0f * s), textRight, line, problem ? palette.warn : palette.muted, FontSize::small);
 
-        const std::string key   = settingsManager.getOverlayKey();
-        const ImVec2      cap   = keyCapSize(fonts.body, FontSize::caption * s, key.c_str());
-        const ImVec2      capAt = ImVec2(end.x - ui::Size::groupGap * s - cap.x, at.y + (size.y - cap.y) * 0.5f);
+        const ImVec2 capAt(end.x - margin - cap.x, at.y + (size.y - cap.y) * 0.5f);
         drawKeyCap(list, fonts.body, FontSize::caption * s, capAt, key.c_str(), palette);
-        const ImVec2 press = fonts.body->CalcTextSizeA(FontSize::small * s, FLT_MAX, 0.0f, "Press");
-        list->AddText(fonts.body, FontSize::small * s, ImVec2(capAt.x - ui::Size::gap * s - press.x, at.y + (size.y - press.y) * 0.5f), ImGui::GetColorU32(palette.muted),
-                      "Press");
+        ui::textWithin(ImVec2(textRight + gap, at.y + (size.y - press.y) * 0.5f), capAt.x, "Press", palette.muted, FontSize::small);
 
         const float track  = 3.0f * s;
         const float left   = textLeft;
-        const float right  = end.x - ui::Size::groupGap * s;
-        const float bottom = end.y - ui::Size::gap * s;
+        const float right  = end.x - margin;
+        const float bottom = end.y - gap;
         list->AddRectFilled(ImVec2(left, bottom - track), ImVec2(right, bottom), ImGui::GetColorU32(palette.well), track * 0.5f);
         list->AddRectFilled(ImVec2(left, bottom - track), ImVec2(left + (right - left) * look.remaining, bottom), ImGui::GetColorU32(ink), track * 0.5f);
 

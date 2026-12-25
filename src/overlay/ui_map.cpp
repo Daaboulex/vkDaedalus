@@ -6,6 +6,7 @@
 #include <fstream>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "imgui.h"
@@ -112,6 +113,21 @@ namespace vkBasalt
             status = (status | ImGuiItemStatusFlags_Checkable) & ~ImGuiItemStatusFlags_Checked;
             if (checked)
                 status |= ImGuiItemStatusFlags_Checked;
+        }
+
+        void addText(const char* words, const ImVec2& from, const ImVec2& to)
+        {
+            if (mapPath.empty())
+                return;
+            const ImGuiContext& context = *ImGui::GetCurrentContext();
+            MappedItem          text;
+            text.window    = context.CurrentWindow->Name;
+            text.windowBox = context.CurrentWindow->Rect();
+            text.label     = std::string("(text) ") + words;
+            text.box       = ImRect(from, to);
+            text.alpha     = context.Style.Alpha;
+            text.placed    = true;
+            items.push_back(std::move(text));
         }
 
         void endFrame()

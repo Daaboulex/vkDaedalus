@@ -96,6 +96,7 @@ int main(int argc, char** argv)
         vkBasalt::UiMap::nameNextItem("Tile");
         ImGui::InvisibleButton("Tile", ImVec2(100, 40));
         vkBasalt::UiMap::markChecked(ImGui::GetItemID(), true);
+        vkBasalt::UiMap::addText("a\tname", ImVec2(430.0f, 60.0f), ImVec2(520.0f, 75.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.25f);
         vkBasalt::UiMap::nameNextItem("Faded");
         ImGui::InvisibleButton("Faded", ImVec2(100, 10));
@@ -195,6 +196,12 @@ int main(int argc, char** argv)
         std::printf("FAIL: an item drawn at a quarter opacity, as a card still fading in draws its items, does not record 0.25: %s\n", faded.c_str());
         failures++;
     }
+    const std::string words = lineIn(map, "vkDaedalus card", "(text) a name");
+    if (words.empty() || lastField(words, 7) != "430" || lastField(words, 6) != "60" || lastField(words, 5) != "520" || lastField(words, 4) != "75")
+    {
+        std::printf("FAIL: words drawn beside a control are missing or have no box, so words under a control go unseen: %s\n", words.c_str());
+        failures++;
+    }
     if (!lineFor(map, "Hidden").empty())
     {
         std::printf("FAIL: a wholly clipped button kept the label ImGui never reported for it\n");
@@ -203,6 +210,6 @@ int main(int argc, char** argv)
     ImGui::DestroyContext();
     if (failures != 0)
         return 1;
-    std::printf("OK: the item map names each item's window, label, box, disabled and checked state, the opacity it was drawn at, tabs, a named combo and a named vector slider included\n");
+    std::printf("OK: the item map names each item's window, label, box, disabled and checked state, the opacity it was drawn at, tabs, a named combo, a named vector slider and free-standing words included\n");
     return 0;
 }

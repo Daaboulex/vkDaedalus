@@ -23,7 +23,7 @@ namespace vkBasalt
 
         void gpuTooltip(const OverlayGpu& gpu)
         {
-            ImGui::SetItemTooltip("%s\n%s", gpu.name.empty() ? "no name reported" : gpu.name.c_str(), gpu.id.c_str());
+            ImGui::SetItemTooltip("%s\n%s%s%s", gpu.name.empty() ? "no name reported" : gpu.name.c_str(), gpu.id.c_str(), gpu.status.empty() ? "" : "\n", gpu.status.c_str());
         }
     }
 
@@ -72,18 +72,19 @@ namespace vkBasalt
             draw->AddLine(ImVec2(at.x, to.y), to, ImGui::GetColorU32(palette.hairline), 1.0f);
             return at;
         };
-        const auto rowText = [&](const ImVec2& at, const std::string& number, const std::string& name, const std::string& note, bool dim, bool badgeLine) {
-            ImDrawList* draw  = ImGui::GetWindowDrawList();
+        const float countBadge = ui::badgeWidth(Badge{Tone::Muted, std::nullopt, "+99"}, true);
+        const auto  rowText    = [&](const ImVec2& at, float limit, const std::string& number, const std::string& name, const std::string& note, bool dim, bool badgeLine) {
+            const float gap   = ui::px(ui::Size::gap);
             const float big   = FontSize::body * scale;
             const float small = FontSize::caption * scale;
             const float line  = badgeLine ? ui::rowBadgeHeight() : small;
+            const float left  = at.x + 24.0f * scale;
             const float top   = at.y + (rowH - big - line - 2.0f * scale) * 0.5f;
             const float noteY = top + big + 2.0f * scale;
-            draw->AddText(fonts.body, FontSize::label * scale, ImVec2(at.x + 2.0f * scale, at.y + (rowH - FontSize::label * scale) * 0.5f), ImGui::GetColorU32(dim ? palette.disabled : palette.muted), number.c_str());
-            draw->AddText(fonts.bold, big, ImVec2(at.x + 24.0f * scale, top), ImGui::GetColorU32(dim ? palette.secondary : palette.text), name.c_str());
-            draw->AddText(fonts.body, small, ImVec2(at.x + 24.0f * scale, noteY + (line - small) * 0.5f), ImGui::GetColorU32(palette.muted), note.c_str());
-            const float noteW = note.empty() ? 0.0f : fonts.body->CalcTextSizeA(small, FLT_MAX, 0.0f, note.c_str()).x + ui::px(8.0f);
-            return ImVec2(at.x + 24.0f * scale + noteW, noteY);
+            ui::textWithin(ImVec2(at.x + 2.0f * scale, at.y + (rowH - FontSize::label * scale) * 0.5f), left, number, dim ? palette.disabled : palette.muted, FontSize::label);
+            ui::textWithin(ImVec2(left, top), limit, name, dim ? palette.secondary : palette.text, FontSize::body, fonts.bold);
+            const float noteEnd = ui::textWithin(ImVec2(left, noteY + (line - small) * 0.5f), badgeLine ? limit - gap - countBadge : limit, note, palette.muted, FontSize::caption);
+            return ImVec2(noteEnd > left ? noteEnd + gap : left, noteY);
         };
         const auto nextRow = [&](const ImVec2& at) {
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
@@ -207,25 +208,24 @@ namespace vkBasalt
             const ImVec2      at     = rowBackground();
             const size_t      entry  = gpu.number - firstListedGpu;
             const std::string number = std::to_string(gpu.number);
-            const float       rowW   = ImGui::GetContentRegionAvail().x;
-            const bool        busy   = hasWork(gpu.number);
-            const ImVec2      line   = rowText(at, number, gpu.name.empty() ? gpu.id : shortGpuName(gpu.name),
-                                               gpu.number == gameGpu ? "the game draws here" : gpu.status, false, busy);
-            float             limit  = at.x + rowW;
+            const std::string up     = "Up##" + number;
+            const std::string down   = "Down##" + number;
+            const std::string remove = "Remove##" + number;
+            const float       gap    = ImGui::GetStyle().ItemSpacing.x;
+            const float       right  = at.x + ImGui::GetContentRegionAvail().x;
+            const bool        listed = gpu.number >= firstListedGpu && entry < list.size();
+            const float       width  = ui::buttonWidth(up.c_str(), ui::Kind::Secondary, true) + ui::buttonWidth(down.c_str(), ui::Kind::Secondary, true)
+                                + inRowH + 2.0f * gap;
+            const float  limit = listed ? right - width - ui::px(ui::Size::gap) : right;
+            const bool   busy  = hasWork(gpu.number);
+            const ImVec2 line  = rowText(at, limit, number, gpu.name.empty() ? gpu.id : shortGpuName(gpu.name),
+                                        gpu.number == gameGpu ? "the game draws here" : gpu.status.substr(0, gpu.status.find(':')), false, busy);
             ImGui::SetCursorScreenPos(at);
             ImGui::SetNextItemAllowOverlap();
-            ImGui::InvisibleButton("##gpuname", ImVec2(rowW * 0.5f, rowH));
+            ImGui::InvisibleButton("##gpuname", ImVec2(limit - at.x, rowH));
             gpuTooltip(gpu);
-            if (gpu.number >= firstListedGpu && entry < list.size())
+            if (listed)
             {
-                const std::string up     = "Up##" + number;
-                const std::string down   = "Down##" + number;
-                const std::string remove = "Remove##" + number;
-                const float       gap    = ImGui::GetStyle().ItemSpacing.x;
-                const float       right  = at.x + ImGui::GetContentRegionAvail().x;
-                const float       width  = ui::buttonWidth(up.c_str(), ui::Kind::Secondary, true) + ui::buttonWidth(down.c_str(), ui::Kind::Secondary, true)
-                                    + inRowH + 2.0f * gap;
-                limit = right - width - ui::px(ui::Size::gap);
                 ImGui::SetCursorScreenPos(ImVec2(right - width, at.y + (rowH - inRowH) * 0.5f));
                 ImGui::BeginDisabled(gpu.number == firstListedGpu);
                 if (ui::rowButton(up.c_str()))
@@ -262,15 +262,17 @@ namespace vkBasalt
         for (const OverlayGpu& addable : state.addableGpus)
         {
             ImGui::PushID(addable.id.c_str());
-            const ImVec2 at   = rowBackground();
-            const bool   busy = generatesOn(addable.number);
-            const ImVec2 line = rowText(at, "", addable.name.empty() ? addable.id : shortGpuName(addable.name), busy ? "" : "not in use", true, busy);
+            const ImVec2      at    = rowBackground();
+            const bool        busy  = generatesOn(addable.number);
+            const std::string add   = "Add##" + addable.id;
+            const float       addX  = at.x + ImGui::GetContentRegionAvail().x - ui::buttonWidth(add.c_str(), ui::Kind::Secondary, true);
+            const float       limit = addX - ui::px(ui::Size::gap);
+            const ImVec2      line  = rowText(at, limit, "", addable.name.empty() ? addable.id : shortGpuName(addable.name), busy ? "" : "not in use", true, busy);
             ImGui::SetCursorScreenPos(at);
-            ImGui::InvisibleButton("##gpuname", ImVec2(ImGui::GetContentRegionAvail().x * 0.5f, rowH));
+            ImGui::SetNextItemAllowOverlap();
+            ImGui::InvisibleButton("##gpuname", ImVec2(limit - at.x, rowH));
             gpuTooltip(addable);
-            const std::string add  = "Add##" + addable.id;
-            const float       addW = ui::buttonWidth(add.c_str(), ui::Kind::Secondary, true);
-            ImGui::SetCursorScreenPos(ImVec2(at.x + ImGui::GetContentRegionAvail().x - addW, at.y + (rowH - inRowH) * 0.5f));
+            ImGui::SetCursorScreenPos(ImVec2(addX, at.y + (rowH - inRowH) * 0.5f));
             if (ui::rowButton(add.c_str()))
             {
                 list.push_back({addable.id, parseGpuId(addable.id)});

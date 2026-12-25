@@ -1082,6 +1082,25 @@ namespace vkBasalt::ui
         return vkBasalt::elideStart(text, room, [](const std::string& shown) { return ImGui::CalcTextSize(shown.c_str()).x; });
     }
 
+    float textWithin(const ImVec2& at, float to, const std::string& words, const ImVec4& ink, float fontSize, ImFont* font)
+    {
+        if (words.empty() || to <= at.x)
+            return at.x;
+        ImGui::PushFont(font, fontSize);
+        const ImVec2 size = ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0.0f, words.c_str());
+        const bool   fits = at.x + size.x <= to + 0.5f;
+        const ImVec2 end(fits ? at.x + size.x : to, at.y + size.y);
+        ImGui::PushStyleColor(ImGuiCol_Text, ink);
+        if (fits)
+            ImGui::GetWindowDrawList()->AddText(at, u32(ink), words.c_str());
+        else
+            ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), at, end, end.x, words.c_str(), nullptr, &size);
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+        UiMap::addText(words.c_str(), at, end);
+        return end.x;
+    }
+
     void pushPopupPadding()
     {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(12.0f), px(10.0f)));
@@ -1512,10 +1531,8 @@ namespace vkBasalt::ui
             const float  drop = std::max(lineH - size.y, 0.0f) * 0.5f;
             const ImVec2 at   = ImGui::GetCursorScreenPos();
             const ImRect area(ImVec2(at.x, at.y + drop), ImVec2(at.x + std::min(size.x, room), at.y + drop + size.y));
-            ImGui::PushStyleColor(ImGuiCol_Text, ink);
-            ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), area.Min, area.Max, area.Max.x, text.c_str(), nullptr, &size);
-            ImGui::PopStyleColor();
             ImGui::PopFont();
+            textWithin(area.Min, at.x + room, text, ink, fontSize);
             ImGui::ItemSize(ImVec2(area.GetWidth(), std::max(lineH, size.y)));
             ImGui::ItemAdd(area, 0);
             return size.x > room;

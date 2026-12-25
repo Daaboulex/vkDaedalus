@@ -941,9 +941,13 @@ namespace vkBasalt
             ImGui::SameLine();
             const std::string where = frameGenerationDll->inSteamLibrary ? "Steam library" : frameGenerationDll->path->substr(0, frameGenerationDll->path->rfind('/'));
             const float       tail  = ui::px(ui::Size::gap) + ui::buttonWidth("Change...", ui::Kind::Secondary, true) + ui::nextLaunchRoom(dllWaits);
-            ImGui::PushFont(nullptr, FontSize::small);
-            ImGui::TextColored(palette.muted, "%s", ui::elideStart(where, ImGui::GetContentRegionAvail().x - tail).c_str());
-            ImGui::PopFont();
+            const float       room  = ImGui::GetContentRegionAvail().x - tail;
+            if (room >= ui::px(ui::Size::valueColumn))
+            {
+                ImGui::PushFont(nullptr, FontSize::small);
+                ImGui::TextColored(palette.muted, "%s", ui::elideStart(where, room).c_str());
+                ImGui::PopFont();
+            }
         }
         else
             ui::badge(Badge{Tone::Bad, Icon::Warning, "Not found"}, "lsfg-vk.dll is in none of the places lsfg-vk looks", true);

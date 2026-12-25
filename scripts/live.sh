@@ -150,6 +150,7 @@ if command -v steam-run >/dev/null; then steam_run=$(command -v steam-run); fi
 GALLERY_PARTIAL=""
 GALLERY_LAST=""
 GALLERY_SEEN=0
+LONG_EFFECT_NAME=z_effect_whose_name_is_longer_than_a_row_of_the_panel_has_room_for
 GALLERY_STATES=(ui-00-launch-notice ui-01-effects ui-13-fixed-file ui-04a-move-up-greyed ui-02-profile-menu ui-02b-profile-switched ui-02c-safe-anticheat ui-02d-refused-effect
     ui-03-definition ui-04-row-menu ui-04b-effect-removed ui-05-add-effects ui-05b-effects-added ui-06a-name-refused
     ui-06-new-profile ui-06b-profile-made ui-07-delete-profile ui-07b-profile-deleted ui-08-shader-test
@@ -160,7 +161,7 @@ GALLERY_STATES=(ui-00-launch-notice ui-01-effects ui-13-fixed-file ui-04a-move-u
     sh-02-rescanned sh-03-folders-open sh-04-folders-removed sh-05-pack-removed fx-21-definitions
     fx-22-definition-reset fx-23-definition-refused fx-24-definition-added fx-25-definition-removed sh-11-cache-cleared
     fx-01-rows-moved fx-02-effects-off fx-03-parameter-set fx-04-reset fx-05-half-precision
-    fx-06-every-parameter-type fx-06b-pack-annotations fx-07-insert-here fx-08-inserted fx-09-two-chosen fx-10-no-match fx-11-add-cancelled
+    fx-06-every-parameter-type fx-06b-pack-annotations fx-07-insert-here fx-08-inserted fx-09-two-chosen fx-09b-long-name fx-10-no-match fx-11-add-cancelled
     fx-12-limit-greyed fx-13-dragged fx-14-compiling fx-15-compile-cancelled fx-16-none-profile fx-17-new-cancelled
     fx-18-delete-cancelled fx-19-rename-profile fx-20-renamed gpus-03-listed gpus-03-moved-from-overview gpus-03-moved-down gpus-04-moved-up
     gpus-05-removed ac-01-locked fg-02-dll-missing fg-03-on fg-04-values fg-04b-gpus-locked fg-05-colour-space-menu fg-06-next-launch
@@ -2327,6 +2328,7 @@ ui_layout_problem() {
     awk -F'\t' '
         NR == 1 { next }
         $2 == "(scroll range)" { if (($1 == "vkDaedalus" || $1 == "vkDaedalus card") && $6 > 0) scrolls = $6; next }
+        index($2, "(text) ") == 1 { texts++; tw[texts] = $1; words[texts] = substr($2, 8); tx0[texts] = $3; ty0[texts] = $4; tx1[texts] = $5; ty1[texts] = $6; next }
         {
             n++; win[n] = $1; lab[n] = $2; x0[n] = $3; y0[n] = $4; x1[n] = $5; y1[n] = $6
             if ($1 == $2) { wx0[$1] = $3; wx1[$1] = $5 }
@@ -2336,7 +2338,23 @@ ui_layout_problem() {
         function nearMiss(a, b) { d = a - b; if (d < 0) d = -d; return d > 0.75 && d <= 3 }
         function endsAName(l) { return l ~ / default mark$/ }
         function aligned(a, b) { d = a - b; if (d < 0) d = -d; return d <= 0.75 }
+        function shared(a0, a1, b0, b1) { from = a0 > b0 ? a0 : b0; to = a1 < b1 ? a1 : b1; return to - from }
+        function drawnTop(i) { return endsAName(lab[i]) ? (y0[i] + y1[i] - x1[i] + x0[i]) / 2 : y0[i] }
+        function drawnBottom(i) { return endsAName(lab[i]) ? (y0[i] + y1[i] + x1[i] - x0[i]) / 2 : y1[i] }
         END {
+            for (t = 1; t <= texts; t++) {
+                for (i = 1; i <= n; i++) {
+                    if (win[i] != tw[t] || lab[i] == win[i] || shared(tx0[t], tx1[t], x0[i], x1[i]) <= 1 || shared(ty0[t], ty1[t], drawnTop(i), drawnBottom(i)) <= 1) continue
+                    if (tx0[t] >= x0[i] - 1 && tx1[t] <= x1[i] + 1) continue
+                    printf "the words \"%s\" in %s end at %d, under \"%s\", which starts at %d", words[t], tw[t], tx1[t], lab[i], x0[i]
+                    exit
+                }
+                for (other = t + 1; other <= texts; other++) {
+                    if (tw[other] != tw[t] || shared(tx0[t], tx1[t], tx0[other], tx1[other]) <= 1 || shared(ty0[t], ty1[t], ty0[other], ty1[other]) <= 1) continue
+                    printf "the words \"%s\" and \"%s\" in %s are drawn over each other", words[t], words[other], tw[t]
+                    exit
+                }
+            }
             if (scrolls > 0) {
                 printf "the panel scrolls by %d px, so this page does not fit the frame", scrolls
                 exit
@@ -3622,6 +3640,18 @@ drive_effects() {
         ui_result "$ui_log" FAIL "Add effects: a chosen effect's x" "the x never took fxaa back out"
     fi
     ui_click "$map" "##search" 1 "$log" || true
+    ui_type whose || true
+    ui_click "$map" "$LONG_EFFECT_NAME" 1 "$log" || true
+    if ui_wait "$map" "x##$LONG_EFFECT_NAME" "" "" "$log"; then
+        ui_state "$map" fx-09b-long-name "$ui_log" "Add effects with an effect chosen whose name is longer than its row"
+        ui_click "$map" "x##$LONG_EFFECT_NAME" 1 "$log" || true
+    fi
+    if ui_gone "$map" "x##$LONG_EFFECT_NAME" "$log" && ui_wait "$map" "Add 1 effect###addchosen" "" "" "$log"; then
+        ui_result "$ui_log" PASS "Add effects: a name longer than its row" "it was chosen and its x, clear of the name, took it back out"
+    else
+        ui_result "$ui_log" FAIL "Add effects: a name longer than its row" "its x never took it back out"
+    fi
+    for _ in 1 2 3 4 5; do ui_key BackSpace || true; done
     ui_type zzz || true
     if ui_gone "$map" "rcas" "$log"; then
         ui_result "$ui_log" PASS "Add effects: a search that matches nothing" "zzz typed into the search listed no effect"
@@ -5136,6 +5166,7 @@ lane_ui() {
     mkdir -p "$efHome/.config/vkdaedalus/reshade/Shaders"
     cp "$VKB_FIXTURES/slow/slow_compile.fx" "$efHome/.config/vkdaedalus/reshade/Shaders/"
     cp "$VKB_FIXTURES/slow/slow_compile.fx" "$efHome/.config/vkdaedalus/reshade/Shaders/slow_compile_b.fx"
+    cp "$VKB_FIXTURES/effects/solid_fill.fx" "$efHome/.config/vkdaedalus/reshade/Shaders/$LONG_EFFECT_NAME.fx"
     printf 'overlayKey = %s\nautoApplyDelay = 1000\n' "$OVERLAY_KEY" >"$efHome/.config/vkdaedalus/settings.conf"
     printf 'effects = cas:smaa:half_precision:every_param_type:pack_ui\nhalf_precision = %s\nevery_param_type = %s\npack_ui = %s\n' \
         "$efHome-fx/half_precision.fx" "$efHome-fx/every_param_type.fx" "$efHome-fx/pack_ui.fx" \

@@ -189,11 +189,12 @@ namespace vkBasalt
                 const float  button = ui::px(ui::Size::inRow);
                 const float  textX  = rowMin.x + ui::px(ui::Size::gap);
                 const float  textY  = rowMin.y + (rowH - ImGui::GetFontSize()) * 0.5f;
-                ImDrawList*  list   = ImGui::GetWindowDrawList();
-                list->AddText(ImVec2(textX, textY), ImGui::GetColorU32(palette.text), instanceName.c_str());
+                const float  buttonX = rowMin.x + rowW - button;
+                const float  limit   = buttonX - ui::px(ui::Size::gap);
+                const float  nameEnd = ui::textWithin(ImVec2(textX, textY), limit, instanceName, palette.text, FontSize::body);
                 if (instanceName != effectType)
-                    list->AddText(ImVec2(textX + ImGui::CalcTextSize(instanceName.c_str()).x + ui::px(ui::Size::gap), textY), ImGui::GetColorU32(palette.muted), effectType.c_str());
-                ImGui::SetCursorScreenPos(ImVec2(rowMin.x + rowW - button, rowMin.y + (rowH - button) * 0.5f));
+                    ui::textWithin(ImVec2(nameEnd + ui::px(ui::Size::gap), textY), limit, effectType, palette.muted, FontSize::body);
+                ImGui::SetCursorScreenPos(ImVec2(buttonX, rowMin.y + (rowH - button) * 0.5f));
                 if (ui::iconButton(("x##" + instanceName).c_str(), Icon::Close, "Take it back out"))
                     takenOut = i;
                 ImGui::SetCursorScreenPos(rowMin);
