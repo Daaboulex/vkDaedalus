@@ -372,6 +372,12 @@ if get_option('with_so')
     test('steam-games', steam_games_test,
         args : [meson.current_build_dir() / 'test-steam-games'])
 
+    run_record_test = executable('run-record-test',
+        'test/run_record_test.cpp', 'src/run_record.cpp', 'src/file_text.cpp',
+        include_directories : include_directories('src'))
+    test('run-record', run_record_test,
+        args : [meson.current_build_dir() / 'test-run-record'])
+
     active_profile_test = executable('active-profile-test',
         'test/active_profile_test.cpp', 'src/program_scope.cpp', 'src/anticheat_files.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),

@@ -1846,6 +1846,22 @@ lane_layers() {
     fi
 }
 
+run_record_case() {
+    local name="$1" home="$2" window="$3" game="$4" file wanted said
+    file="$home/.local/state/vkdaedalus/runs/vkcube.conf"
+    wanted="window = $window${game:+ game = $game}"
+    if [ ! -f "$file" ]; then
+        record FAIL "surface $name: the run is recorded" "the layer wrote no record of vkcube under the state folder"
+        return
+    fi
+    said=$(paste -sd ' ' "$file")
+    if [ "$said" != "$wanted" ]; then
+        record FAIL "surface $name: the run is recorded" "the record says '$said', and the game ran as '$wanted'"
+    else
+        record PASS "surface $name: the run is recorded" "the layer recorded vkcube as '$said'"
+    fi
+}
+
 lane_surface() {
     local icd="$1" dir="$2" name="$3" mode="$4" why log control layers enable validate
     shift 5
@@ -1874,6 +1890,10 @@ lane_surface() {
     else
         record PASS "surface $name" "$(count 'present cycle' "$log") presents"
     fi
+    local window=xwayland game
+    if [ "$name" = wayland ]; then window=wayland; fi
+    game=$(printf '%s\n' "$@" | sed -n 's/^SteamAppId=/steam:/p')
+    run_record_case "$name" "$dir/surface-$name-home" "$window" "$game"
     if [[ "$name" == x11-* || "$name" == wayland* ]]; then
         local queries
         queries=$(sed -n 's/.*frame statistics: .*, \([0-9][0-9]*\) mouse queries$/\1/p' "$log" | tail -1)
@@ -1889,7 +1909,7 @@ lane_surface() {
 
 lane_surfaces() {
     local icd="$1" dir="$2"
-    lane_surface "$icd" "$dir" wayland validated -- vkcube --c "$FRAMES" --wsi wayland
+    lane_surface "$icd" "$dir" wayland validated -- env SteamAppId=480 vkcube --c "$FRAMES" --wsi wayland
     lane_surface "$icd" "$dir" x11-xcb validated -- vkcube --c "$FRAMES" --wsi xcb
     lane_surface "$icd" "$dir" x11-xlib validated -- vkcube --c "$FRAMES" --wsi xlib
     if ! command -v gamescope >/dev/null; then

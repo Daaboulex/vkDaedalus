@@ -89,6 +89,13 @@ check's message or a test already says is not repeated here.
   where `vkdaedalus-run` is not.
 - The reading and writing of launchers has no Vulkan and no window in it, so a command and a desktop
   application share it.
+- Which program a launcher's game runs as is recorded by the layer, not guessed from the game's files:
+  at its first swapchain the layer writes the program's name, its window system and the `SteamAppId`
+  Steam gave it to the state folder. A game is told from its program only after it ran once with the
+  layer.
+- The window is Wayland when the game made a Wayland surface. An X11 surface is XWayland when the X
+  server has the `XWAYLAND` extension or an input device whose name starts `xwayland-`, which an
+  Xwayland from before that extension has too, and X11 otherwise.
 
 ## Device creation and handles
 

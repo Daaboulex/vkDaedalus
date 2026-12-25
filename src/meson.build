@@ -40,6 +40,7 @@ vkBasalt_src = [
     'config.cpp',
     'config_serializer.cpp',
     'program_scope.cpp',
+    'run_record.cpp',
     'settings_manager.cpp',
     'descriptor_set.cpp',
     'gpu_probe.cpp',

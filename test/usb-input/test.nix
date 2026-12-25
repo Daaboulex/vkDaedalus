@@ -143,7 +143,7 @@ in
         send(machine, button(False))
 
 
-    def overlay_holds_the_games_input(machine, probe, ready, own_line, kinds):
+    def overlay_holds_the_games_input(machine, probe, window, ready, own_line, kinds):
         machine.succeed("grep -q 'QEMU USB Keyboard' /proc/bus/input/devices")
         machine.succeed("grep -q 'QEMU USB Mouse' /proc/bus/input/devices")
         machine.fail("grep 'Phys=isa' /proc/bus/input/devices")
@@ -151,6 +151,7 @@ in
         seat_has(machine, "QEMU USB Mouse")
         lines(machine, f"{probe}: {ready}", 1)
         lines(machine, "present cycle", 30)
+        lines(machine, f"recorded this run: {probe}, window system {window}$", 1)
         hold_until(machine, "f9", "overlay opened")
         overlay_draws(machine, 2)
         machine.succeed(f"head -1 {MAP} >{LOG}.mouse-before")
@@ -172,19 +173,20 @@ in
 
     start_all()
     cases = [
-        (wayland, "wayland-input-probe", "keyboard entered", "", ["key press", "button press", "motion", "relative motion"]),
+        (wayland, "wayland-input-probe", "wayland", "keyboard entered", "", ["key press", "button press", "motion", "relative motion"]),
         (
             x11,
             "x11-input-probe",
+            "x11",
             "holds the pointer",
             "x11-input-probe: motion 320 240",
             ["key press", "button press", "motion", "raw motion", "raw button press", "raw key press", "pointer moved"],
         ),
     ]
     failed = []
-    for machine, probe, ready, own_line, kinds in cases:
+    for machine, probe, window, ready, own_line, kinds in cases:
         try:
-            overlay_holds_the_games_input(machine, probe, ready, own_line, kinds)
+            overlay_holds_the_games_input(machine, probe, window, ready, own_line, kinds)
         except Exception as problem:
             print(machine.execute(f"tail -n 40 /tmp/session.log /tmp/game.stdout {LOG}; for s in /run/user/1000/sway-ipc.*.sock; do SWAYSOCK=$s swaymsg -t get_outputs; done")[1])
             failed.append(f"{machine.name}: {problem}")

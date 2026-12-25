@@ -21,6 +21,8 @@
 
 #include "util.hpp"
 #include "keyboard_input.hpp"
+#include "keyboard_input_x11.hpp"
+#include "run_record.hpp"
 #include "mouse_input.hpp"
 #include "keyboard_input_wayland.hpp"
 #include "mouse_input_wayland.hpp"
@@ -1585,6 +1587,36 @@ namespace vkBasalt
         deviceMap.erase(GetKey(device));
     }
 
+    static void recordTheRunOnce()
+    {
+        static bool recorded = false;
+        if (recorded)
+            return;
+        recorded = true;
+
+        const bool                          waylandSurface = isWayland();
+        const std::optional<X11ServerFacts> server         = waylandSurface ? std::nullopt : x11ServerFacts();
+        if (!waylandSurface && !server)
+        {
+            Logger::info("this run is not recorded: no X11 connection says which server shows the game's window");
+            return;
+        }
+
+        RunRecord record;
+        record.program = detectedGameName;
+        record.window  = windowSystemOf(waylandSurface, server && xServerIsXwayland(server->hasXwaylandExtension, server->inputDeviceNames));
+        record.game    = steamGameKeyFrom(std::getenv("SteamAppId"));
+
+        std::string problem;
+        if (!writeRunRecord(runRecordsFolder(Logger::stateFolder()), record, problem))
+        {
+            Logger::warn("this run is not recorded: " + problem);
+            return;
+        }
+        Logger::info("recorded this run: " + detectedGameName + ", window system " + windowSystemName(record.window)
+                     + (record.game.empty() ? "" : ", game " + record.game));
+    }
+
     VKAPI_ATTR VkResult VKAPI_CALL vkBasalt_CreateSwapchainKHR(VkDevice                        device,
                                                                const VkSwapchainCreateInfoKHR* pCreateInfo,
                                                                const VkAllocationCallbacks*    pAllocator,
@@ -1718,6 +1750,7 @@ namespace vkBasalt
             return result;
 
         swapchainMap.insert_or_assign(*pSwapchain, pLogicalSwapchain);
+        recordTheRunOnce();
 
         return result;
     }

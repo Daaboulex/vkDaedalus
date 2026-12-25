@@ -180,6 +180,25 @@ namespace vkBasalt
         return resources != nullptr ? resources : "";
     }
 
+    std::optional<X11ServerFacts> x11ServerFacts()
+    {
+        initKeyboardX11();
+        if (!kbDisplay)
+            return std::nullopt;
+
+        X11ServerFacts facts;
+        int            opcode, event, error;
+        facts.hasXwaylandExtension = XQueryExtension(kbDisplay, "XWAYLAND", &opcode, &event, &error);
+
+        int           count   = 0;
+        XIDeviceInfo* devices = xiInitialized ? XIQueryDevice(kbDisplay, XIAllDevices, &count) : nullptr;
+        for (int i = 0; devices && i < count; i++)
+            facts.inputDeviceNames.emplace_back(devices[i].name);
+        if (devices)
+            XIFreeDeviceInfo(devices);
+        return facts;
+    }
+
     KeyboardState getKeyboardStateX11()
     {
         KeyboardState state;

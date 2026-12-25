@@ -12,6 +12,11 @@ writer:
 | `configs/.active_profiles` | the overlay | which profile each program runs, one `program=profile` per line |
 | `shader_manager.conf` | the overlay | the shader and texture folders |
 
+Beside its log in `$XDG_STATE_HOME/vkdaedalus/`, the layer keeps `runs/<program>.conf`: what it saw the
+last time that program made a swapchain. `window` is `wayland`, `xwayland` or `x11`, and `game` is
+`steam:<app id>` when Steam started the program. Nothing reads it back into a game; deleting it loses
+nothing but that note.
+
 ## settings.conf
 
 Each row of the Settings card ends in a mark: a ring for the default, a filled dot for a value you
