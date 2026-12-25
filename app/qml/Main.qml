@@ -13,6 +13,18 @@ Kirigami.ApplicationWindow {
 
     property string page: firstPage
 
+    onActiveChanged: if (active)
+        games.list()
+
+    Shortcut {
+        sequences: [StandardKey.Close, StandardKey.Quit]
+        onActivated: root.close()
+    }
+    Shortcut {
+        sequences: [StandardKey.Refresh]
+        onActivated: games.list()
+    }
+
     function pageOf(name) {
         return name === "profiles" ? profilesPage : name === "settings" ? settingsPage : gamesPage;
     }
@@ -51,18 +63,21 @@ Kirigami.ApplicationWindow {
         }
         actions: [
             Kirigami.Action {
+                objectName: "openGames"
                 text: "Games"
                 icon.name: "applications-games-symbolic"
                 checked: root.page === "games"
                 onTriggered: root.open("games")
             },
             Kirigami.Action {
+                objectName: "openProfiles"
                 text: "Profiles"
                 icon.name: "view-list-details-symbolic"
                 checked: root.page === "profiles"
                 onTriggered: root.open("profiles")
             },
             Kirigami.Action {
+                objectName: "openSettings"
                 text: "Settings"
                 icon.name: "configure-symbolic"
                 checked: root.page === "settings"

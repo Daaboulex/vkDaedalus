@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Dialogs
@@ -10,6 +11,7 @@ Kirigami.ScrollablePage {
     title: "Profiles"
 
     property string problem: ""
+    readonly property url documents: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
 
     function ask(heading, label, name, done) {
         nameSheet.heading = heading;
@@ -23,12 +25,14 @@ Kirigami.ScrollablePage {
 
     actions: [
         Kirigami.Action {
-            text: "New profile"
+            objectName: "newProfile"
+            text: "New Profile…"
             icon.name: "list-add-symbolic"
-            onTriggered: page.ask("New profile", "Create", "", name => profiles.create(name, ""))
+            onTriggered: page.ask("New Profile", "Create", "", name => profiles.create(name, ""))
         },
         Kirigami.Action {
-            text: "Import"
+            objectName: "importProfile"
+            text: "Import…"
             icon.name: "document-import-symbolic"
             onTriggered: importDialog.open()
         }
@@ -58,11 +62,13 @@ Kirigami.ScrollablePage {
 
     FileDialog {
         id: exportDialog
+        objectName: "exportDialog"
 
         property string profile: ""
 
         title: "Export " + profile
         fileMode: FileDialog.SaveFile
+        currentFolder: page.documents
         nameFilters: ["vkDaedalus profile (*.vkdaedalus-profile)"]
         defaultSuffix: "vkdaedalus-profile"
         onAccepted: page.problem = profiles.share(profile, selectedFile)
@@ -70,13 +76,15 @@ Kirigami.ScrollablePage {
 
     FileDialog {
         id: importDialog
+        objectName: "importDialog"
 
-        title: "Import a profile"
+        title: "Import a Profile"
         fileMode: FileDialog.OpenFile
-        nameFilters: ["vkDaedalus profile (*.vkdaedalus-profile)", "Every file (*)"]
+        currentFolder: page.documents
+        nameFilters: ["vkDaedalus profile (*.vkdaedalus-profile)", "All files (*)"]
         onAccepted: {
             const file = selectedFile;
-            page.ask("Import a profile", "Import", profiles.nameIn(file), name => profiles.receive(file, name));
+            page.ask("Import a Profile", "Import", profiles.nameIn(file), name => profiles.receive(file, name));
         }
     }
 
@@ -103,8 +111,9 @@ Kirigami.ScrollablePage {
                     subtitle: row.programs.length === 0 ? "No game runs it" : row.programs.join(", ")
                 }
                 Controls.ToolButton {
+                    objectName: "duplicate:" + row.name
                     icon.name: "edit-copy-symbolic"
-                    text: "Duplicate"
+                    text: "Duplicate…"
                     display: Controls.AbstractButton.IconOnly
                     Controls.ToolTip.text: text
                     Controls.ToolTip.visible: hovered
@@ -112,20 +121,23 @@ Kirigami.ScrollablePage {
                     onClicked: page.ask("Duplicate " + row.name, "Duplicate", row.name + " copy", name => profiles.create(name, row.name))
                 }
                 Controls.ToolButton {
+                    objectName: "export:" + row.name
                     icon.name: "document-export-symbolic"
-                    text: "Export"
+                    text: "Export…"
                     display: Controls.AbstractButton.IconOnly
                     Controls.ToolTip.text: text
                     Controls.ToolTip.visible: hovered
                     Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
                     onClicked: {
                         exportDialog.profile = row.name;
+                        exportDialog.selectedFile = page.documents + "/" + encodeURIComponent(row.name) + ".vkdaedalus-profile";
                         exportDialog.open();
                     }
                 }
                 Controls.ToolButton {
+                    objectName: "rename:" + row.name
                     icon.name: "edit-rename-symbolic"
-                    text: "Rename"
+                    text: "Rename…"
                     display: Controls.AbstractButton.IconOnly
                     enabled: !row.fixed
                     Controls.ToolTip.text: row.fixed ? "Every game starts on default, so it keeps its name" : text
@@ -134,6 +146,7 @@ Kirigami.ScrollablePage {
                     onClicked: page.ask("Rename " + row.name, "Rename", row.name, name => profiles.rename(row.name, name))
                 }
                 Controls.ToolButton {
+                    objectName: "delete:" + row.name
                     icon.name: "edit-delete-symbolic"
                     text: "Delete"
                     display: Controls.AbstractButton.IconOnly
@@ -163,6 +176,7 @@ Kirigami.ScrollablePage {
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
             Kirigami.Action {
+                objectName: "useName"
                 text: nameSheet.label
                 icon.name: "dialog-ok-symbolic"
                 enabled: nameField.text !== "" && nameSheet.nameProblem === ""
@@ -182,6 +196,7 @@ Kirigami.ScrollablePage {
             spacing: Kirigami.Units.smallSpacing
             Controls.TextField {
                 id: nameField
+                objectName: "nameField"
                 Layout.fillWidth: true
                 placeholderText: "Name"
                 Accessible.name: placeholderText
@@ -211,6 +226,7 @@ Kirigami.ScrollablePage {
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
             Kirigami.Action {
+                objectName: "deleteForGood"
                 text: "Delete"
                 icon.name: "edit-delete-symbolic"
                 onTriggered: {

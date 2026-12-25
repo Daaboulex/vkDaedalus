@@ -5,7 +5,38 @@
     <file>qml/ProfilesPage.qml</file>
     <file>qml/RowText.qml</file>
     <file>qml/SettingsPage.qml</file>
+    <file>sheets/gnome.conf</file>
+    <file>sheets/plasma.conf</file>
     <file>icons/vkdaedalus.svg</file>
     <file>icons/vkdaedalus-symbolic.svg</file>
+  </qresource>
+  <qresource prefix="/qt/qml/io/github/daaboulex/vkdaedalus">
+    <file>style/ApplicationWindow.qml</file>
+    <file>style/Button.qml</file>
+    <file>style/Chevron.qml</file>
+    <file>style/ComboBox.qml</file>
+    <file>style/Dialog.qml</file>
+    <file>style/DialogButtonBox.qml</file>
+    <file>style/Field.qml</file>
+    <file>style/Fill.qml</file>
+    <file>style/ItemDelegate.qml</file>
+    <file>style/Label.qml</file>
+    <file>style/Menu.qml</file>
+    <file>style/MenuItem.qml</file>
+    <file>style/MenuSeparator.qml</file>
+    <file>style/Page.qml</file>
+    <file>style/Popup.qml</file>
+    <file>style/RadioButton.qml</file>
+    <file>style/Ring.qml</file>
+    <file>style/ScrollBar.qml</file>
+    <file>style/ScrollView.qml</file>
+    <file>style/Switch.qml</file>
+    <file>style/TextField.qml</file>
+    <file>style/Tick.qml</file>
+    <file>style/ToolBar.qml</file>
+    <file>style/ToolButton.qml</file>
+    <file>style/ToolSeparator.qml</file>
+    <file>style/ToolTip.qml</file>
+    <file>style/qmldir</file>
   </qresource>
 </RCC>

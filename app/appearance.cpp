@@ -1,5 +1,7 @@
 #include "appearance.hpp"
 
+#include "control_style.hpp"
+
 #include <KColorScheme>
 #include <KColorUtils>
 #include <KConfig>
@@ -7,54 +9,40 @@
 #include <KSharedConfig>
 
 #include <QApplication>
-#include <QDBusArgument>
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusVariant>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QDir>
 #include <QPalette>
+#include <QProcess>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStyleHints>
 
+#include <algorithm>
 #include <optional>
 
 namespace
 {
-    const QString desktopAccent = QStringLiteral("desktop");
-    const QString ownAccentName = QStringLiteral("breeze-purple");
+    const QString ofTheDesktop = QStringLiteral("desktop");
+    const QString ofTheScheme  = QStringLiteral("scheme");
+    const QString purpleName   = QStringLiteral("breeze-purple");
     const QColor  breezePurple(0x9b, 0x59, 0xb6);
+
+    constexpr double fadedTextAtHighContrast = 0.9;
 
     const QStringList colourSets = {QStringLiteral("Colors:View"),      QStringLiteral("Colors:Window"),        QStringLiteral("Colors:Button"),
                                     QStringLiteral("Colors:Selection"), QStringLiteral("Colors:Tooltip"),       QStringLiteral("Colors:Complementary"),
                                     QStringLiteral("Colors:Header")};
 
-    QColor over(QColor top, const QColor& under, qreal share)
+    QColor over(const QColor& top, const QColor& under, qreal share)
     {
-        return QColor::fromRgbF(top.redF() * share + under.redF() * (1 - share), top.greenF() * share + under.greenF() * (1 - share),
-                                top.blueF() * share + under.blueF() * (1 - share));
+        const auto mixed = [share](float a, float b) { return static_cast<float>(a * share + b * (1 - share)); };
+        return QColor::fromRgbF(mixed(top.redF(), under.redF()), mixed(top.greenF(), under.greenF()), mixed(top.blueF(), under.blueF()));
     }
 
-    std::optional<QColor> portalAccent()
+    QString colourSchemeFile(const QString& name)
     {
-        QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"), QStringLiteral("/org/freedesktop/portal/desktop"),
-                                                           QStringLiteral("org.freedesktop.portal.Settings"), QStringLiteral("ReadOne"));
-        call << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("accent-color");
-        const QDBusMessage reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 500);
-        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
-            return std::nullopt;
-        const QVariant value = reply.arguments().constFirst().value<QDBusVariant>().variant();
-        if (!value.canConvert<QDBusArgument>())
-            return std::nullopt;
-        const QDBusArgument parts = value.value<QDBusArgument>();
-        double              red = -1, green = -1, blue = -1;
-        parts.beginStructure();
-        parts >> red >> green >> blue;
-        parts.endStructure();
-        if (red < 0 || red > 1 || green < 0 || green > 1 || blue < 0 || blue > 1)
-            return std::nullopt;
-        return QColor::fromRgbF(red, green, blue);
+        return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes/") + name + QStringLiteral(".colors"));
     }
 
     void accented(KConfig& scheme, const QColor& accent)
@@ -84,86 +72,171 @@ namespace
         selection.writeEntry("ForegroundInactive", over(onSelected, selected, 0.6));
         scheme.group(QStringLiteral("Colors:Button")).writeEntry("BackgroundAlternate", over(accent, button, 0.7));
     }
+
+    void strengthened(KConfig& scheme)
+    {
+        for (const QString& set : colourSets)
+        {
+            if (!scheme.hasGroup(set))
+                continue;
+            KConfigGroup group = scheme.group(set);
+            const QColor text  = group.readEntry("ForegroundNormal", QColor());
+            const QColor under = group.readEntry("BackgroundNormal", QColor());
+            if (text.isValid() && under.isValid())
+                group.writeEntry("ForegroundInactive", over(text, under, fadedTextAtHighContrast));
+        }
+    }
+
+    QVariantMap choice(const QString& text, const QString& value)
+    {
+        return {{QStringLiteral("text"), text}, {QStringLiteral("value"), value}};
+    }
 }
 
-Appearance::Appearance(QString settingsFile, QString schemeFile, QString lightScheme, QString darkScheme, QObject* parent)
-    : QObject(parent),
-      settingsFile(std::move(settingsFile)),
-      schemeFile(std::move(schemeFile)),
-      lightScheme(std::move(lightScheme)),
-      darkScheme(std::move(darkScheme))
+Appearance::Appearance(Files files, bool desktopKeepsColours, QObject* parent)
+    : QObject(parent), files(std::move(files)), desktopKeepsColours(desktopKeepsColours)
 {
-    chosen = QSettings(this->settingsFile, QSettings::IniFormat).value(QStringLiteral("accent"), ownAccentName).toString();
+    const QSettings settings(this->files.settings, QSettings::IniFormat);
+    chosenColours  = settings.value(QStringLiteral("colours"), ofTheDesktop).toString();
+    chosenAccent   = settings.value(QStringLiteral("accent"), purpleName).toString();
+    chosenControls = settings.value(QStringLiteral("controls"), ControlStyles::followDesktop).toString();
+    shownControls  = chosenControls;
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Appearance::apply);
+}
+
+QString Appearance::colours() const
+{
+    return chosenColours;
+}
+
+void Appearance::setColours(const QString& colours)
+{
+    choose(chosenColours, QStringLiteral("colours"), colours);
+}
+
+QVariantList Appearance::colourChoices() const
+{
+    QMap<QString, QString> named;
+    for (const QString& folder : QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes"), QStandardPaths::LocateDirectory))
+        for (const QFileInfo& file : QDir(folder).entryInfoList({QStringLiteral("*.colors")}, QDir::Files, QDir::Name))
+        {
+            const QString name = file.completeBaseName();
+            if (!named.contains(name))
+                named.insert(name, KConfig(file.filePath(), KConfig::SimpleConfig).group(QStringLiteral("General")).readEntry("Name", name));
+        }
+    named.insert(QFileInfo(files.light).completeBaseName(), QStringLiteral("Breeze Light"));
+    named.insert(QFileInfo(files.dark).completeBaseName(), QStringLiteral("Breeze Dark"));
+
+    QVariantList choices;
+    for (auto scheme = named.cbegin(); scheme != named.cend(); ++scheme)
+        choices.append(choice(scheme.value(), scheme.key()));
+    std::ranges::sort(choices, [](const QVariant& a, const QVariant& b) {
+        const QString text = QStringLiteral("text");
+        return a.toMap().value(text).toString().localeAwareCompare(b.toMap().value(text).toString()) < 0;
+    });
+    choices.prepend(choice(QStringLiteral("Follow the desktop"), ofTheDesktop));
+    return choices;
 }
 
 QString Appearance::accent() const
 {
-    return chosen;
+    return chosenAccent;
 }
 
 void Appearance::setAccent(const QString& accent)
 {
-    if (accent == chosen)
-        return;
-    if (accent != desktopAccent && accent != ownAccentName && !QColor::isValidColorName(accent))
-        return;
-    chosen = accent;
-    QSettings(settingsFile, QSettings::IniFormat).setValue(QStringLiteral("accent"), chosen);
+    if (accent == ofTheScheme || accent == purpleName || QColor::isValidColorName(accent))
+        choose(chosenAccent, QStringLiteral("accent"), accent);
+}
+
+QColor Appearance::shownAccent() const
+{
+    return accentShown;
+}
+
+QString Appearance::controls() const
+{
+    return chosenControls;
+}
+
+void Appearance::setControls(const QString& controls)
+{
+    choose(chosenControls, QStringLiteral("controls"), controls);
+}
+
+bool Appearance::controlsWait() const
+{
+    return chosenControls != shownControls;
+}
+
+void Appearance::follow(const DesktopWishes& wished)
+{
+    wishes = wished;
     apply();
-    emit accentChanged();
 }
 
-QColor Appearance::ownAccent() const
+void Appearance::openAgain()
 {
-    return breezePurple;
+    if (QProcess::startDetached(QCoreApplication::applicationFilePath(), {QStringLiteral("--page"), QStringLiteral("settings")}))
+        QCoreApplication::quit();
 }
 
-QColor Appearance::customAccent() const
+void Appearance::choose(QString& kept, const QString& key, const QString& value)
 {
-    return chosen != desktopAccent && chosen != ownAccentName ? QColor(chosen) : QColor();
+    if (value == kept)
+        return;
+    kept = value;
+    QSettings(files.settings, QSettings::IniFormat).setValue(key, value);
+    apply();
+}
+
+QString Appearance::schemeFile() const
+{
+    if (chosenColours == QFileInfo(files.light).completeBaseName())
+        return files.light;
+    if (chosenColours == QFileInfo(files.dark).completeBaseName())
+        return files.dark;
+    if (const QString installed = chosenColours == ofTheDesktop ? QString() : colourSchemeFile(chosenColours); !installed.isEmpty())
+        return installed;
+    const bool dark = wishes.dark.value_or(QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+    return dark ? files.dark : files.light;
 }
 
 void Appearance::apply()
 {
-    const KSharedConfigPtr desktop    = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
-    const bool             hasDesktop = desktop->hasGroup(QStringLiteral("Colors:Window"));
-    std::optional<QColor>  accent;
-    if (chosen == ownAccentName)
+    const KSharedConfigPtr desktop = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+    desktop->reparseConfiguration();
+    const bool            ofPlasma = desktopKeepsColours && chosenColours == ofTheDesktop && desktop->hasGroup(QStringLiteral("Colors:Window"));
+    std::optional<QColor> accent;
+    if (chosenAccent == purpleName)
         accent = breezePurple;
-    else if (chosen != desktopAccent)
-        accent = QColor(chosen);
-    else if (!hasDesktop)
-        accent = portalAccent();
+    else if (chosenAccent != ofTheScheme)
+        accent = QColor(chosenAccent);
+    else if (!ofPlasma && chosenColours == ofTheDesktop)
+        accent = wishes.accent;
 
-    if (hasDesktop && !accent)
+    QDir().mkpath(QFileInfo(files.scheme).absolutePath());
+    QFile::remove(files.scheme);
     {
-        qApp->setProperty("KDE_COLOR_SCHEME_PATH", QVariant());
-        qApp->setPalette(KColorScheme::createApplicationPalette(desktop));
-        return;
-    }
-
-    QDir().mkpath(QFileInfo(schemeFile).absolutePath());
-    QFile::remove(schemeFile);
-    {
-        KConfig scheme(schemeFile, KConfig::SimpleConfig);
-        if (hasDesktop)
+        KConfig scheme(files.scheme, KConfig::SimpleConfig);
+        if (ofPlasma)
         {
-            for (const QString& set : colourSets)
-                if (desktop->hasGroup(set))
-                    desktop->group(set).copyTo(&scheme);
-            if (desktop->hasGroup(QStringLiteral("WM")))
-                desktop->group(QStringLiteral("WM")).copyTo(&scheme);
+            for (const QString& group : desktop->groupList())
+                if (group.startsWith(QLatin1String("Color")) || group == QLatin1String("WM") || group == QLatin1String("KDE"))
+                    desktop->group(group).copyTo(&scheme);
         }
         else
-        {
-            const bool dark = QGuiApplication::styleHints()->colorScheme() != Qt::ColorScheme::Light;
-            KConfig(dark ? darkScheme : lightScheme, KConfig::SimpleConfig).copyTo(schemeFile, &scheme);
-        }
+            KConfig(schemeFile(), KConfig::SimpleConfig).copyTo(files.scheme, &scheme);
         if (accent)
             accented(scheme, *accent);
-        scheme.syncNow();
+        if (wishes.highContrast)
+            strengthened(scheme);
     }
-    qApp->setProperty("KDE_COLOR_SCHEME_PATH", schemeFile);
-    qApp->setPalette(KColorScheme::createApplicationPalette(KSharedConfig::openConfig(schemeFile, KConfig::SimpleConfig)));
+    const KSharedConfigPtr shown = KSharedConfig::openConfig(files.scheme, KConfig::SimpleConfig);
+    shown->reparseConfiguration();
+    KSharedConfig::openConfig(files.scheme)->reparseConfiguration();
+    accentShown = KColorScheme(QPalette::Active, KColorScheme::View, shown).decoration(KColorScheme::FocusColor).color();
+    qApp->setProperty("KDE_COLOR_SCHEME_PATH", files.scheme);
+    qApp->setPalette(KColorScheme::createApplicationPalette(shown));
+    emit changed();
 }

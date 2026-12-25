@@ -17,12 +17,16 @@ namespace vkBasalt
         std::optional<WindowSystem> window;
         std::string                 profile;
         bool                        leftOut = false;
+
+        bool operator==(const LibraryProgram&) const = default;
     };
 
     struct LibraryRow
     {
         std::optional<Game>         game;
         std::vector<LibraryProgram> programs;
+
+        bool operator==(const LibraryRow&) const = default;
     };
 
     std::map<std::string, std::string> profileOfEachProgram(const std::map<std::string, std::vector<std::string>>& programsOfEachProfile);

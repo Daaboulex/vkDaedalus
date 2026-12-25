@@ -130,7 +130,12 @@ void ProfilesModel::forgetNote()
 
 QString ProfilesModel::nameIn(const QUrl& file) const
 {
-    return QFileInfo(file.toLocalFile()).completeBaseName();
+    const QString     named = QFileInfo(file.toLocalFile()).completeBaseName();
+    const QStringList taken = names();
+    QString           free  = named;
+    for (int next = 2; taken.contains(free); ++next)
+        free = named + QLatin1Char(' ') + QString::number(next);
+    return free;
 }
 
 QString ProfilesModel::share(const QString& name, const QUrl& file)

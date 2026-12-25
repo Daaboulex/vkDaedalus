@@ -131,12 +131,21 @@ check's message or a test already says is not repeated here.
   the overlay, where a change shows in the frame at once.
 - It is Qt Quick with Kirigami, in C++, so it shares the code that reads launchers and profiles with the
   layer's tools, and one program fits a desktop and a handheld. It loads no Vulkan and none of the layer.
-- It follows the desktop: the `org.kde.desktop` style draws with the desktop's own widgets, fonts and
-  colour scheme. Without a KDE colour scheme it takes Breeze's light or dark one by what the desktop asks
-  for. Its icons go through KIconThemes, so they take the colours of the scheme on any desktop.
-- The accent is Breeze purple unless the desktop's or a colour of one's own is picked. It is applied as
-  Plasma applies an accent: the selection, the focus and hover decoration and the links take it, with
-  each text colour chosen by contrast.
+- It looks like the desktop it runs on. On Plasma the `org.kde.desktop` style draws with the desktop's
+  own widgets. Elsewhere the application draws its controls itself, in the shape a sheet in `app/sheets/`
+  gives for that desktop, or in a plain one where no sheet names it. A new desktop is one more sheet.
+  The controls and the sheets are those of Flingshot, so both look the same on one desktop.
+- Its colours are always a KDE colour scheme, so every part takes them from one place: Plasma's own on
+  Plasma, else Breeze's light or dark one by what the settings portal says, else the installed one that
+  was picked. The portal's accent and high contrast are followed as well, while it runs. GNOME's portal
+  counts before a KDE scheme left in the home. A portal that does not answer in half a second is followed
+  once it does, so it never holds the window back.
+- The accent is applied as Plasma applies one: the selection, the focus and hover decoration and the
+  links take it, with each text colour chosen by contrast.
+- Qt takes the style of its controls once, before the window, so another shape shows when the
+  application opens again.
+- Its icons go through KIconThemes, so they take the colours of the scheme on any desktop.
+- Only Steam gets a button that closes it: it is the one launcher with a command for that.
 - A shared profile is its text without the lines of one machine. The file of an effect is carried as its
   name alone and looked up in the receiver's shader folders at import. An effect naming a built-in type
   has no file and keeps its line.

@@ -4,10 +4,39 @@
 #include "logger.hpp"
 #include "run_record.hpp"
 
+#include <QProcess>
+#include <QStandardPaths>
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <algorithm>
+
 using namespace vkBasalt;
+
+namespace
+{
+    const std::string steam        = "Steam";
+    const QString     steamCommand = QStringLiteral("steam");
+
+    QString nameOf(const LibraryRow& row)
+    {
+        return QString::fromStdString(row.game ? row.game->name : row.programs.front().name);
+    }
+
+    std::string identityOf(const LibraryRow& row)
+    {
+        return row.game ? row.game->key : row.programs.front().name;
+    }
+
+    bool found(const LibraryRow& row, const QString& words)
+    {
+        if (nameOf(row).contains(words, Qt::CaseInsensitive))
+            return true;
+        return std::ranges::any_of(row.programs, [&](const LibraryProgram& program) {
+            return QString::fromStdString(program.name).contains(words, Qt::CaseInsensitive);
+        });
+    }
+}
 
 GamesModel::GamesModel(GamesEnvironment environment, QObject* parent) : QAbstractListModel(parent), environment(std::move(environment))
 {
@@ -30,7 +59,7 @@ QVariant GamesModel::data(const QModelIndex& index, int role) const
         case KeyRole:
             return QString::fromStdString(game.key);
         case NameRole:
-            return QString::fromStdString(row.game ? game.name : row.programs.front().name);
+            return nameOf(row);
         case LauncherRole:
             return QString::fromStdString(game.launcher);
         case OnRole:
@@ -49,6 +78,7 @@ QVariant GamesModel::data(const QModelIndex& index, int role) const
                     {QStringLiteral("name"), QString::fromStdString(program.name)},
                     {QStringLiteral("window"), program.window ? QString::fromStdString(windowSystemName(*program.window)) : QString()},
                     {QStringLiteral("profile"), QString::fromStdString(program.profile)},
+                    {QStringLiteral("leftOut"), program.leftOut},
                 });
             return programs;
         }
@@ -87,6 +117,31 @@ int GamesModel::count() const
     return rowCount();
 }
 
+bool GamesModel::gamesFound() const
+{
+    return !games.games.empty();
+}
+
+bool GamesModel::everOn() const
+{
+    return std::ranges::any_of(library, [](const LibraryRow& row) { return !row.programs.empty() || row.game->on; });
+}
+
+int GamesModel::canSwitchOn() const
+{
+    return runCommand ? switchable(true) : 0;
+}
+
+int GamesModel::canSwitchOff() const
+{
+    return switchable(false);
+}
+
+int GamesModel::switchable(bool on) const
+{
+    return static_cast<int>(std::ranges::count_if(games.games, [on](const Game& game) { return game.on != on && !game.launcherRuns; }));
+}
+
 QStringList GamesModel::runningLaunchers() const
 {
     QStringList launchers;
@@ -101,33 +156,81 @@ QString GamesModel::problem() const
     return lastProblem;
 }
 
+QString GamesModel::search() const
+{
+    return searched;
+}
+
+void GamesModel::setSearch(const QString& words)
+{
+    if (words == searched)
+        return;
+    searched = words;
+    show();
+}
+
 void GamesModel::list()
 {
-    beginResetModel();
     games      = readGames(environment);
     runCommand = runCommandIsOnPath(environment);
-    rows       = libraryRows(games.games, readRunRecords(runRecordsFolder(Logger::stateFolder())), profileOfEachProgram(ConfigSerializer::profileUsers()),
+    library    = libraryRows(games.games, readRunRecords(runRecordsFolder(Logger::stateFolder())), profileOfEachProgram(ConfigSerializer::profileUsers()),
                              DEFAULT_PROFILE_NAME, BYPASS_PROFILE_NAME);
-    endResetModel();
+    show();
+}
+
+void GamesModel::show()
+{
+    std::vector<LibraryRow> fresh;
+    std::ranges::copy_if(library, std::back_inserter(fresh), [this](const LibraryRow& row) { return found(row, searched.trimmed()); });
+    if (std::ranges::equal(fresh, rows, {}, identityOf, identityOf))
+    {
+        for (size_t row = 0; row < fresh.size(); ++row)
+            if (fresh[row] != rows[row])
+            {
+                rows[row] = std::move(fresh[row]);
+                emit dataChanged(index(static_cast<int>(row)), index(static_cast<int>(row)));
+            }
+    }
+    else
+    {
+        beginResetModel();
+        rows = std::move(fresh);
+        endResetModel();
+    }
     emit listed();
 }
 
-void GamesModel::switchGame(int row, bool on)
+void GamesModel::switchGames(const QStringList& keys, bool on)
 {
-    if (row < 0 || row >= rowCount())
-        return;
-    if (const LibraryRow& asked = rows[static_cast<size_t>(row)]; asked.game)
-        apply({{asked.game->key, on}});
+    std::vector<GameSwitch> switches;
+    for (const QString& key : keys)
+        switches.push_back({key.toStdString(), on});
+    apply(switches);
 }
 
 void GamesModel::switchEvery(bool on)
 {
     std::vector<GameSwitch> switches;
+    QStringList             keys;
     for (const Game& game : games.games)
-        if (game.on != on)
+        if (game.on != on && !game.launcherRuns)
+        {
             switches.push_back({game.key, on});
-    if (!switches.empty())
-        apply(switches);
+            keys.append(QString::fromStdString(game.key));
+        }
+    if (!switches.empty() && apply(switches))
+        emit everySwitched(keys, on);
+}
+
+bool GamesModel::canClose(const QString& launcher) const
+{
+    return launcher.toStdString() == steam && !QStandardPaths::findExecutable(steamCommand).isEmpty();
+}
+
+void GamesModel::close(const QString& launcher)
+{
+    if (canClose(launcher))
+        QProcess::startDetached(steamCommand, {QStringLiteral("-shutdown")});
 }
 
 void GamesModel::runProfile(const QString& program, const QString& profile)
@@ -147,10 +250,11 @@ void GamesModel::forgetProblem()
     emit problemChanged();
 }
 
-void GamesModel::apply(const std::vector<GameSwitch>& switches)
+bool GamesModel::apply(const std::vector<GameSwitch>& switches)
 {
-    const GameSwitchResult result = switchGames(environment, switches);
+    const GameSwitchResult result = vkBasalt::switchGames(environment, switches);
     lastProblem                   = QString::fromStdString(result.problem);
     emit problemChanged();
     list();
+    return result.problem.empty();
 }

@@ -1,6 +1,4 @@
-#include "appearance.hpp"
-#include "games_model.hpp"
-#include "profiles_model.hpp"
+#include "app_window.hpp"
 
 #include <KIconTheme>
 
@@ -8,11 +6,7 @@
 #include <QCommandLineParser>
 #include <QIcon>
 #include <QImage>
-#include <QQmlApplicationEngine>
-#include <QQmlContext>
-#include <QQuickStyle>
 #include <QQuickWindow>
-#include <QStandardPaths>
 #include <QTimer>
 
 int main(int argc, char** argv)
@@ -32,34 +26,13 @@ int main(int argc, char** argv)
     arguments.addOptions({picture, page});
     arguments.process(application);
 
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
-        QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
-
-    Appearance appearance(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/vkdaedalus/application.conf"),
-                          QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/vkdaedalus/application.colors"),
-                          QStringLiteral(BREEZE_LIGHT_SCHEME), QStringLiteral(BREEZE_DARK_SCHEME));
-    appearance.apply();
-
-    GamesModel    games(vkBasalt::gamesEnvironmentOfProcess());
-    ProfilesModel profiles;
-
-    QObject::connect(&games, &GamesModel::profileRun, &profiles, &ProfilesModel::list);
-    QObject::connect(&profiles, &ProfilesModel::changed, &games, &GamesModel::list);
-
-    QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty(QStringLiteral("appearance"), &appearance);
-    engine.rootContext()->setContextProperty(QStringLiteral("games"), &games);
-    engine.rootContext()->setContextProperty(QStringLiteral("profiles"), &profiles);
-    engine.rootContext()->setContextProperty(QStringLiteral("firstPage"), arguments.value(page));
-    engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
-    if (engine.rootObjects().isEmpty())
+    const AppWindow     app(arguments.value(page), vkBasalt::gamesEnvironmentOfProcess());
+    QQuickWindow* const window = app.window();
+    if (!window)
         return 1;
 
     if (arguments.isSet(picture))
     {
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
-        if (!window)
-            return 1;
         const QString file = arguments.value(picture);
         QTimer::singleShot(1500, window, [window, file] {
             const bool saved = window->grabWindow().save(file);

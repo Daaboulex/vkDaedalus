@@ -1,0 +1,27 @@
+module io.github.daaboulex.vkdaedalus.style
+ApplicationWindow 1.0 ApplicationWindow.qml
+Button 1.0 Button.qml
+Chevron 1.0 Chevron.qml
+ComboBox 1.0 ComboBox.qml
+DialogButtonBox 1.0 DialogButtonBox.qml
+Dialog 1.0 Dialog.qml
+Field 1.0 Field.qml
+Fill 1.0 Fill.qml
+ItemDelegate 1.0 ItemDelegate.qml
+Label 1.0 Label.qml
+MenuItem 1.0 MenuItem.qml
+Menu 1.0 Menu.qml
+MenuSeparator 1.0 MenuSeparator.qml
+Page 1.0 Page.qml
+Popup 1.0 Popup.qml
+RadioButton 1.0 RadioButton.qml
+Ring 1.0 Ring.qml
+ScrollBar 1.0 ScrollBar.qml
+ScrollView 1.0 ScrollView.qml
+Switch 1.0 Switch.qml
+TextField 1.0 TextField.qml
+Tick 1.0 Tick.qml
+ToolBar 1.0 ToolBar.qml
+ToolButton 1.0 ToolButton.qml
+ToolSeparator 1.0 ToolSeparator.qml
+ToolTip 1.0 ToolTip.qml

@@ -1,5 +1,5 @@
-#include "../games_model.hpp"
 #include "../profiles_model.hpp"
+#include "made_up_library.hpp"
 
 #include <QCoreApplication>
 #include <QUrl>
@@ -7,10 +7,7 @@
 #include <QVariantMap>
 
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -24,19 +21,6 @@ static void expect(bool ok, const std::string& what)
         std::printf("FAIL %s\n", what.c_str());
         failures++;
     }
-}
-
-static void write(const fs::path& path, const std::string& text)
-{
-    fs::create_directories(path.parent_path());
-    std::ofstream(path, std::ios::binary) << text;
-}
-
-static std::string read(const fs::path& path)
-{
-    std::ostringstream text;
-    text << std::ifstream(path, std::ios::binary).rdbuf();
-    return text.str();
 }
 
 static QUrl url(const fs::path& path)
@@ -56,38 +40,10 @@ int main(int argc, char** argv)
         std::printf("usage: models-test <work folder>\n");
         return 2;
     }
-    const fs::path work = fs::absolute(argv[1]);
-    fs::remove_all(work);
-    const fs::path home   = work / "home";
-    const fs::path config = home / ".config/vkdaedalus";
-    const fs::path state  = home / ".local/state";
-    const fs::path steam  = home / ".local/share/Steam";
-    setenv("HOME", home.c_str(), 1);
-    setenv("XDG_CONFIG_HOME", (home / ".config").c_str(), 1);
-    setenv("XDG_STATE_HOME", state.c_str(), 1);
-    setenv("VKDAEDALUS_LOG_LEVEL", "none", 1);
-
-    write(config / "profiles/default.conf", "effects = cas\n");
-    write(config / "profiles/cinematic.conf",
-          "gpus = 10de:21c4\n\n# Bloom\nBloom = /home/someone/Shaders/Bloom.fx\nBloom.fBloomThreshold = 0.800000\n\n# Grain.2\nGrain.2 = /home/someone/Shaders/FilmGrain.fx\n\n"
-          "effects = cas:Bloom:Grain.2\n");
-    write(config / "reshade/Shaders/Bloom.fx", "technique Bloom { }\n");
-    write(config / "configs/aurora.x86_64.conf", "");
-    write(config / "configs/vkcube.conf", "");
-    write(config / "configs/.active_profiles", "aurora.x86_64=cinematic\n");
-    write(state / "vkdaedalus/runs/aurora.x86_64.conf", "window = xwayland\ngame = steam:1001\n");
-    write(state / "vkdaedalus/runs/vkcube.conf", "window = x11\n");
-
-    write(steam / "steamapps/libraryfolders.vdf", "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"" + steam.string() + "\"\n\t}\n}\n");
-    write(steam / "steamapps/appmanifest_1001.acf", "\"AppState\"\n{\n\t\"appid\"\t\t\"1001\"\n\t\"name\"\t\t\"Aurora Drift\"\n\t\"installdir\"\t\t\"Aurora Drift\"\n}\n");
-    write(steam / "steamapps/appmanifest_1003.acf", "\"AppState\"\n{\n\t\"appid\"\t\t\"1003\"\n\t\"name\"\t\t\"Nightline\"\n\t\"installdir\"\t\t\"Nightline\"\n}\n");
-    write(steam / "config/loginusers.vdf", "\"users\"\n{\n\t\"76561197960265735\"\n\t{\n\t\t\"MostRecent\"\t\t\"1\"\n\t}\n}\n");
-    const fs::path localConfig = steam / "userdata/7/config/localconfig.vdf";
-    write(localConfig, "\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t\t\"apps\"\n\t\t\t\t{\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n");
-    fs::create_directories(home / ".steam");
-    fs::create_directory_symlink(steam, home / ".steam/steam");
-    write(home / "bin/vkdaedalus-run", "#!/bin/sh\n");
-    fs::permissions(home / "bin/vkdaedalus-run", fs::perms::owner_all);
+    const MadeUpLibrary library(fs::absolute(argv[1]));
+    const fs::path&     work        = library.work;
+    const fs::path&     config      = library.config;
+    const fs::path&     localConfig = library.localConfig;
 
     QCoreApplication application(argc, argv);
 
@@ -104,7 +60,8 @@ int main(int argc, char** argv)
     expect(profiles.note() == "Exported cinematic. Whoever gets it needs these files: Bloom.fx, FilmGrain.fx.", "the export names the files it needs: " + profiles.note().toStdString());
     expect(read(config / "profiles/cinematic.conf").find("gpus = 10de:21c4\n") != std::string::npos, "exporting leaves the profile as it was");
 
-    expect(profiles.nameIn(url(exported)) == "cinematic", "the file's name without its ending is the name offered");
+    expect(profiles.nameIn(url(work / "out/evening.vkdaedalus-profile")) == "evening" && profiles.nameIn(url(exported)) == "cinematic 2",
+           "the file's name without its ending is the name offered, with a number when a profile has it");
     expect(profiles.receive(url(exported), "cinematic") == "'cinematic' already exists", "a profile that exists is not replaced");
     expect(!profiles.receive(url(exported), "a/b").isEmpty() && !fs::exists(config / "profiles/a"), "a name that is none is refused");
     expect(profiles.receive(url(exported), "from a friend").isEmpty(), "a profile is imported under a new name");
@@ -125,13 +82,7 @@ int main(int argc, char** argv)
            "a file larger than any profile is refused");
     expect(!profiles.receive(url(work / "out/none.vkdaedalus-profile"), "none here").isEmpty(), "a file that is not there is refused");
 
-    vkBasalt::GamesEnvironment environment;
-    environment.home          = home.string();
-    environment.dataHome      = (home / ".local/share").string();
-    environment.configHome    = (home / ".config").string();
-    environment.searchPath    = (home / "bin").string();
-    environment.processFolder = (work / "proc").string();
-    GamesModel games(environment);
+    GamesModel games(library.environment());
     expect(games.rowCount() == 3, "two games and the one program no game ran as: " + std::to_string(games.rowCount()));
     if (games.rowCount() != 3)
         return 1;
@@ -147,12 +98,45 @@ int main(int argc, char** argv)
                && cube["profile"] == "default",
            "a program no launcher started is listed by its name");
 
-    games.switchGame(0, true);
+    const QString auroraKey = games.data(games.index(0), GamesModel::KeyRole).toString();
+    int           resets    = 0;
+    int           updates   = 0;
+    QObject::connect(&games, &GamesModel::modelReset, [&resets] { resets++; });
+    QObject::connect(&games, &GamesModel::dataChanged, [&updates] { updates++; });
+    expect(games.canSwitchOn() == 2 && games.canSwitchOff() == 0 && games.everOn(), "two games can be switched on, none off, and one ran with the layer before");
+    games.switchGames({auroraKey}, true);
+    expect(resets == 0 && updates == 1, "a switched game changes its row and leaves the list where it was scrolled to");
+    expect(games.canSwitchOn() == 1 && games.canSwitchOff() == 1, "then one of each");
     expect(games.problem().isEmpty() && games.data(games.index(0), GamesModel::OnRole).toBool()
                && read(localConfig).find("\"LaunchOptions\"\t\t\"vkdaedalus-run %command%\"") != std::string::npos,
            "a game is switched on in Steam's file: " + games.problem().toStdString());
-    games.switchGame(2, true);
-    expect(games.problem().isEmpty() && read(localConfig).find("1003") == std::string::npos, "switching a program that is no game changes nothing");
+    games.switchGames({"vkcube"}, true);
+    expect(!games.problem().isEmpty() && read(localConfig).find("1003") == std::string::npos, "a program that is no game has no switch, and the application says so");
+    games.forgetProblem();
+
+    QStringList everyKey;
+    bool        everyOn = false;
+    QObject::connect(&games, &GamesModel::everySwitched, [&](const QStringList& keys, bool on) {
+        everyKey = keys;
+        everyOn  = on;
+    });
+    games.switchEvery(true);
+    expect(everyOn && everyKey.size() == 1 && !everyKey.contains(auroraKey) && games.canSwitchOn() == 0 && games.canSwitchOff() == 2,
+           "switching all on names the games it switched, without the one that was on");
+    games.switchGames(everyKey, !everyOn);
+    expect(games.canSwitchOn() == 1 && games.data(games.index(0), GamesModel::OnRole).toBool(), "undoing it leaves the game that was on before");
+
+    games.setSearch("  DRIFT ");
+    expect(games.rowCount() == 1 && games.data(games.index(0), GamesModel::KeyRole).toString() == auroraKey && games.gamesFound() && games.canSwitchOn() == 1,
+           "a search finds a game by a part of its name in any case and leaves what can be switched");
+    games.setSearch("cube");
+    expect(games.rowCount() == 1 && games.data(games.index(0), GamesModel::NameRole) == "vkcube", "and a program by its own name");
+    games.setSearch("aurora.x86");
+    expect(games.rowCount() == 1 && games.data(games.index(0), GamesModel::KeyRole).toString() == auroraKey, "and a game by the program it ran as");
+    games.setSearch("nothing like it");
+    expect(games.rowCount() == 0 && games.gamesFound(), "a search that finds nothing is told from a library without games");
+    games.setSearch("");
+    expect(games.rowCount() == 3, "no search lists everything again");
 
     int profileRuns = 0;
     QObject::connect(&games, &GamesModel::profileRun, [&profileRuns] { profileRuns++; });

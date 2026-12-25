@@ -16,30 +16,54 @@ endif
 configure_file(output : 'config_paths.hpp', configuration : conf_paths)
 
 app_moc = qt6.compile_moc(
-    headers : ['appearance.hpp', 'games_model.hpp', 'profiles_model.hpp'],
+    headers : ['appearance.hpp', 'control_style.hpp', 'desktop_portal.hpp', 'games_model.hpp', 'profiles_model.hpp'],
     dependencies : qt6_dep)
 app_resources = qt6.compile_resources(sources : 'app.qrc')
 
-executable('vkdaedalus',
-    'main.cpp', 'appearance.cpp', 'games_model.cpp', 'profiles_model.cpp', app_moc, app_resources,
+app_window = static_library('app-window',
+    'app_window.cpp', 'appearance.cpp', 'control_style.cpp', 'desktop_portal.cpp', 'desktop_sheet.cpp',
+    'games_model.cpp', 'profiles_model.cpp', app_moc,
     '../src/launchers/library.cpp', '../src/run_record.cpp', '../src/profile_share.cpp',
     '../src/config_serializer.cpp', '../src/logger.cpp',
     cpp_args : [
         '-DBREEZE_LIGHT_SCHEME="' + color_schemes / 'BreezeLight.colors' + '"',
         '-DBREEZE_DARK_SCHEME="' + color_schemes / 'BreezeDark.colors' + '"',
     ],
+    dependencies : [qt6_dep, kf6_deps, launchers_dep])
+
+executable('vkdaedalus',
+    'main.cpp', app_resources,
+    link_with : app_window,
     dependencies : [qt6_dep, kf6_deps, launchers_dep],
     install : true)
 
-app_models_moc = qt6.compile_moc(
-    headers : ['games_model.hpp', 'profiles_model.hpp'],
-    dependencies : qt6_dep)
+desktop_sheet_test = executable('desktop-sheet-test',
+    'test/desktop_sheet_test.cpp', 'desktop_sheet.cpp')
+test('desktop-sheet', desktop_sheet_test, args : files('sheets/gnome.conf', 'sheets/plasma.conf'))
+
 app_models_test = executable('app-models-test',
-    'test/models_test.cpp', 'games_model.cpp', 'profiles_model.cpp', app_models_moc,
-    '../src/launchers/library.cpp', '../src/run_record.cpp', '../src/profile_share.cpp',
-    '../src/config_serializer.cpp', '../src/logger.cpp',
-    dependencies : [dependency('qt6', modules : ['Core']), launchers_dep])
+    'test/models_test.cpp',
+    link_with : app_window,
+    dependencies : [qt6_dep, launchers_dep])
 test('app-models', app_models_test, args : [meson.current_build_dir() / 'test-app-models'])
+
+qt6_test_dep = dependency('qt6', modules : ['Test'])
+desktop_portal_test = executable('desktop-portal-test',
+    'test/desktop_portal_test.cpp',
+    link_with : app_window,
+    dependencies : [qt6_dep, qt6_test_dep])
+test('desktop-portal', desktop_portal_test, args : [meson.current_build_dir() / 'test-desktop-portal'])
+
+app_window_test = executable('app-window-test',
+    'test/window_test.cpp', app_resources,
+    qt6.compile_moc(sources : 'test/window_test.cpp', dependencies : [qt6_dep, qt6_test_dep]),
+    link_with : app_window,
+    dependencies : [qt6_dep, qt6_test_dep, kf6_deps, launchers_dep])
+foreach desktop : ['KDE', 'GNOME', 'sway']
+    test('app-window-' + desktop.to_lower(), app_window_test,
+        args : [meson.current_build_dir() / 'test-app-window-' + desktop, desktop],
+        timeout : 180)
+endforeach
 
 install_data('icons/vkdaedalus.svg',
     rename : app_id + '.svg',

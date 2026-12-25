@@ -280,6 +280,13 @@
 
           doCheck = true;
 
+          nativeCheckInputs = [ pkgs'.buildPackages.dbus ];
+
+          preCheck = ''
+            export FONTCONFIG_FILE=${pkgs'.makeFontsConf { fontDirectories = [ pkgs'.dejavu_fonts ]; }}
+            wrapQtApp app/app-window-test
+          '';
+
           qtWrapperArgs = [ "--suffix XDG_DATA_DIRS : ${pkgs'.kdePackages.breeze-icons}/share" ];
 
           meta = with pkgs'.lib; {
@@ -2002,18 +2009,20 @@
                 export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1
                 mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
                 chmod 700 "$XDG_RUNTIME_DIR"
-                for page in games profiles settings; do
-                  if ! vkdaedalus --page "$page" --picture "$PWD/$page.png" 2> "$page.log"; then
-                    cat "$page.log"
-                    echo "the $page page did not open"
-                    exit 1
-                  fi
-                  if [ -s "$page.log" ]; then
-                    cat "$page.log"
-                    echo "the $page page opened with the messages above; a page that loads cleanly prints none"
-                    exit 1
-                  fi
-                  [ -s "$page.png" ] || { echo "the $page page gave no picture"; exit 1; }
+                for desktop in KDE GNOME none; do
+                  for page in games profiles settings; do
+                    if ! XDG_CURRENT_DESKTOP=$desktop vkdaedalus --page "$page" --picture "$PWD/$desktop-$page.png" 2> "$page.log"; then
+                      cat "$page.log"
+                      echo "the $page page did not open with XDG_CURRENT_DESKTOP=$desktop"
+                      exit 1
+                    fi
+                    if [ -s "$page.log" ]; then
+                      cat "$page.log"
+                      echo "the $page page opened on $desktop with the messages above; a page that loads cleanly prints none"
+                      exit 1
+                    fi
+                    [ -s "$desktop-$page.png" ] || { echo "the $page page gave no picture on $desktop"; exit 1; }
+                  done
                 done
                 touch $out
               '';

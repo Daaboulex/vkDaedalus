@@ -25,6 +25,8 @@ namespace vkBasalt
         std::string launchOptions;
         bool        launcherRuns = false;
         std::string recordedAs;
+
+        bool operator==(const Game&) const = default;
     };
 
     struct Games

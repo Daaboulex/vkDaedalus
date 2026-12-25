@@ -10,7 +10,7 @@ vkDaedalus keeps its files in `~/.config/vkdaedalus/`, made at the first start:
 | `configs/<program>.conf` | the overlay | a program's own settings: Safe Anti-Cheat |
 | `configs/.active_profiles` | the overlay and the application | which profile each program runs, one `program=profile` per line |
 | `shader_manager.conf` | the overlay | the shader and texture folders |
-| `application.conf` | the application | its accent colour |
+| `application.conf` | the application | how it looks: `colours` is `desktop` or the name of an installed KDE colour scheme, `accent` is `breeze-purple`, `scheme` or a colour such as `#2ecc71`, `controls` is `desktop`, `plasma`, `gnome` or `plain` |
 
 Beside its log in `$XDG_STATE_HOME/vkdaedalus/`, the layer keeps `runs/<program>.conf`: what it saw the
 last time that program made a swapchain.

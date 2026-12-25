@@ -46,14 +46,16 @@ options and wrappers either way.
 `vkdaedalus`, the desktop application, does the same with a switch per game, and holds what needs no
 running game:
 
-- **Games** lists the installed games of the four launchers. Under a game that ran with vkDaedalus stand
+- **Games** lists the installed games of the four launchers, with a search and a button that switches
+  every game on or off, which can be undone. Under a game that ran with vkDaedalus stand
   the programs it ran as, each with its window system (Wayland, XWayland or X11) and the profile it runs, which you pick
   there. A program no launcher started, such as one you start with `vkdaedalus-run` yourself, is listed
   below them.
 - **Profiles** makes, duplicates, renames and deletes profiles, and exports and imports them. An
   exported profile leaves out what belongs to one machine: its GPUs and the folders its files lie in.
   Importing looks each effect's file up in your shader folders and names the ones that are not there.
-- **Settings** picks the accent colour: Breeze purple, the desktop's, or your own.
+- **Settings** picks the colours, the accent and the shape of the buttons and lists. The colours and the
+  shape follow the desktop and the accent is Breeze purple until you pick something else.
 
 The effects themselves, their values and their order are set in the overlay, over the running game.
 
