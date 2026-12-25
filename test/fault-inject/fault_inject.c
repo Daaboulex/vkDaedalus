@@ -207,8 +207,9 @@ static int called_by_target(const void* address, const char* function, const cha
         return record->name args;                                                   \
     }
 
+// why: Vulkan leaves the handle of a failed create call undefined, so a layer that keeps it destroys junk
 #define CREATE(name, info, handle)                                                  \
-    FAULT(name, d, (VkDevice d, const info* i, const VkAllocationCallbacks* a, handle* o), (d, i, a, o), (void) 0)
+    FAULT(name, d, (VkDevice d, const info* i, const VkAllocationCallbacks* a, handle* o), (d, i, a, o), memset(o, 0xAB, sizeof(*o)))
 
 CREATE(CreateImage, VkImageCreateInfo, VkImage)
 CREATE(CreateImageView, VkImageViewCreateInfo, VkImageView)

@@ -15,8 +15,10 @@ namespace vkBasalt
         shaderCreateInfo.codeSize = code.size();
         shaderCreateInfo.pCode    = (uint32_t*) code.data();
 
-        VkResult result = pLogicalDevice->vkd.CreateShaderModule(pLogicalDevice->device, &shaderCreateInfo, nullptr, shaderModule);
+        VkShaderModule created = VK_NULL_HANDLE;
+        VkResult       result  = pLogicalDevice->vkd.CreateShaderModule(pLogicalDevice->device, &shaderCreateInfo, nullptr, &created);
         ASSERT_VULKAN(result);
+        *shaderModule = created;
     }
 
     void createShaderModule(LogicalDevice* pLogicalDevice, const std::vector<uint32_t>& code, VkShaderModule* shaderModule)
@@ -29,7 +31,9 @@ namespace vkBasalt
         shaderCreateInfo.codeSize = code.size() * sizeof(uint32_t);
         shaderCreateInfo.pCode    = code.data();
 
-        VkResult result = pLogicalDevice->vkd.CreateShaderModule(pLogicalDevice->device, &shaderCreateInfo, nullptr, shaderModule);
+        VkShaderModule created = VK_NULL_HANDLE;
+        VkResult       result  = pLogicalDevice->vkd.CreateShaderModule(pLogicalDevice->device, &shaderCreateInfo, nullptr, &created);
         ASSERT_VULKAN(result);
+        *shaderModule = created;
     }
 }

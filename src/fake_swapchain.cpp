@@ -55,7 +55,10 @@ namespace vkBasalt
         {
             result = pLogicalDevice->vkd.CreateImage(pLogicalDevice->device, &imageCreateInfo, nullptr, &(fakeImages[i]));
             if (result != VK_SUCCESS)
+            {
+                fakeImages[i] = VK_NULL_HANDLE;
                 return abandon("image " + std::to_string(i) + " of " + std::to_string(count) + " failed: " + std::to_string(result));
+            }
         }
 
         VkMemoryRequirements memoryRequirements;

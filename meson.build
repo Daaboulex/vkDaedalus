@@ -108,6 +108,12 @@ if get_option('with_so')
         include_directories : include_directories('src'))
     test('offload-hand-off', offload_hand_off_test)
 
+    gpu_chain_failure_test = executable('gpu-chain-failure-test',
+        'test/gpu_chain_failure_test.cpp', 'src/gpu_chain.cpp', 'src/fake_swapchain.cpp', 'src/command_buffer.cpp', 'src/memory.cpp',
+        'src/format.cpp', 'src/logger.cpp', 'src/effects/effect_shared_copy.cpp', 'src/effects/effect_transfer.cpp',
+        include_directories : include_directories('src'))
+    test('gpu-chain-failure', gpu_chain_failure_test)
+
     frame_generation_test = executable('frame-generation-test',
         'test/frame_generation_test.cpp', 'src/frame_generation.cpp', 'src/toml_edit.cpp', 'src/file_text.cpp',
         include_directories : include_directories('src'),

@@ -10,7 +10,6 @@
 #include "format.hpp"
 #include "format_features.hpp"
 #include "helper_device.hpp"
-#include "imgui_overlay.hpp"
 #include "memory.hpp"
 
 namespace vkBasalt
@@ -47,7 +46,10 @@ namespace vkBasalt
             info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
             if (exporter.vkd.CreateBuffer(exporter.device, &info, nullptr, &shared.exportedBuffer) != VK_SUCCESS)
+            {
+                shared.exportedBuffer = VK_NULL_HANDLE;
                 throw ChainRefusal(named(exporter) + " could not make a buffer to share a frame in");
+            }
             VkMemoryRequirements onExporter{};
             exporter.vkd.GetBufferMemoryRequirements(exporter.device, shared.exportedBuffer, &onExporter);
             const std::optional<uint32_t> exportType = findMemoryTypeAvoiding(
@@ -89,7 +91,10 @@ namespace vkBasalt
                 return ChainRefusal(why);
             };
             if (importer.vkd.CreateBuffer(importer.device, &info, nullptr, &shared.importedBuffer) != VK_SUCCESS)
+            {
+                shared.importedBuffer = VK_NULL_HANDLE;
                 throw refuseClosing(named(importer) + " could not make a buffer to share a frame in");
+            }
             VkMemoryRequirements onImporter{};
             importer.vkd.GetBufferMemoryRequirements(importer.device, shared.importedBuffer, &onImporter);
             VkMemoryFdPropertiesKHR fdProperties{};
