@@ -19,9 +19,10 @@ static void expect(bool ok, const std::string& what)
 static Game game(const std::string& key, const std::string& name)
 {
     Game made;
-    made.key      = key;
-    made.launcher = "Steam";
-    made.name     = name;
+    made.key        = key;
+    made.launcher   = "Steam";
+    made.name       = name;
+    made.recordedAs = key;
     return made;
 }
 

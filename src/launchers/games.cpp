@@ -1,12 +1,15 @@
 #include "games.hpp"
 
 #include "../file_text.hpp"
+#include "faugus.hpp"
+#include "heroic.hpp"
 #include "launch_options.hpp"
+#include "launched_game.hpp"
+#include "lutris.hpp"
 #include "steam.hpp"
 
 #include <algorithm>
 #include <cstdlib>
-#include <optional>
 #include <sstream>
 #include <unistd.h>
 
@@ -14,7 +17,19 @@ namespace vkBasalt
 {
     namespace
     {
-        constexpr std::string_view steamKeyStart = "steam:";
+        struct Launcher
+        {
+            std::string_view name;
+            Games (*games)(const GamesEnvironment&);
+            SwitchPlan (*plan)(const GamesEnvironment&, const std::vector<GameSwitch>&);
+        };
+
+        constexpr Launcher launchers[] = {
+            {steamName, steamGames, planSteamSwitches},
+            {lutrisName, lutrisGames, planLutrisSwitches},
+            {heroicName, heroicGames, planHeroicSwitches},
+            {faugusName, faugusGames, planFaugusSwitches},
+        };
 
         std::string environmentValue(const char* name)
         {
@@ -22,32 +37,28 @@ namespace vkBasalt
             return value ? value : "";
         }
 
-        std::optional<SteamPlace> systemSteam(const GamesEnvironment& environment, std::vector<std::string>* notes)
+        std::string environmentFolder(const char* name, const std::string& otherwise)
         {
-            std::optional<SteamPlace> system;
-            for (const SteamPlace& place : steamPlaces(environment.home, environment.dataHome))
-            {
-                if (place.sandbox.empty())
-                {
-                    if (!system)
-                        system = place;
-                }
-                else if (notes)
-                    notes->push_back("Steam is installed as a " + place.sandbox + " at " + place.root
-                                     + ". Its games are not listed: inside that sandbox a game starts without the system's vkdaedalus-run.");
-            }
-            return system;
+            const std::string folder = environmentValue(name);
+            return folder.empty() ? otherwise : folder;
         }
 
-        Game gameOf(const SteamApp& app, const std::string& options)
+        bool isOf(const Launcher& launcher, const GameSwitch& wanted)
         {
-            Game game;
-            game.key           = std::string(steamKeyStart) + app.id;
-            game.launcher      = "Steam";
-            game.name          = app.name.empty() ? "app " + app.id : app.name;
-            game.launchOptions = options;
-            game.on            = launchRunsVkDaedalus(options);
-            return game;
+            return wanted.key.starts_with(std::string(launcher.name) + ":");
+        }
+
+        bool write(const PlannedChange& change, std::string& problem)
+        {
+            if (change.after == change.before.value_or(""))
+                return true;
+            WriteRules rules;
+            rules.refuseReadOnly = true;
+            rules.writer         = "vkDaedalus";
+            if (change.before
+                && !replaceFileAtomically(change.path + ".before-vkdaedalus", *change.before, "the copy of " + change.whoseFile, rules, problem))
+                return false;
+            return replaceFileAtomically(change.path, change.after, change.whoseFile, rules, problem);
         }
     }
 
@@ -55,10 +66,9 @@ namespace vkBasalt
     {
         GamesEnvironment environment;
         environment.home       = environmentValue("HOME");
-        environment.dataHome   = environmentValue("XDG_DATA_HOME");
+        environment.dataHome   = environmentFolder("XDG_DATA_HOME", environment.home + "/.local/share");
+        environment.configHome = environmentFolder("XDG_CONFIG_HOME", environment.home + "/.config");
         environment.searchPath = environmentValue("PATH");
-        if (environment.dataHome.empty())
-            environment.dataHome = environment.home + "/.local/share";
         return environment;
     }
 
@@ -74,39 +84,14 @@ namespace vkBasalt
 
     Games readGames(const GamesEnvironment& environment)
     {
-        Games                           games;
-        const std::optional<SteamPlace> place = systemSteam(environment, &games.notes);
-        if (!place)
-            return games;
-        const Steam steam = readSteam(*place);
-        for (const std::string& problem : steam.problems)
-            games.notes.push_back(problem);
-        if (!steam.account)
+        Games all;
+        for (const Launcher& launcher : launchers)
         {
-            games.notes.push_back(steam.accountProblem + ", so no game of it can be listed with its launch options.");
-            return games;
+            Games games = launcher.games(environment);
+            std::move(games.games.begin(), games.games.end(), std::back_inserter(all.games));
+            std::move(games.notes.begin(), games.notes.end(), std::back_inserter(all.notes));
         }
-        const FileText file = readFileText(steam.account->localConfig);
-        if (!file.exists || !file.problem.empty())
-        {
-            games.notes.push_back(file.problem.empty() ? steam.account->localConfig + " does not exist" : file.problem);
-            return games;
-        }
-        const bool runs = steamRuns(*place, environment.processFolder);
-        for (const SteamApp& app : steam.apps)
-        {
-            if (app.tool)
-                continue;
-            const SteamOptions options = steamLaunchOptionsIn(file.text, app.id);
-            if (!options.options)
-            {
-                games.notes.push_back(steam.account->localConfig + ": " + options.problem);
-                return games;
-            }
-            games.games.push_back(gameOf(app, *options.options));
-            games.games.back().launcherRuns = runs;
-        }
-        return games;
+        return all;
     }
 
     GameSwitchResult switchGames(const GamesEnvironment& environment, const std::vector<GameSwitch>& switches)
@@ -118,74 +103,33 @@ namespace vkBasalt
             result.problem = std::string(runCommandName) + " is in none of the folders of PATH, so a game told to start with it would not start";
             return result;
         }
-        const std::optional<SteamPlace> place = systemSteam(environment, nullptr);
-        if (!place)
-        {
-            result.problem = "no Steam is installed for this user";
-            return result;
-        }
-        const Steam steam = readSteam(*place);
-        if (!steam.account)
-        {
-            result.problem = steam.accountProblem;
-            return result;
-        }
-        if (steamRuns(*place, environment.processFolder))
-        {
-            result.problem = "Steam is running: it reads no change made to its file and writes its own launch options over it; close Steam first";
-            return result;
-        }
-        const FileText file = readFileText(steam.account->localConfig);
-        if (!file.exists || !file.problem.empty())
-        {
-            result.problem = file.problem.empty() ? steam.account->localConfig + " does not exist" : file.problem;
-            return result;
-        }
-        std::string       text = file.text;
-        std::vector<Game> changed;
         for (const GameSwitch& wanted : switches)
-        {
-            const auto app = std::find_if(steam.apps.begin(), steam.apps.end(), [&](const SteamApp& candidate) {
-                return !candidate.tool && std::string(steamKeyStart) + candidate.id == wanted.key;
-            });
-            if (app == steam.apps.end())
+            if (std::none_of(std::begin(launchers), std::end(launchers), [&](const Launcher& launcher) { return isOf(launcher, wanted); }))
             {
                 result.problem = "there is no game " + wanted.key;
                 return result;
             }
-            const SteamOptions before = steamLaunchOptionsIn(text, app->id);
-            if (!before.options)
+        std::vector<PlannedChange> changes;
+        for (const Launcher& launcher : launchers)
+        {
+            std::vector<GameSwitch> own;
+            std::copy_if(switches.begin(), switches.end(), std::back_inserter(own), [&](const GameSwitch& wanted) { return isOf(launcher, wanted); });
+            if (own.empty())
+                continue;
+            SwitchPlan plan = launcher.plan(environment, own);
+            if (!plan.problem.empty())
             {
-                result.problem = steam.account->localConfig + ": " + before.problem;
+                result.problem = plan.problem;
                 return result;
             }
-            const std::string after = wanted.on ? launchWithVkDaedalus(*before.options) : launchWithoutVkDaedalus(*before.options);
-            std::string       problem;
-            const std::optional<std::string> edited = withSteamLaunchOptions(text, app->id, after, problem);
-            if (!edited)
-            {
-                result.problem = steam.account->localConfig + ": " + problem;
+            std::move(plan.changes.begin(), plan.changes.end(), std::back_inserter(changes));
+        }
+        for (PlannedChange& change : changes)
+        {
+            if (!write(change, result.problem))
                 return result;
-            }
-            text = *edited;
-            changed.push_back(gameOf(*app, after));
+            std::move(change.games.begin(), change.games.end(), std::back_inserter(result.changed));
         }
-        if (text == file.text)
-        {
-            result.changed = std::move(changed);
-            return result;
-        }
-        WriteRules rules;
-        rules.refuseReadOnly = true;
-        rules.writer         = "vkDaedalus";
-        std::string problem;
-        if (!replaceFileAtomically(steam.account->localConfig + ".before-vkdaedalus", file.text, "the copy of Steam's file", rules, problem)
-            || !replaceFileAtomically(steam.account->localConfig, text, "Steam's file", rules, problem))
-        {
-            result.problem = problem;
-            return result;
-        }
-        result.changed = std::move(changed);
         return result;
     }
 }

@@ -56,16 +56,6 @@ namespace vkBasalt
         return std::nullopt;
     }
 
-    std::string steamGameKeyFrom(const char* steamAppId)
-    {
-        if (!steamAppId)
-            return "";
-        const std::string_view id = steamAppId;
-        if (id.empty() || id.size() > 10 || id.front() == '0' || !std::all_of(id.begin(), id.end(), [](char c) { return c >= '0' && c <= '9'; }))
-            return "";
-        return "steam:" + std::string(id);
-    }
-
     std::string runRecordsFolder(const std::string& stateFolder)
     {
         return stateFolder.empty() ? "" : stateFolder + "/runs";

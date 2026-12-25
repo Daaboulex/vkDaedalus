@@ -1,6 +1,8 @@
 #ifndef STEAM_HPP_INCLUDED
 #define STEAM_HPP_INCLUDED
 
+#include "launcher.hpp"
+
 #include <optional>
 #include <string>
 #include <string_view>
@@ -53,6 +55,9 @@ namespace vkBasalt
     SteamOptions               steamLaunchOptionsIn(std::string_view localConfig, std::string_view appId);
     std::optional<std::string> withSteamLaunchOptions(
         std::string_view localConfig, std::string_view appId, std::string_view options, std::string& problem);
+
+    Games      steamGames(const GamesEnvironment& environment);
+    SwitchPlan planSteamSwitches(const GamesEnvironment& environment, const std::vector<GameSwitch>& switches);
 }
 
 #endif

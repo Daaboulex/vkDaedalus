@@ -213,8 +213,8 @@ executable('vkdaedalus-profile',
     install : true)
 
 executable('vkdaedalus-games',
-    '../tools/games.cpp', 'launchers/games.cpp', 'launchers/steam.cpp', 'launchers/vdf.cpp', 'file_text.cpp',
-    include_directories : include_directories('.'),
+    '../tools/games.cpp',
+    dependencies : launchers_dep,
     install : true)
 
 executable('vkdaedalus-frame-order',

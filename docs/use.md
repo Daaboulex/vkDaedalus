@@ -10,24 +10,44 @@
 
 2. Start the game and press `End` to open the overlay.
 
-Or have it set for you, with Steam closed:
+Or have it set for you, [from a terminal](#switch-games-on-from-a-terminal) or [in the application](#the-application).
+
+## The same for Lutris, Heroic and Faugus Launcher
+
+Each has a setting per game for the command:
+
+| Launcher | Setting | Value |
+| --- | --- | --- |
+| Lutris | System options, Command prefix (an advanced option) | `vkdaedalus-run` |
+| Heroic | Advanced, Wrapper command | `/usr/bin/env` with the argument `vkdaedalus-run` |
+| Faugus Launcher | Launch Arguments | `vkdaedalus-run` on the last line |
+
+It goes behind every other wrapper the game has.
+
+## Switch games on from a terminal
 
 ```bash
 vkdaedalus-games on steam:<app id>
 ```
 
-`vkdaedalus-games` alone lists the installed Steam games, each with its key and whether it starts with
-vkDaedalus. `off` takes it out again. A game keeps its other launch options either way. A running Steam
-reads no change made to its file and writes its own launch options over it, so nothing is changed while
-Steam runs. The file as it was before the change stays beside it as `localconfig.vdf.before-vkdaedalus`.
+`vkdaedalus-games` alone lists the installed games of Steam, Lutris, Heroic and Faugus Launcher, each with
+its key and whether it starts with vkDaedalus. `off` takes it out again. A game keeps its other launch
+options and wrappers either way.
+
+- Steam, Heroic and Faugus Launcher write the launch options they hold over a change made to their files,
+  so nothing is changed while they run. Lutris reads a game's file at each start and can stay open.
+- The file as it was before the change stays beside it, its name ending in `.before-vkdaedalus`.
+- A launcher installed as a Flatpak or a Snap is named and its games are not listed: inside that sandbox
+  there is no `vkdaedalus-run`.
+- A game that Lutris or Faugus Launcher starts through Steam is switched on in Steam.
 
 ## The application
 
 `vkdaedalus`, the desktop application, does the same with a switch per game, and holds what needs no
 running game:
 
-- **Games** lists the installed Steam games. Under a game that ran with vkDaedalus stand the programs it
-  ran as, each with its window system (Wayland, XWayland or X11) and the profile it runs, which you pick
+- **Games** lists the installed games of the four launchers. Under a game that ran with vkDaedalus stand
+  the programs it ran as, each with its window system (Wayland, XWayland or X11) and the profile it runs, which you pick
   there. A program no launcher started, such as one you start with `vkdaedalus-run` yourself, is listed
   below them.
 - **Profiles** makes, duplicates, renames and deletes profiles, and exports and imports them. An
@@ -61,10 +81,11 @@ vkdaedalus-profile <game> [<profile>]
 
 Either one brings vkDaedalus back to a game set to `none`.
 
-## Lutris and other launchers
+## Other launchers
 
-Set `ENABLE_VKDAEDALUS=1` for the game. In Lutris it goes under System options, Environment variables.
-Every Vulkan program the command starts then loads the layer. Without the input hook that
+Put `vkdaedalus-run` in the launcher's setting for a wrapper or a command prefix. Where a launcher has
+only environment variables, set `ENABLE_VKDAEDALUS=1`. Every Vulkan program the game starts then loads the
+layer. Without the input hook that
 `vkdaedalus-run` preloads, the overlay cannot hold a Wayland game's input, and on X11 it falls back to a
 keyboard and pointer grab, which a game holding the pointer refuses. It also loads no order layer and no
 present counter, so with the effects before frame generation the frames shown are estimated.

@@ -166,7 +166,7 @@ Kirigami.ScrollablePage {
             visible: list.count === 0
             icon.name: "applications-games-symbolic"
             text: "No games found"
-            explanation: "vkDaedalus lists the games Steam has installed and every program that ran with it."
+            explanation: "vkDaedalus lists the installed games of Steam, Lutris, Heroic and Faugus Launcher and every program that ran with it."
         }
     }
 }

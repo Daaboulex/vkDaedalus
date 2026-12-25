@@ -26,7 +26,6 @@ namespace vkBasalt
     WindowSystem                windowSystemOf(bool waylandSurface, bool xwaylandServer);
     std::string                 windowSystemName(WindowSystem window);
     std::optional<WindowSystem> windowSystemNamed(std::string_view name);
-    std::string                 steamGameKeyFrom(const char* steamAppId);
     std::string                 runRecordsFolder(const std::string& stateFolder);
     std::string                 runRecordText(const RunRecord& record);
     std::optional<RunRecord>    runRecordFrom(const std::string& program, std::string_view text);

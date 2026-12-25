@@ -31,7 +31,7 @@ namespace vkBasalt
             LibraryRow row;
             row.game = game;
             for (const RunRecord& record : records)
-                if (record.game == game.key)
+                if (!game.recordedAs.empty() && record.game == game.recordedAs)
                 {
                     row.programs.push_back({record.program, record.window, profileOf(record.program)});
                     placed.insert(record.program);

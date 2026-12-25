@@ -70,29 +70,43 @@ check's message or a test already says is not repeated here.
 
 ## Launchers
 
-- vkDaedalus is switched on for a game in the launcher's own setting for that game: in Steam, the
-  launch options. A Steam compatibility tool wrapping the game's own was rejected: it takes the place
+- vkDaedalus is switched on for a game in the launcher's own setting for that game: Steam's launch
+  options, Lutris's command prefix, Heroic's wrappers, Faugus Launcher's launch arguments. A Steam
+  compatibility tool wrapping the game's own was rejected: it takes the place
   of the tool the user chose, and a native game takes none. A preload for the whole session was
   rejected: the layer stays out of every program that is not the game.
-- `vkdaedalus-run` goes directly before `%command%`, behind every other wrapper, so it runs inside
+- `vkdaedalus-run` goes directly before the game, behind every other wrapper, so it runs inside
   gamescope and the wrappers before it load nothing.
-- Steam's `localconfig.vdf` is edited as text: one value is replaced or one line is added, and every
-  other byte stays. Switching off removes what switching on added.
-- A running Steam reads no change made to `localconfig.vdf` and writes the launch options it holds
-  over it, so a change made while it runs is refused.
+- Steam's `localconfig.vdf` and a game's Lutris file are edited as text: one value is replaced or one line
+  is added, and every other byte stays. Lutris's file is read with libyaml, by the author of the reader
+  Lutris uses, and an edit counts only when the file read again differs in that one value: a layout it
+  cannot edit so is refused. The files of Heroic and Faugus Launcher are written in the form each writes
+  itself. Switching off removes what switching on added.
+- Steam, Heroic and Faugus Launcher write what they hold in memory over a change made to their files, so
+  a change is refused while they run. Lutris reads a game's file again at each start, so it may run.
+- A game of Lutris or Heroic without a wrapper of its own has the one its runner or every game has.
+  Switched on it keeps that one in front, and switched off it follows it again.
+- Heroic gets `/usr/bin/env vkdaedalus-run`: it runs the first wrapper of a native game added by hand as a
+  file in the current folder, so a bare name is not found, and a full path would tie the game to where
+  `vkdaedalus-run` is installed today.
+- Nothing is written when one game of a call is refused. When a file cannot be written after others were,
+  the games that did change are told with the problem.
 - A game is switched on only where `vkdaedalus-run` is in a folder of `PATH`: with the name in its
   launch options and no such program, the game would not start.
 - A Steam tool, a Proton or a runtime, is told from a game by the `toolmanifest.vdf` in its folder. The
   Steamworks redistributables carry none and are left out by their app id.
 - The account is the one `loginusers.vdf` marks as the most recent.
-- A Steam in a Flatpak or Snap sandbox is named and not written to: its games start inside the sandbox,
+- A launcher in a Flatpak or Snap sandbox is named and not written to: its games start inside the sandbox,
   where `vkdaedalus-run` is not.
 - The reading and writing of launchers has no Vulkan and no window in it, so a command and a desktop
   application share it.
 - Which program a launcher's game runs as is recorded by the layer, not guessed from the game's files:
-  at its first swapchain the layer writes the program's name, its window system and the `SteamAppId`
-  Steam gave it to the state folder. A game is told from its program only after it ran once with the
-  layer.
+  at its first swapchain the layer writes the program's name, its window system and the game its
+  launcher named in the environment to the state folder. A game is told from its program only after it
+  ran once with the layer.
+- Steam names a game by `SteamAppId`, Heroic by `HEROIC_APP_NAME`, Faugus Launcher by `FAUGUSID` and
+  Lutris, where `LUTRIS_GAME_UUID` is set, by the name in `GAME_NAME`. Where `UMU_ID` is set the
+  `SteamAppId` is umu's and not Steam's. Two Lutris games of one name share their programs.
 - The window is Wayland when the game made a Wayland surface. An X11 surface is XWayland when the X
   server has the `XWAYLAND` extension or an input device whose name starts `xwayland-`, which an
   Xwayland from before that extension has too, and X11 otherwise.

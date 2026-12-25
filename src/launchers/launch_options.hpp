@@ -65,9 +65,8 @@ namespace vkBasalt
         return words;
     }
 
-    inline bool isRunWord(const LaunchWord& word)
+    inline bool isRunCommand(std::string_view text)
     {
-        const std::string_view text = word.text;
         if (text == runCommandName)
             return true;
         return text.size() > runCommandName.size() && text.ends_with(runCommandName) && text[text.size() - runCommandName.size() - 1] == '/';
@@ -89,7 +88,7 @@ namespace vkBasalt
                 place.command = index;
                 break;
             }
-            if (!place.run && isRunWord(words[index]))
+            if (!place.run && isRunCommand(words[index].text))
                 place.run = index;
         }
         if (!place.command)
@@ -127,23 +126,56 @@ namespace vkBasalt
         return run + std::string(launcherCommandWord) + (arguments.empty() ? "" : " " + arguments);
     }
 
+    inline std::string withoutRunWord(std::string_view options, const std::vector<LaunchWord>& words, size_t run)
+    {
+        size_t next = run + 1;
+        if (next + 1 < words.size() && words[next].text == "--profile")
+            next += 2;
+        const size_t resume = next < words.size() ? words[next].from : options.size();
+        return trimmedLaunch(std::string(options.substr(0, words[run].from)) + std::string(options.substr(resume)));
+    }
+
     inline std::string launchWithoutVkDaedalus(std::string_view options)
     {
         const std::vector<LaunchWord> words = launchWords(options);
         const RunPlace                place = runPlaceIn(words);
         if (!place.run)
             return std::string(options);
-        size_t next = *place.run + 1;
-        if (next + 1 < words.size() && words[next].text == "--profile")
-            next += 2;
-        const size_t      resume = next < words.size() ? words[next].from : options.size();
-        const std::string kept   = trimmedLaunch(std::string(options.substr(0, words[*place.run].from)) + std::string(options.substr(resume)));
+        const std::string kept = withoutRunWord(options, words, *place.run);
         if (kept.rfind(launcherCommandWord, 0) != 0)
             return kept;
         const std::string_view after = std::string_view(kept).substr(launcherCommandWord.size());
         if (!after.empty() && after.front() != ' ' && after.front() != '\t')
             return kept;
         return trimmedLaunch(after);
+    }
+
+    inline std::optional<size_t> runWordIn(const std::vector<LaunchWord>& words)
+    {
+        for (size_t index = 0; index < words.size(); index++)
+            if (isRunCommand(words[index].text))
+                return index;
+        return std::nullopt;
+    }
+
+    inline bool wrapperRunsVkDaedalus(std::string_view wrapper)
+    {
+        return runWordIn(launchWords(wrapper)).has_value();
+    }
+
+    inline std::string wrapperWithVkDaedalus(std::string_view wrapper, char between = ' ')
+    {
+        if (wrapperRunsVkDaedalus(wrapper))
+            return std::string(wrapper);
+        const std::string kept = trimmedLaunch(wrapper);
+        return (kept.empty() ? "" : kept + between) + std::string(runCommandName);
+    }
+
+    inline std::string wrapperWithoutVkDaedalus(std::string_view wrapper)
+    {
+        const std::vector<LaunchWord> words = launchWords(wrapper);
+        const std::optional<size_t>   run   = runWordIn(words);
+        return run ? withoutRunWord(wrapper, words, *run) : std::string(wrapper);
     }
 }
 

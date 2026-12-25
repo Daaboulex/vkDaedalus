@@ -166,6 +166,7 @@ static GamesEnvironment fixture(const fs::path& work)
     GamesEnvironment environment;
     environment.home          = home.string();
     environment.dataHome      = (home / ".local/share").string();
+    environment.configHome    = (home / ".config").string();
     environment.searchPath    = (work / "empty").string() + ":" + (work / "bin").string();
     environment.processFolder = (work / "proc").string();
     return environment;

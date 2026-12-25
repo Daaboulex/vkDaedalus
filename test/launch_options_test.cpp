@@ -34,6 +34,15 @@ static void expectRoundTrip(const std::string& options, const std::string& with,
     expectBool(launchRunsVkDaedalus(without), false, what);
 }
 
+static void expectWrapper(const std::string& wrapper, char between, const std::string& with, const char* what)
+{
+    expectText(wrapperWithVkDaedalus(wrapper, between), with, what);
+    expectBool(wrapperRunsVkDaedalus(with), true, what);
+    expectText(wrapperWithVkDaedalus(with, between), with, what);
+    expectText(wrapperWithoutVkDaedalus(with), wrapper, what);
+    expectBool(wrapperRunsVkDaedalus(wrapper), false, what);
+}
+
 int main()
 {
     expectRoundTrip("", "vkdaedalus-run %command%", "", "a game with no options");
@@ -67,6 +76,14 @@ int main()
     expectText(launchWithoutVkDaedalus("%command% -novid"), "%command% -novid", "options without it are not touched");
     expectText(launchWithVkDaedalus("%command% vkdaedalus-run"), "vkdaedalus-run %command% vkdaedalus-run",
                "an argument of that name does not count as running it");
+
+    expectWrapper("", ' ', "vkdaedalus-run", "a game with no wrapper");
+    expectWrapper("gamescope -W 2560 --", ' ', "gamescope -W 2560 -- vkdaedalus-run", "it runs behind every other wrapper");
+    expectWrapper("PROTON_LOG=1\nmangohud", '\n', "PROTON_LOG=1\nmangohud\nvkdaedalus-run", "where each word has a line, it gets one");
+    expectText(wrapperWithoutVkDaedalus("env A=1 /usr/bin/vkdaedalus-run --profile cinematic mangohud --dlsym"), "env A=1 mangohud --dlsym",
+               "from the middle it leaves with its own profile option");
+    expectText(wrapperWithoutVkDaedalus("mangohud"), "mangohud", "a wrapper without it is not touched");
+    expectBool(wrapperRunsVkDaedalus(wrapperWithVkDaedalus("env NAME=it's")), false, "behind an open quote it would be a part of the quoted text");
 
     if (failures == 0)
         std::printf("launch options: all cases passed\n");

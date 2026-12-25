@@ -40,11 +40,6 @@ int main(int argc, char** argv)
     expect(!xServerIsXwayland(false, {"my xwayland-pointer"}), "the device name must start as Xwayland's do");
     expect(!xServerIsXwayland(false, {}), "no device and no extension is not Xwayland");
 
-    expect(steamGameKeyFrom("3241660") == "steam:3241660", "a Steam app id names the game");
-    expect(steamGameKeyFrom(nullptr).empty() && steamGameKeyFrom("").empty(), "no app id names no game");
-    expect(steamGameKeyFrom("0").empty(), "the 0 Steam gives a shortcut names no game");
-    expect(steamGameKeyFrom("12a").empty() && steamGameKeyFrom("-3").empty() && steamGameKeyFrom("12345678901").empty(), "what is no app id names no game");
-
     for (const WindowSystem window : {WindowSystem::Wayland, WindowSystem::XWayland, WindowSystem::X11})
     {
         RunRecord record{"game.exe", window, "steam:220"};

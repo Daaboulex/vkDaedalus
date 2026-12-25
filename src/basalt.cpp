@@ -22,6 +22,7 @@
 #include "util.hpp"
 #include "keyboard_input.hpp"
 #include "keyboard_input_x11.hpp"
+#include "launchers/launched_game.hpp"
 #include "run_record.hpp"
 #include "mouse_input.hpp"
 #include "keyboard_input_wayland.hpp"
@@ -1605,7 +1606,7 @@ namespace vkBasalt
         RunRecord record;
         record.program = detectedGameName;
         record.window  = windowSystemOf(waylandSurface, server && xServerIsXwayland(server->hasXwaylandExtension, server->inputDeviceNames));
-        record.game    = steamGameKeyFrom(std::getenv("SteamAppId"));
+        record.game    = launchedGameKey([](const char* name) { return std::getenv(name); });
 
         std::string problem;
         if (!writeRunRecord(runRecordsFolder(Logger::stateFolder()), record, problem))

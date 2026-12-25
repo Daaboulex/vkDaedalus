@@ -128,6 +128,7 @@ int main(int argc, char** argv)
     vkBasalt::GamesEnvironment environment;
     environment.home          = home.string();
     environment.dataHome      = (home / ".local/share").string();
+    environment.configHome    = (home / ".config").string();
     environment.searchPath    = (home / "bin").string();
     environment.processFolder = (work / "proc").string();
     GamesModel games(environment);

@@ -18,7 +18,7 @@ namespace
         std::cerr << "usage: vkdaedalus-games [on|off <game>...]\n"
                      "without arguments, lists the games of the launchers it finds, one a line: the game's key, on or off, its name;\n"
                      "on makes the launcher start the game with vkdaedalus-run and off takes that out again, both keeping every\n"
-                     "other launch option of the game; a game is named by its key, such as steam:220\n";
+                     "other launch option of the game; a game is named by its key, such as steam:220 or lutris:3\n";
         return 2;
     }
 }

@@ -176,6 +176,9 @@
             wayland
             wayland-protocols
             libxkbcommon
+            libyaml
+            nlohmann_json
+            sqlite
           ];
 
           mesonBuildType = "release";
@@ -245,7 +248,12 @@
             kdePackages.wrapQtAppsHook
           ];
 
-          buildInputs = with pkgs'.kdePackages; [
+          buildInputs = [
+            pkgs'.libyaml
+            pkgs'.nlohmann_json
+            pkgs'.sqlite
+          ]
+          ++ (with pkgs'.kdePackages; [
             qtbase
             qtdeclarative
             qtsvg
@@ -257,7 +265,7 @@
             kguiaddons
             kiconthemes
             breeze
-          ];
+          ]);
 
           dontUseCmakeConfigure = true;
 
@@ -1508,6 +1516,14 @@
                   [ "$(theirs/lsfg-config-probe read $file.toml)" = refused ] \
                     || { echo "lsfg-vk read a gpu key in $file.toml: it has a GPU setting, which docs/frame-generation.md denies and the Frame generation card does not offer"; exit 1; }
                 done
+                touch $out
+              '';
+
+          checks.lutris-files-match-its-reader =
+            pkgs.runCommand "lutris-files-match-its-reader"
+              { nativeBuildInputs = [ (pkgs.python3.withPackages (python: [ python.pyyaml ])) ]; }
+              ''
+                python3 ${./test/lutris-files/compare.py} ${self'.packages.vkdaedalus}/bin/vkdaedalus-games "$PWD/home" 400
                 touch $out
               '';
 

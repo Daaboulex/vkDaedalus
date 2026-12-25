@@ -22,15 +22,13 @@ app_resources = qt6.compile_resources(sources : 'app.qrc')
 
 executable('vkdaedalus',
     'main.cpp', 'appearance.cpp', 'games_model.cpp', 'profiles_model.cpp', app_moc, app_resources,
-    '../src/launchers/games.cpp', '../src/launchers/library.cpp', '../src/launchers/steam.cpp', '../src/launchers/vdf.cpp',
-    '../src/run_record.cpp', '../src/profile_share.cpp', '../src/file_text.cpp',
+    '../src/launchers/library.cpp', '../src/run_record.cpp', '../src/profile_share.cpp',
     '../src/config_serializer.cpp', '../src/logger.cpp',
-    include_directories : include_directories('../src'),
     cpp_args : [
         '-DBREEZE_LIGHT_SCHEME="' + color_schemes / 'BreezeLight.colors' + '"',
         '-DBREEZE_DARK_SCHEME="' + color_schemes / 'BreezeDark.colors' + '"',
     ],
-    dependencies : [qt6_dep, kf6_deps],
+    dependencies : [qt6_dep, kf6_deps, launchers_dep],
     install : true)
 
 app_models_moc = qt6.compile_moc(
@@ -38,11 +36,9 @@ app_models_moc = qt6.compile_moc(
     dependencies : qt6_dep)
 app_models_test = executable('app-models-test',
     'test/models_test.cpp', 'games_model.cpp', 'profiles_model.cpp', app_models_moc,
-    '../src/launchers/games.cpp', '../src/launchers/library.cpp', '../src/launchers/steam.cpp', '../src/launchers/vdf.cpp',
-    '../src/run_record.cpp', '../src/profile_share.cpp', '../src/file_text.cpp',
+    '../src/launchers/library.cpp', '../src/run_record.cpp', '../src/profile_share.cpp',
     '../src/config_serializer.cpp', '../src/logger.cpp',
-    include_directories : include_directories('../src'),
-    dependencies : dependency('qt6', modules : ['Core']))
+    dependencies : [dependency('qt6', modules : ['Core']), launchers_dep])
 test('app-models', app_models_test, args : [meson.current_build_dir() / 'test-app-models'])
 
 install_data('icons/vkdaedalus.svg',

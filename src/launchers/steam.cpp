@@ -1,6 +1,8 @@
 #include "steam.hpp"
 
 #include "../file_text.hpp"
+#include "launch_options.hpp"
+#include "launched_game.hpp"
 #include "vdf.hpp"
 
 #include <algorithm>
@@ -92,6 +94,35 @@ namespace vkBasalt
         const VdfNode* appsOf(const VdfNode& root)
         {
             return root.descendant({"UserLocalConfigStore", "Software", "Valve", "Steam", "apps"});
+        }
+
+        std::optional<SteamPlace> systemSteam(const GamesEnvironment& environment, std::vector<std::string>* notes)
+        {
+            std::optional<SteamPlace> system;
+            for (const SteamPlace& place : steamPlaces(environment.home, environment.dataHome))
+            {
+                if (place.sandbox.empty())
+                {
+                    if (!system)
+                        system = place;
+                }
+                else if (notes)
+                    notes->push_back(sandboxedLauncherNote("Steam", place.sandbox, place.root));
+            }
+            return system;
+        }
+
+        Game listed(const SteamApp& app, const std::string& options, bool launcherRuns)
+        {
+            Game game;
+            game.key           = gameKey(steamName, app.id);
+            game.launcher      = "Steam";
+            game.name          = app.name.empty() ? "app " + app.id : app.name;
+            game.launchOptions = options;
+            game.on            = launchRunsVkDaedalus(options);
+            game.launcherRuns  = launcherRuns;
+            game.recordedAs    = game.key;
+            return game;
         }
     }
 
@@ -278,5 +309,79 @@ namespace vkBasalt
             return std::nullopt;
         }
         return text;
+    }
+
+    Games steamGames(const GamesEnvironment& environment)
+    {
+        Games                           games;
+        const std::optional<SteamPlace> place = systemSteam(environment, &games.notes);
+        if (!place)
+            return games;
+        const Steam steam = readSteam(*place);
+        for (const std::string& problem : steam.problems)
+            games.notes.push_back(problem);
+        if (!steam.account)
+        {
+            games.notes.push_back(steam.accountProblem + ", so no game of it can be listed with its launch options.");
+            return games;
+        }
+        const FileText file = readFileText(steam.account->localConfig);
+        if (!file.exists || !file.problem.empty())
+        {
+            games.notes.push_back(file.problem.empty() ? steam.account->localConfig + " does not exist" : file.problem);
+            return games;
+        }
+        const bool runs = steamRuns(*place, environment.processFolder);
+        for (const SteamApp& app : steam.apps)
+        {
+            if (app.tool)
+                continue;
+            const SteamOptions options = steamLaunchOptionsIn(file.text, app.id);
+            if (!options.options)
+            {
+                games.notes.push_back(steam.account->localConfig + ": " + options.problem);
+                return games;
+            }
+            games.games.push_back(listed(app, *options.options, runs));
+        }
+        return games;
+    }
+
+    SwitchPlan planSteamSwitches(const GamesEnvironment& environment, const std::vector<GameSwitch>& switches)
+    {
+        const std::optional<SteamPlace> place = systemSteam(environment, nullptr);
+        if (!place)
+            return refusedPlan("no Steam is installed for this user");
+        const Steam steam = readSteam(*place);
+        if (!steam.account)
+            return refusedPlan(steam.accountProblem);
+        if (steamRuns(*place, environment.processFolder))
+            return refusedPlan(runningLauncherProblem("Steam"));
+        const std::string& path = steam.account->localConfig;
+        const FileText     file = readFileText(path);
+        if (!file.exists || !file.problem.empty())
+            return refusedPlan(file.problem.empty() ? path + " does not exist" : file.problem);
+        std::string       text = file.text;
+        std::vector<Game> changed;
+        for (const GameSwitch& wanted : switches)
+        {
+            const auto app = std::find_if(steam.apps.begin(), steam.apps.end(),
+                                          [&](const SteamApp& candidate) { return !candidate.tool && gameKey(steamName, candidate.id) == wanted.key; });
+            if (app == steam.apps.end())
+                return refusedPlan("there is no game " + wanted.key);
+            const SteamOptions before = steamLaunchOptionsIn(text, app->id);
+            if (!before.options)
+                return refusedPlan(path + ": " + before.problem);
+            const std::string after = wanted.on ? launchWithVkDaedalus(*before.options) : launchWithoutVkDaedalus(*before.options);
+            std::string       problem;
+            const std::optional<std::string> edited = withSteamLaunchOptions(text, app->id, after, problem);
+            if (!edited)
+                return refusedPlan(path + ": " + problem);
+            text = *edited;
+            changed.push_back(listed(*app, after, false));
+        }
+        SwitchPlan plan;
+        plan.changes.push_back({path, file.text, text, "Steam's file", std::move(changed)});
+        return plan;
     }
 }

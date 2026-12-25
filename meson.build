@@ -32,6 +32,18 @@ conf_paths.set('VKBASALT_LAYER_API_MAJOR', layer_api_major)
 conf_paths.set('VKBASALT_LAYER_API_MINOR', layer_api_minor)
 conf_paths.set('VKBASALT_LAYER_API_PATCH', layer_api_patch)
 
+if get_option('with_so') or get_option('with_app')
+    launchers_deps = [dependency('sqlite3'), dependency('yaml-0.1'), dependency('nlohmann_json')]
+    launchers_lib = static_library('launchers',
+        'src/launchers/games.cpp', 'src/launchers/steam.cpp', 'src/launchers/vdf.cpp',
+        'src/launchers/lutris.cpp', 'src/launchers/yaml_text.cpp',
+        'src/launchers/heroic.cpp', 'src/launchers/faugus.cpp', 'src/launchers/processes.cpp',
+        'src/file_text.cpp',
+        dependencies : launchers_deps)
+    launchers_dep = declare_dependency(link_with : launchers_lib, dependencies : launchers_deps,
+        include_directories : include_directories('src'))
+endif
+
 if get_option('with_so')
     stb_dep = subproject('stb').get_variable('stb_dep')
     stb_image_resize_dep = subproject('stb_image_resize').get_variable('stb_image_resize_dep')
@@ -376,10 +388,21 @@ if get_option('with_so')
     test('launch-options', launch_options_test)
 
     steam_games_test = executable('steam-games-test',
-        'test/steam_games_test.cpp', 'src/launchers/games.cpp', 'src/launchers/steam.cpp', 'src/launchers/vdf.cpp', 'src/file_text.cpp',
-        include_directories : include_directories('src'))
+        'test/steam_games_test.cpp',
+        dependencies : launchers_dep)
     test('steam-games', steam_games_test,
         args : [meson.current_build_dir() / 'test-steam-games'])
+
+    launcher_games_test = executable('launcher-games-test',
+        'test/launcher_games_test.cpp',
+        dependencies : launchers_dep)
+    test('launcher-games', launcher_games_test,
+        args : [meson.current_build_dir() / 'test-launcher-games'])
+
+    yaml_text_test = executable('yaml-text-test',
+        'test/yaml_text_test.cpp',
+        dependencies : launchers_dep)
+    test('yaml-text', yaml_text_test)
 
     run_record_test = executable('run-record-test',
         'test/run_record_test.cpp', 'src/run_record.cpp', 'src/file_text.cpp',
