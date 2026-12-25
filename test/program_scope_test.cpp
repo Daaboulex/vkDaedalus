@@ -21,15 +21,19 @@ static void expect(bool condition, const char* what)
     failures++;
 }
 
+static std::filesystem::path loaderIn(const std::filesystem::path& work)
+{
+    return work / "wine64-preloader";
+}
+
 static std::string answerOfAWineProgram(const std::filesystem::path& work, const std::string& program)
 {
     namespace fs = std::filesystem;
-    const fs::path loader = work / "wine64-preloader";
+    const fs::path loader = loaderIn(work);
     const fs::path file   = work / "prefix/drive_c" / program;
     const fs::path answer = work / "answer";
     fs::create_directories(file.parent_path());
     std::ofstream(file) << "MZ";
-    fs::copy_file("/proc/self/exe", loader, fs::copy_options::overwrite_existing);
     const pid_t child = fork();
     if (child == 0)
     {
@@ -90,6 +94,8 @@ int main(int argc, char** argv)
     const std::filesystem::path work = std::filesystem::absolute(argv[1]);
     std::filesystem::remove_all(work);
     std::filesystem::create_directories(work);
+    // why: written once, since any process that reads a program's memory keeps its file busy after the program ended
+    std::filesystem::copy_file("/proc/self/exe", loaderIn(work));
     setenv("XDG_CONFIG_HOME", work.c_str(), 1);
     expect(answerOfAWineProgram(work, "Game/Game.exe") == "the game", "the Windows program vkdaedalus-run named runs with the layer");
     expect(answerOfAWineProgram(work, "Game/bin/x64/Shipping.exe") == "the game", "so does another one of its folder");
