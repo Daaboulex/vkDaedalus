@@ -5,11 +5,6 @@
   },
   "packageFile": "flake.nix",
   "hashes": [],
-  "verify": {
-    "binary": null,
-    "args": null,
-    "check": "wrapper"
-  },
   "description": "Vulkan layer forked from vkBasalt: in-game overlay for ReShade effects, frame generation, scaling and a second GPU",
   "topics": [
     "nix",
