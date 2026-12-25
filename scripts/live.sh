@@ -1971,9 +1971,9 @@ gamescope_wsi_key_case() {
 }
 
 wait_for_line() {
-    local pattern="$1" want="$2" log="$3"
+    local pattern="$1" want="$2" log="$3" gives_up=$((SECONDS + HANG_SECONDS))
     until [ -f "$log" ] && [ "$(count "$pattern" "$log")" -ge "$want" ]; do
-        if [ -f "$log.rc" ]; then return 1; fi
+        if [ -f "$log.rc" ] || [ "$SECONDS" -ge "$gives_up" ]; then return 1; fi
         sleep 0.1
     done
 }

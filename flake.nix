@@ -496,6 +496,21 @@
                 touch $out
               '';
 
+          checks.live-waits-give-up = pkgs.runCommand "live-waits-give-up" { } ''
+            {
+              sed -n '/^count() {/,/^}/p; /^wait_for_line() {/,/^}/p' ${./scripts/live.sh}
+              echo 'HANG_SECONDS=1; wait_for_line "$1" 1 game.log'
+            } > wait.sh
+            grep -q '^wait_for_line() {' wait.sh || { echo "the live script has no wait_for_line, so this check reads nothing"; exit 1; }
+            echo "overlay opened" > game.log
+            bash wait.sh 'overlay opened' || { echo "wait_for_line did not see a line the log holds"; exit 1; }
+            rc=0
+            timeout 20 bash wait.sh 'overlay closed' || rc=$?
+            [ "$rc" -eq 1 ] \
+              || { echo "wait_for_line ended with $rc instead of 1 for a line that never comes: without a limit one missing line holds its lane forever and no case after it is recorded"; exit 1; }
+            touch $out
+          '';
+
           checks.compiler-fails-cleanly =
             pkgs.runCommand "compiler-fails-cleanly"
               {
