@@ -269,7 +269,7 @@ namespace vkBasalt
             module.textures[i].levels = std::min<uint32_t>(module.textures[i].levels, fullMipChain);
 
             textureMipLevels[module.textures[i].unique_name] = module.textures[i].levels;
-            textureExtents[module.textures[i].unique_name]   = {module.textures[i].width, module.textures[i].height, 1};
+            textureExtents[module.textures[i].unique_name]   = {module.textures[i].width, module.textures[i].height, module.textures[i].depth};
             if (module.textures[i].semantic == "COLOR" || module.textures[i].semantic == "DEPTH")
             {
                 textureImageViewsUNORM[module.textures[i].unique_name] = inputImageViewsUNORM;
@@ -286,6 +286,8 @@ namespace vkBasalt
             const TextureShape    shape           = textureShape(module.textures[i].type);
             const VkImageViewType textureViewType = shape.view;
             textureViewTypes[module.textures[i].unique_name] = textureViewType;
+            const VkFilter mipFilter = filterFor(pLogicalDevice, convertReshadeFormat(module.textures[i].format));
+            textureMipFilters[module.textures[i].unique_name] = mipFilter;
             if (const auto source = std::find_if(
                     module.textures[i].annotations.begin(), module.textures[i].annotations.end(), [](const auto& a) { return a.name == "source"; });
                 source == module.textures[i].annotations.end())
@@ -297,7 +299,6 @@ namespace vkBasalt
                     | usedAsStorage(module.textures[i].unique_name);
                 requireImage(pLogicalDevice, effectName, module.textures[i].name, textureFormat, shape.image, textureExtent,
                              module.textures[i].levels, textureUsage);
-                const VkFilter mipFilter = filterFor(pLogicalDevice, textureFormat);
                 if (module.textures[i].levels > 1)
                 {
                     if (!blitsMipLevels(optimalTilingFeatures(pLogicalDevice, textureFormat)))
@@ -313,7 +314,6 @@ namespace vkBasalt
                         Logger::info(notices.back());
                     }
                 }
-                textureMipFilters[module.textures[i].unique_name] = mipFilter;
                 std::vector<VkImage> images;
                 bool initializeImages = true;
 
@@ -847,7 +847,7 @@ namespace vkBasalt
                 renderPasses.push_back(VK_NULL_HANDLE);
                 renderPassBeginInfos.push_back({});
                 framebuffers.push_back(std::vector<VkFramebuffer>(inputImages.size(), VK_NULL_HANDLE));
-                renderTargets.push_back({});
+                writtenTextures.push_back(texturesComputeWrites(module, pass));
                 switchSamplers.push_back(false);
 
                 Logger::debug("compute entry: " + pass.cs_entry_point);
@@ -917,7 +917,7 @@ namespace vkBasalt
                 currentRenderTargets.push_back(target);
             }
 
-            renderTargets.push_back(currentRenderTargets);
+            writtenTextures.push_back(currentRenderTargets);
 
             VkRect2D scissor;
             scissor.offset        = {0, 0};
@@ -1393,6 +1393,14 @@ namespace vkBasalt
             bindSetIfAllocated(VK_PIPELINE_BIND_POINT_GRAPHICS, 0, bufferDescriptorSets);
         }
 
+        const auto generateMipMapsOf = [&](size_t pass) {
+            if (!module.techniques[techniqueIndex].passes[pass].generate_mipmaps)
+                return;
+            for (const auto& written : writtenTextures[pass])
+                generateMipMaps(pLogicalDevice, commandBuffer, textureImages[written][0], textureExtents[written], textureMipLevels[written],
+                                textureMipFilters[written]);
+        };
+
         bool backBufferNext = backBufferWriteCount % 2 == 0;
         const std::vector<VkDescriptorSet>* currentColorSets = &inputDescriptorSets;
         for (size_t i = 0; i < graphicsPipelines.size(); i++)
@@ -1402,7 +1410,7 @@ namespace vkBasalt
             if (!passInfo.cs_entry_point.empty())
             {
                 std::vector<VkImageMemoryBarrier> storageBarriers;
-                for (const auto& storageTextureName : storageTextureNames)
+                for (const auto& written : writtenTextures[i])
                 {
                     VkImageMemoryBarrier storageBarrier   = {};
                     storageBarrier.sType                  = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -1413,7 +1421,7 @@ namespace vkBasalt
                     storageBarrier.newLayout              = VK_IMAGE_LAYOUT_GENERAL;
                     storageBarrier.srcQueueFamilyIndex    = VK_QUEUE_FAMILY_IGNORED;
                     storageBarrier.dstQueueFamilyIndex    = VK_QUEUE_FAMILY_IGNORED;
-                    storageBarrier.image                  = textureImages[storageTextureName][0];
+                    storageBarrier.image                  = textureImages[written][0];
                     storageBarrier.subresourceRange       = {VK_IMAGE_ASPECT_COLOR_BIT, 0, VK_REMAINING_MIP_LEVELS, 0, 1};
                     storageBarriers.push_back(storageBarrier);
                 }
@@ -1460,6 +1468,7 @@ namespace vkBasalt
                                                        nullptr,
                                                        storageBarriers.size(),
                                                        storageBarriers.data());
+                generateMipMapsOf(i);
                 continue;
             }
 
@@ -1496,13 +1505,7 @@ namespace vkBasalt
                 backBufferNext = !backBufferNext;
             }
 
-            for (auto& renderTarget : renderTargets[i])
-            {
-                if (module.techniques[techniqueIndex].passes[i].generate_mipmaps)
-                    generateMipMaps(
-                        pLogicalDevice, commandBuffer, textureImages[renderTarget][0], textureExtents[renderTarget], textureMipLevels[renderTarget],
-                        textureMipFilters[renderTarget]);
-            }
+            generateMipMapsOf(i);
         }
         if (backBufferWriteCount == 0)
         {

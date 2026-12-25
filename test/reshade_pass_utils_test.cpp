@@ -59,6 +59,19 @@ int main()
         return 1;
     }
 
+    reshadefx::effect::effect_module stored;
+    stored.storages.resize(3);
+    stored.storages[0].texture_name = "Unwritten";
+    stored.storages[1].texture_name = "Written";
+    stored.storages[2].texture_name = "Written";
+    reshadefx::effect::pass writer = compute;
+    writer.storage_bindings        = {{1, 0}, {2, 1}};
+    if (texturesComputeWrites(stored, writer) != std::vector<std::string>{"Written"} || !texturesComputeWrites(stored, compute).empty())
+    {
+        std::puts("a compute pass was not given each texture it writes exactly once");
+        return 1;
+    }
+
     std::vector<uint32_t> depthModule = header;
     depthModule.insert(depthModule.end(), {(3u << 16) | 16u, 4u, 7u});
     if (spirvWritesDepth(depthModule) || spirvWritesDepth(computeModule))

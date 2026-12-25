@@ -54,6 +54,7 @@ static vkBasalt::CompiledReshadeEffect consistentEffect()
     draw.dest_alpha_blend_factor[7] = reshadefx::effect::blend_factor::source_alpha;
     reshadefx::effect::pass dispatch;
     dispatch.cs_entry_point = "cs";
+    dispatch.storage_bindings.push_back({0, 0});
     reshadefx::effect::technique technique;
     technique.name = "Main";
     technique.passes = {draw, dispatch};
@@ -106,6 +107,8 @@ int main()
                                [](auto& e) { e.module.samplers[0].texture_name = "Missing"; });
     failures += !refusedOnRead("a storage of a texture that is not declared", "writes Missing",
                                [](auto& e) { e.module.storages[0].texture_name = "Missing"; });
+    failures += !refusedOnRead("a compute pass writing a storage that is not declared", "writes storage 1",
+                               [](auto& e) { e.module.techniques[0].passes[1].storage_bindings.push_back({1, 1}); });
     if (failures != 0)
         return 1;
 

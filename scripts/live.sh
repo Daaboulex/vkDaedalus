@@ -6766,7 +6766,7 @@ lane_pass_states() {
     if ! control_ran "$icd" "$dir"; then return; fi
     for technique in LeavesHalf DrawsNowhere KeepsEachQuarter DrawsAStrip DrawsNoColor AddsThenMasks ThreeScreenPasses ClearsFirst DrawsWhereMarked \
         LeavesHalfInSrgb MixesSrgbAndLinear WritesDepth KeepsTexture BlendsOneTarget \
-        ReadsInTheVertexShader ReadsInTheComputeShader; do
+        ReadsInTheVertexShader ReadsInTheComputeShader SamplesWhatComputeWrote ReadsTheMipsComputeLeft FiltersTheMipsOfAFile; do
         log="$dir/$technique.log" home="$dir/$technique-home" fx="$dir/$technique-home-fx" shot="$dir/$technique-shots"
         case "$technique" in
             LeavesHalf | DrawsAStrip | DrawsWhereMarked | WritesDepth) want="255 0 0|64 128 191" ;;
@@ -6777,7 +6777,8 @@ lane_pass_states() {
             KeepsEachQuarter) want="255 0 0|0 255 0|0 0 255|64 128 191" ;;
             AddsThenMasks) want="128 255 191" ;;
             BlendsOneTarget) want="64 128 0" ;;
-            KeepsTexture) want="0 255 0" ;;
+            FiltersTheMipsOfAFile) want="0 128 0" ;;
+            KeepsTexture | ReadsTheMipsComputeLeft) want="0 255 0" ;;
             *) want="64 128 191" ;;
         esac
         fresh_home "$home" "solid_fill:pass_states/$technique"

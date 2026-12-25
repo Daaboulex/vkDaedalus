@@ -347,6 +347,9 @@ namespace vkBasalt
                     w.str(p.vs_entry_point);
                     w.str(p.ps_entry_point);
                     w.str(p.cs_entry_point);
+                    w.u32((uint32_t)p.storage_bindings.size());
+                    for (const auto& written : p.storage_bindings)
+                        w.u32((uint32_t)written.index);
                     w.u8(p.generate_mipmaps);
                     w.u8(p.clear_render_targets);
                     w.u8(p.srgb_write_enable);
@@ -472,6 +475,9 @@ namespace vkBasalt
                     p.vs_entry_point = r.str();
                     p.ps_entry_point = r.str();
                     p.cs_entry_point = r.str();
+                    p.storage_bindings.resize(r.count());
+                    for (auto& written : p.storage_bindings)
+                        written.index = r.u32();
                     p.generate_mipmaps = r.u8() != 0;
                     p.clear_render_targets = r.u8();
                     p.srgb_write_enable = r.u8();
@@ -539,6 +545,11 @@ namespace vkBasalt
                     {
                         if (!target.empty() && !isTexture(target))
                             return where + " renders to " + target + ", which is not a texture";
+                    }
+                    for (const reshadefx::effect::storage_binding& written : pass.storage_bindings)
+                    {
+                        if (written.index >= m.storages.size())
+                            return where + " writes storage " + std::to_string(written.index) + ", which is not declared";
                     }
                 }
             }
@@ -1340,7 +1351,10 @@ namespace vkBasalt
                                    && x.dest_color_blend_factor[i] == y.dest_color_blend_factor[i]
                                    && x.source_alpha_blend_factor[i] == y.source_alpha_blend_factor[i]
                                    && x.dest_alpha_blend_factor[i] == y.dest_alpha_blend_factor[i];
-                if (!targetsMatch || x.vs_entry_point != y.vs_entry_point || x.ps_entry_point != y.ps_entry_point
+                bool storagesMatch = x.storage_bindings.size() == y.storage_bindings.size();
+                for (size_t i = 0; storagesMatch && i < x.storage_bindings.size(); i++)
+                    storagesMatch = x.storage_bindings[i].index == y.storage_bindings[i].index;
+                if (!targetsMatch || !storagesMatch || x.vs_entry_point != y.vs_entry_point || x.ps_entry_point != y.ps_entry_point
                     || x.cs_entry_point != y.cs_entry_point || x.generate_mipmaps != y.generate_mipmaps
                     || x.clear_render_targets != y.clear_render_targets
                     || x.srgb_write_enable != y.srgb_write_enable || x.stencil_enable != y.stencil_enable

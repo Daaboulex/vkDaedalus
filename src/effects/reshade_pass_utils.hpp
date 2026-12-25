@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "reshade/effect_module.hpp"
@@ -26,6 +27,18 @@ namespace vkBasalt
                 ++count;
         }
         return count;
+    }
+
+    inline std::vector<std::string> texturesComputeWrites(const reshadefx::effect::effect_module& module, const reshadefx::effect::pass& pass)
+    {
+        std::vector<std::string> written;
+        for (const auto& binding : pass.storage_bindings)
+        {
+            const std::string& name = module.storages[binding.index].texture_name;
+            if (std::find(written.begin(), written.end(), name) == written.end())
+                written.push_back(name);
+        }
+        return written;
     }
 
     inline std::optional<std::vector<uint32_t>> spirvExecutionMode(const std::vector<uint32_t>& words, uint32_t mode)

@@ -16,6 +16,18 @@ texture2D ComputedTex { Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = R
 sampler2D Computed { Texture = ComputedTex; };
 storage2D ComputedStorage { Texture = ComputedTex; };
 
+texture2D ComputedAgainTex { Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGBA8; };
+sampler2D ComputedAgain { Texture = ComputedAgainTex; };
+storage2D ComputedAgainStorage { Texture = ComputedAgainTex; };
+
+texture2D ComputedMipsTex { Width = 64; Height = 64; Format = RGBA8; MipLevels = 4; };
+sampler2D ComputedMips { Texture = ComputedMipsTex; };
+storage2D ComputedMipsStorage { Texture = ComputedMipsTex; };
+
+texture2D FromAFileTex < source = "solid.png"; > { Width = 64; Height = 64; Format = RGBA8; MipLevels = 2; };
+sampler2D FromAFile { Texture = FromAFileTex; };
+storage2D FromAFileStorage { Texture = FromAFileTex; };
+
 void WholeScreenVS(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD)
 {
     uv.x = (id == 2) ? 2.0 : 0.0;
@@ -62,6 +74,36 @@ void PictureColorCS(uint3 id : SV_DispatchThreadID)
 float4 ComputedPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
     return tex2Dfetch(Computed, int2(pos.xy));
+}
+
+void ComputedColorCS(uint3 id : SV_DispatchThreadID)
+{
+    tex2Dstore(ComputedAgainStorage, int2(id.xy), tex2Dfetch(Computed, int2(id.xy)));
+}
+
+float4 ComputedAgainPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return tex2Dfetch(ComputedAgain, int2(pos.xy));
+}
+
+void GreenCS(uint3 id : SV_DispatchThreadID)
+{
+    tex2Dstore(ComputedMipsStorage, int2(id.xy), float4(0.0, 1.0, 0.0, 1.0));
+}
+
+void GreenStripesCS(uint3 id : SV_DispatchThreadID)
+{
+    tex2Dstore(FromAFileStorage, int2(id.xy), float4(0.0, id.x % 2, 0.0, 1.0));
+}
+
+float4 SmallerMipOfTheFilePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return tex2Dlod(FromAFile, float4(0.5, 0.5, 0.0, 1.0));
+}
+
+float4 SmallestMipPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return tex2Dlod(ComputedMips, float4(0.5, 0.5, 0.0, 3.0));
 }
 
 void DiscardRightHalf(float4 pos)
@@ -244,4 +286,33 @@ technique ReadsInTheComputeShader
         DispatchSizeY = (BUFFER_HEIGHT + 7) / 8;
     }
     pass { VertexShader = WholeScreenVS; PixelShader = ComputedPS; }
+}
+
+technique SamplesWhatComputeWrote
+{
+    pass
+    {
+        ComputeShader = PictureColorCS<8, 8>;
+        DispatchSizeX = (BUFFER_WIDTH + 7) / 8;
+        DispatchSizeY = (BUFFER_HEIGHT + 7) / 8;
+    }
+    pass
+    {
+        ComputeShader = ComputedColorCS<8, 8>;
+        DispatchSizeX = (BUFFER_WIDTH + 7) / 8;
+        DispatchSizeY = (BUFFER_HEIGHT + 7) / 8;
+    }
+    pass { VertexShader = WholeScreenVS; PixelShader = ComputedAgainPS; }
+}
+
+technique ReadsTheMipsComputeLeft
+{
+    pass { ComputeShader = GreenCS<8, 8>; DispatchSizeX = 8; DispatchSizeY = 8; }
+    pass { VertexShader = WholeScreenVS; PixelShader = SmallestMipPS; }
+}
+
+technique FiltersTheMipsOfAFile
+{
+    pass { ComputeShader = GreenStripesCS<8, 8>; DispatchSizeX = 8; DispatchSizeY = 8; }
+    pass { VertexShader = WholeScreenVS; PixelShader = SmallerMipOfTheFilePS; }
 }

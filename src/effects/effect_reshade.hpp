@@ -156,7 +156,7 @@ namespace vkBasalt
         }
         VkDescriptorPool                      descriptorPool = VK_NULL_HANDLE;
         std::vector<VkRenderPass>             renderPasses;
-        std::vector<std::vector<std::string>> renderTargets;
+        std::vector<std::vector<std::string>> writtenTextures;
         std::vector<std::vector<VkClearValue>> renderPassClearValues;
         std::vector<VkRenderPassBeginInfo>    renderPassBeginInfos;
         VkPipelineLayout                      pipelineLayout = VK_NULL_HANDLE;
