@@ -2,8 +2,9 @@
 
 #include <condition_variable>
 #include <cstddef>
-#include <cstdlib>
 #include <mutex>
+
+#include "process_end.hpp"
 
 namespace vkBasalt
 {
@@ -14,7 +15,7 @@ namespace vkBasalt
         {
             static BackgroundWork* const work = [] {
                 BackgroundWork* created = new BackgroundWork();
-                std::atexit([] { BackgroundWork::instance().stopAll(); });
+                whenTheProcessEnds([] { BackgroundWork::instance().stopAll(); });
                 return created;
             }();
             return *work;

@@ -2101,6 +2101,7 @@
                       ./test/api-probe
                       ./test/clear-presenter
                       ./test/close-window
+                      ./test/exit-probe
                       ./test/fault-inject
                       ./test/focus-loss
                       ./test/gpu-choice-probe

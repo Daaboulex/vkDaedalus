@@ -267,7 +267,7 @@ if get_option('with_so')
     effect_compile_jobs_test = executable('effect-compile-jobs-test',
         'test/effect_compile_jobs_test.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),
-        dependencies : [dependency('threads')])
+        dependencies : [dependency('threads'), process_end_dep])
     test('effect-compile-jobs', effect_compile_jobs_test, timeout : 60)
 
     folder_listing_test = executable('folder-listing-test',
@@ -278,13 +278,13 @@ if get_option('with_so')
     pack_search_test = executable('pack-search-test',
         'test/pack_search_test.cpp', 'src/overlay/pack_search.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),
-        dependencies : [dependency('threads')])
+        dependencies : [dependency('threads'), process_end_dep])
     test('pack-search', pack_search_test, args : [meson.current_build_dir() / 'test-pack-search'], timeout : 60)
 
     background_work_test = executable('background-work-test',
         'test/background_work_test.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),
-        dependencies : [dependency('threads')])
+        dependencies : [dependency('threads'), process_end_dep])
     test('background-work', background_work_test, timeout : 30)
 
     settings_depth_test = executable('settings-depth-test',
@@ -340,7 +340,7 @@ if get_option('with_so')
     anticheat_files_test = executable('anticheat-files-test',
         'test/anticheat_files_test.cpp', 'src/anticheat_files.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),
-        dependencies : [dependency('threads')])
+        dependencies : [dependency('threads'), process_end_dep])
     test('anticheat-files', anticheat_files_test, args : [meson.current_build_dir() / 'test-anticheat-files'])
 
     conflicting_layer_stand_in = shared_library('vkbasalt', 'test/conflicting-layer/stand_in.c', install : false)
@@ -352,8 +352,10 @@ if get_option('with_so')
 
     layer_loads_test = executable('layer-loads-test',
         'test/layer_loads_test.cpp',
+        export_dynamic : true,
         dependencies : [dl_dep])
-    test('layer-loads', layer_loads_test, args : [layer_lib.full_path(), meson.current_build_dir() / 'test-layer-loads'], depends : layer_lib)
+    test('layer-loads', layer_loads_test, args : [layer_lib.full_path(), input_hook_lib.full_path(), meson.current_build_dir() / 'test-layer-loads'],
+        depends : [layer_lib, input_hook_lib])
 
     logger_cost_test = executable('logger-cost-test',
         'test/logger_cost_test.cpp', 'src/logger.cpp',
@@ -394,7 +396,7 @@ if get_option('with_so')
     program_scope_test = executable('program-scope-test',
         'test/program_scope_test.cpp', 'src/program_scope.cpp', 'src/anticheat_files.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),
-        dependencies : [dependency('threads')])
+        dependencies : [dependency('threads'), process_end_dep])
     test('program-scope', program_scope_test, args : [meson.current_build_dir() / 'test-program-scope-config'])
 
     launch_options_test = executable('launch-options-test',
@@ -451,7 +453,7 @@ if get_option('with_so')
     active_profile_test = executable('active-profile-test',
         'test/active_profile_test.cpp', 'src/program_scope.cpp', 'src/anticheat_files.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),
-        dependencies : [dependency('threads')])
+        dependencies : [dependency('threads'), process_end_dep])
     test('active-profile', active_profile_test,
         args : [meson.current_build_dir() / 'test-active-profile-config'])
 

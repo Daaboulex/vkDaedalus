@@ -118,9 +118,8 @@ namespace vkBasalt
                 written += prefix + line + '\n';
             }
 
-            if (level >= LogLevel::Warn)
-                m_outStream->flush();
-            writeStateLog(written, level >= LogLevel::Warn);
+            m_outStream->flush();
+            writeStateLog(written);
         }
     }
 
@@ -159,7 +158,7 @@ namespace vkBasalt
         return true;
     }
 
-    void Logger::writeStateLog(const std::string& text, bool flush)
+    void Logger::writeStateLog(const std::string& text)
     {
         if (!m_stateLogTried)
         {
@@ -170,13 +169,10 @@ namespace vkBasalt
         }
         if (!m_stateLog)
             return;
-        *m_stateLog << text;
+        *m_stateLog << text << std::flush;
         m_stateLogBytes += text.size();
-        if (flush)
-            m_stateLog->flush();
         if (m_stateLogBytes > stateLogBound)
         {
-            m_stateLog->flush();
             m_stateLog.reset();
             if (!openStateLog())
                 return;

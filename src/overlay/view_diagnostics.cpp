@@ -1,4 +1,5 @@
 #include "imgui_overlay.hpp"
+#include "background_work.hpp"
 #include "gpu_probe.hpp"
 #include "gpu_assignment.hpp"
 #include "config_serializer.hpp"
@@ -56,7 +57,10 @@ namespace vkBasalt
             const bool withUsers = usersAsked && now - lastUsersSampleTime >= std::chrono::seconds(3);
             if (withUsers)
                 lastUsersSampleTime = now;
-            sample = std::async(std::launch::async, [inventory = gpuInventory, withUsers]() mutable {
+            sample = std::async(std::launch::async, [inventory = gpuInventory, withUsers, &work = BackgroundWork::instance()]() mutable {
+                const BackgroundWork::Running running(work);
+                if (running.stopped())
+                    return inventory;
                 for (GpuEntry& entry : inventory)
                     sampleGpuStats(entry);
                 if (withUsers)

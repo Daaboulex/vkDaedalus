@@ -196,12 +196,18 @@ foreach font : [['barlow_regular', 'Barlow-Regular.ttf'], ['barlow_semibold', 'B
 endforeach
 install_data('overlay/fonts/OFL.txt', rename : 'barlow-OFL.txt', install_dir : get_option('datadir') / 'doc' / 'vkdaedalus')
 
+process_end_dep = declare_dependency(
+    sources : files('process_end.cpp'),
+    include_directories : vkBasalt_include_path,
+    link_args : '-Wl,--wrap=__cxa_atexit')
+
 layer_lib = shared_library(meson.project_name().to_lower(),
     vkBasalt_src, overlay_src, shader_include, overlay_fonts,
     link_with: [keyboard_input_x11_lib, mouse_input_lib, input_blocker_lib,
                 wayland_input_common_lib, keyboard_input_wayland_lib, mouse_input_wayland_lib],
     include_directories : [vkBasalt_include_path, overlay_inc, effects_inc, effects_builtin_inc, effects_params_inc],
-    dependencies : [x11_dep, x11_xcb_dep, xi_dep, wayland_client_dep, xkbcommon_dep, reshade_dep, dl_dep, stb_dep, stb_image_resize_dep, imgui_dep, tomlplusplus_dep],
+    dependencies : [x11_dep, x11_xcb_dep, xi_dep, wayland_client_dep, xkbcommon_dep, reshade_dep, dl_dep, stb_dep, stb_image_resize_dep, imgui_dep, tomlplusplus_dep, process_end_dep],
+    link_args : '-Wl,-z,nodelete',
     gnu_symbol_visibility: 'hidden',
     install : true,
     install_dir : lib_dir)
@@ -233,7 +239,7 @@ input_hook_lib = shared_library('vkdaedalus-input-hook',
     'input_hook.cpp', input_protocol_headers,
     dependencies: [wayland_client_dep.partial_dependency(compile_args : true, includes : true),
                    dependency('xcb').partial_dependency(compile_args : true, includes : true),
-                   dependency('x11').partial_dependency(compile_args : true, includes : true), dl_dep],
+                   dependency('x11').partial_dependency(compile_args : true, includes : true), dl_dep, process_end_dep],
     gnu_symbol_visibility: 'hidden',
     install : true,
     install_dir : lib_dir)

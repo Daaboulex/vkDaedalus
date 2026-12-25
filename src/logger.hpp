@@ -92,7 +92,7 @@ namespace vkBasalt
 
         void emitMsg(LogLevel level, const std::string& message);
         bool openStateLog();
-        void writeStateLog(const std::string& text, bool flush);
+        void writeStateLog(const std::string& text);
 
         static LogLevel getMinLogLevel();
 

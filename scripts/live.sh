@@ -6092,7 +6092,7 @@ resize_with_overlay_open() {
 }
 
 lane_config() {
-    local icd="$1" dir="$2" control="$2/overlay-control.log" log home why fx fx_name driver mode probe_control unexpected unread_window read_window timed
+    local icd="$1" dir="$2" control="$2/overlay-control.log" log home why fx fx_name driver mode probe_control name said unexpected unread_window read_window timed
     if ! control_ran "$icd" "$dir"; then return; fi
 
     log="$dir/config-empty.log" home="$dir/config-empty-home"
@@ -6459,6 +6459,34 @@ lane_config() {
             record PASS "a resize rebuilds only the swapchain that waits" "two swapchains on one device: the second replaced at the same size got its effects at once with no plain copy, then the first resized and retired by a new one kept alive for 0.8 s, and each debounced rebuild rebuilt only the swapchain made last, never the other or the retired one, validation clean"
         fi
     fi
+
+    for mode in leaves presents cleans; do
+        log="$dir/config-exit-$mode.log" home="$dir/config-exit-$mode-home" probe_control="$dir/config-exit-$mode-control.log"
+        case "$mode" in
+            leaves) name="a game exits with its swapchain alive" said='exit-probe: calls exit with its swapchain alive' ;;
+            presents) name="a game exits while another thread presents" said='exit-probe: calls exit with its swapchain alive' ;;
+            cleans) name="a game destroys its swapchain after main returned" said='exit-probe: destroyed its swapchain and device after main returned' ;;
+        esac
+        fresh_home "$home-control"
+        run "$probe_control" "$home-control" "$icd" "" 0 0 -- exit-probe "$CONFIG_FRAMES" "$mode"
+        if ! why=$(exited_cleanly "$probe_control"); then
+            record SKIP "$name" "without the layer the driver does not end such a game cleanly either: $why"
+            continue
+        fi
+        fresh_home "$home" cas:smaa
+        run "$log" "$home" "$icd" "$BASALT" 1 0 -- "$VKB_LAYER/bin/vkdaedalus-run" exit-probe "$CONFIG_FRAMES" "$mode"
+        if [ "$(count 'creating effect [0-9]+: smaa' "$log")" -eq 0 ]; then
+            record FAIL "$name" "the layer built no chain for the game, so the case proves nothing: $(grep -v '^\[Vulkan Loader\]' "$log" | tail -1)"
+        elif ! why=$(exited_cleanly "$log"); then
+            record FAIL "$name" "without the layer it ends with 0, with the layer $why"
+        elif [ "$(count "^$said$" "$log")" -ne 1 ]; then
+            record FAIL "$name" "the game did not end as the case wants: $(grep 'exit-probe:' "$log" | tail -1)"
+        elif [ "$mode" = cleans ] && ! awk '/exit-probe: calls exit/ { over = 1 } over && /vkDaedalus trace: vkDestroyDevice/ { found = 1 } END { exit !found }' "$log"; then
+            record FAIL "$name" "the layer no longer saw the device it was used on destroyed"
+        else
+            record PASS "$name" "$CONFIG_FRAMES presents with cas and smaa, then the same clean end as without the layer"
+        fi
+    done
 
     for mode in formats compute-only; do
         log="$dir/config-swapchain-$mode.log" home="$dir/config-swapchain-$mode-home" probe_control="$dir/config-swapchain-$mode-control.log"
