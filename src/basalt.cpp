@@ -1207,6 +1207,38 @@ namespace vkBasalt
         instanceMap.erase(GetKey(instance));
     }
 
+    static void recordThisProgram(std::optional<WindowSystem> window)
+    {
+        const char* files = std::getenv("VKDAEDALUS_RUN_FILES");
+        RunRecord   record;
+        record.program = detectedGameName;
+        record.window  = window;
+        record.game    = launchedGameKey([](const char* name) { return std::getenv(name); });
+        record.files   = files ? files : "";
+        record.leftOut = !window;
+
+        std::string problem;
+        if (!writeRunRecord(runRecordsFolder(Logger::stateFolder()), record, problem))
+        {
+            Logger::warn("this run is not recorded: " + problem);
+            return;
+        }
+        Logger::info("recorded this run: " + detectedGameName + (window ? ", window system " + windowSystemName(*window) : ", left out")
+                     + (record.game.empty() ? "" : ", game " + record.game));
+    }
+
+    static void recordALeftOutProgramOnce(const VkDeviceCreateInfo& asked)
+    {
+        static bool recorded = false;
+        if (recorded || !leftOutOfTheGame())
+            return;
+        const char* const* const last = asked.ppEnabledExtensionNames + asked.enabledExtensionCount;
+        if (std::none_of(asked.ppEnabledExtensionNames, last, [](const char* name) { return name && !std::strcmp(name, VK_KHR_SWAPCHAIN_EXTENSION_NAME); }))
+            return;
+        recorded = true;
+        recordThisProgram(std::nullopt);
+    }
+
     VkResult VKAPI_CALL vkBasalt_CreateDevice(VkPhysicalDevice             physicalDevice,
                                               const VkDeviceCreateInfo*    pCreateInfo,
                                               const VkAllocationCallbacks* pAllocator,
@@ -1276,6 +1308,7 @@ namespace vkBasalt
 
         if (programBypassed() || !pInstance->presents || !asksGraphics)
         {
+            recordALeftOutProgramOnce(*pCreateInfo);
             VkResult ret = createFunc(physicalDevice, pCreateInfo, pAllocator, pDevice);
             if (ret != VK_SUCCESS)
                 return ret;
@@ -1603,19 +1636,7 @@ namespace vkBasalt
             return;
         }
 
-        RunRecord record;
-        record.program = detectedGameName;
-        record.window  = windowSystemOf(waylandSurface, server && xServerIsXwayland(server->hasXwaylandExtension, server->inputDeviceNames));
-        record.game    = launchedGameKey([](const char* name) { return std::getenv(name); });
-
-        std::string problem;
-        if (!writeRunRecord(runRecordsFolder(Logger::stateFolder()), record, problem))
-        {
-            Logger::warn("this run is not recorded: " + problem);
-            return;
-        }
-        Logger::info("recorded this run: " + detectedGameName + ", window system " + windowSystemName(record.window)
-                     + (record.game.empty() ? "" : ", game " + record.game));
+        recordThisProgram(windowSystemOf(waylandSurface, server && xServerIsXwayland(server->hasXwaylandExtension, server->inputDeviceNames)));
     }
 
     VKAPI_ATTR VkResult VKAPI_CALL vkBasalt_CreateSwapchainKHR(VkDevice                        device,

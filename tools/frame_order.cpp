@@ -2,9 +2,13 @@
 
 #include "config_serializer.hpp"
 #include "frame_generation.hpp"
+#include "logger.hpp"
 #include "mako_config.hpp"
+#include "run_record.hpp"
+#include "started_command.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <string>
@@ -103,11 +107,13 @@ int main(int argc, char** argv)
     {
         std::cerr << "usage: vkdaedalus-frame-order [--profile <name>] <command...>\n"
                      "with --profile, first sets the profile the program runs, as vkdaedalus-run --profile does; then\n"
-                     "prints after or before for the profile the command will run, then the program's name, then its executable as\n"
-                     "the command names it, then the frame generation layer the profile runs, lsfg-vk or mako; with that layer\n"
-                     "installed it lists the program in the layer's profile of its vkDaedalus profile and only there, and adds that\n"
-                     "profile when the layer has none for the program, lsfg-vk's at multiplier 1 once its DLL is found and MAKO's\n"
-                     "with frame generation off, so frame generation can be switched on in the game without a new launch\n";
+                     "prints after or before for the profile the command will run, then the program's name, which is the one that\n"
+                     "drew the game the last time these files were started and before that the one the command names, then the\n"
+                     "executable the command names, then the frame generation layer the profile runs, lsfg-vk or mako, then the files\n"
+                     "the command names, by which the layer records what they started; with that frame generation layer installed it\n"
+                     "lists the program in the layer's profile of its vkDaedalus profile and only there, and adds that profile when the\n"
+                     "layer has none for the program, lsfg-vk's at multiplier 1 once its DLL is found and MAKO's with frame generation\n"
+                     "off, so frame generation can be switched on in the game without a new launch\n";
         return 2;
     }
     ConfigSerializer::moveOldConfigFolderOnce();
@@ -125,7 +131,12 @@ int main(int argc, char** argv)
         first   = 3;
     }
     const std::vector<std::string> command(argv + first, argv + argc);
-    const std::string              program = ConfigSerializer::programNameFromCommand(command);
+    const char*                    path    = std::getenv("PATH");
+    const std::string              search  = path ? path : "";
+    const std::string              word    = ConfigSerializer::programWordFromCommand(command);
+    const std::string              files   = filesNamedBy(command, word, search);
+    const std::string              drew    = programLastStartedBy(runRecordsFolder(Logger::stateFolder()), files);
+    const std::string              program = drew.empty() ? ConfigSerializer::programNameFromCommand(command) : drew;
     if (!profile.empty())
     {
         const std::vector<std::string> profiles = ConfigSerializer::listProfiles();
@@ -149,7 +160,8 @@ int main(int argc, char** argv)
     }
     std::cout << (settings.effectsAfterFrameGeneration.value_or(false) ? "after" : "before") << "\n"
               << program << "\n"
-              << ConfigSerializer::programWordFromCommand(command) << "\n"
-              << frameGenerationLayerName(layer) << "\n";
+              << executableNamedBy(word, search) << "\n"
+              << frameGenerationLayerName(layer) << "\n"
+              << files << "\n";
     return 0;
 }

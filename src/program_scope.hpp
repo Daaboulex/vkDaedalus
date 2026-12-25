@@ -4,6 +4,22 @@
 
 namespace vkBasalt
 {
-    bool partOfTheGame(const std::string& program, const std::string& folder, const std::string& namedProgram, const std::string& namedFolder);
+    struct RunningProgram
+    {
+        std::string name;
+        std::string gameFolder;
+        bool        ofWineItself   = false;
+        bool        choseAProfile  = false;
+    };
+
+    struct NamedGame
+    {
+        std::string program;
+        std::string commandProgram;
+        std::string gameFolder;
+    };
+
+    bool partOfTheGame(const RunningProgram& running, const NamedGame& named);
     bool programBypassed();
+    bool leftOutOfTheGame();
 }

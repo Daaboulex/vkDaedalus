@@ -268,6 +268,9 @@ int main(int argc, char** argv)
         expect(proton.mappedExes == std::vector<std::string>{"/games/PEAK/PEAK.exe"} && proton.executable.empty() && lsfgProfileFor(file, proton) == 0u,
                "before a Proton game starts, the launcher sees the profile lsfg-vk will match it by its .exe");
         const LsfgProcess native = lsfgProcessOf({"gamemoderun", "/games/cube/vkcube"}, "vkcube");
+        expect(lsfgProcessOf({"/games/start.sh"}, "vkcube").executable == "/vkcube", "a program a script starts is matched by its own name");
+        expect(lsfgProcessOf({"/steam/proton", "waitforexitandrun", "/games/Halo/Launcher.exe"}, "Halo.exe").mappedExes == std::vector<std::string>{"/Halo.exe"},
+               "and so is a Windows game a starter program brings up");
         expect(native.executable == "/games/cube/vkcube" && lsfgProfileFor(file, native) == 1u, "and a native game's by its executable's path");
         expect(lsfgProcessOf({"/games/game-01234567890123"}, "game-01234567890123").processName == "game-0123456789",
                "its process name is cut to the kernel's 15 characters, as lsfg-vk reads it");

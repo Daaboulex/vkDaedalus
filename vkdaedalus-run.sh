@@ -78,10 +78,10 @@ frame_order() {
 layer=lsfg-vk
 order=before
 if answer=$(frame_order "$@"); then
-  { read -r order; read -r VKDAEDALUS_RUN_PROGRAM; read -r VKDAEDALUS_RUN_EXECUTABLE; read -r layer; } <<EOF
+  { read -r order; read -r VKDAEDALUS_RUN_PROGRAM; read -r VKDAEDALUS_RUN_EXECUTABLE; read -r layer; read -r VKDAEDALUS_RUN_FILES; } <<EOF
 $answer
 EOF
-  export VKDAEDALUS_RUN_PROGRAM VKDAEDALUS_RUN_EXECUTABLE
+  export VKDAEDALUS_RUN_PROGRAM VKDAEDALUS_RUN_EXECUTABLE VKDAEDALUS_RUN_FILES
 else
   echo "vkdaedalus-run: the game's profile could not be read, so MAKO is kept out and its effects run before frame generation" >&2
 fi

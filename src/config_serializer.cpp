@@ -771,14 +771,23 @@ namespace vkBasalt
             Logger::err("Could not create the settings of " + gameName + ": " + gamePath);
             return "";
         }
-        const std::string loaderProfile = endsWithExe(gameName) ? wineLoaderProfile() : "";
-        if (!loaderProfile.empty() && getActiveProfile(gameName).kind == ProfileKind::Default)
+        const char*         starter       = std::getenv("VKDAEDALUS_RUN_PROGRAM");
+        const ActiveProfile ofTheStarter  = starter ? getActiveProfile(starter) : ActiveProfile{};
+        const std::string   loaderProfile = endsWithExe(gameName) ? wineLoaderProfile() : "";
+        const bool          hasNoneYet    = getActiveProfile(gameName).kind == ProfileKind::Default;
+        const std::string   firstLaunch   = "first launch of " + gameName + ": it runs ";
+        if (hasNoneYet && ofTheStarter.kind == ProfileKind::Named)
+        {
+            setActiveProfile(gameName, ofTheStarter.name);
+            Logger::info(firstLaunch + ofTheStarter.name + ", the profile of " + starter + ", which started it, with Safe Anti-Cheat on");
+        }
+        else if (hasNoneYet && !loaderProfile.empty())
         {
             setActiveProfile(gameName, loaderProfile);
-            Logger::info("first launch of " + gameName + ": it runs " + loaderProfile + ", the profile the Wine loader runs, with Safe Anti-Cheat on");
+            Logger::info(firstLaunch + loaderProfile + ", the profile the Wine loader runs, with Safe Anti-Cheat on");
         }
         else
-            Logger::info("first launch of " + gameName + ": it runs " + getActiveProfile(gameName).name + " with Safe Anti-Cheat on");
+            Logger::info(firstLaunch + getActiveProfile(gameName).name + " with Safe Anti-Cheat on");
         return gamePath;
     }
 
@@ -817,6 +826,8 @@ namespace vkBasalt
             if (!file.empty() && file.front() != '.' && entry.path().extension() == ".conf" && file.find('@') == std::string::npos)
                 games.insert(entry.path().stem().string());
         }
+        for (const auto& [program, profile] : readAssignments(configsDir + "/.active_profiles"))
+            games.insert(program);
         for (const std::string& game : games)
             users[getActiveProfile(game).name].push_back(game);
         return users;
@@ -844,11 +855,10 @@ namespace vkBasalt
 
         if (name.empty() && ((loaderBypassed && endsWithExe(gameName)) || compositor))
             return {ProfileKind::Bypass, BYPASS_PROFILE_NAME};
-        if (name == BYPASS_PROFILE_NAME)
-            return {ProfileKind::Bypass, name};
-        if (name.empty() || name == DEFAULT_PROFILE_NAME)
+        if (name.empty())
             return {};
-        return {ProfileKind::Named, name};
+        const ProfileKind kind = name == BYPASS_PROFILE_NAME ? ProfileKind::Bypass : name == DEFAULT_PROFILE_NAME ? ProfileKind::Default : ProfileKind::Named;
+        return {kind, name, true};
     }
 
     bool ConfigSerializer::setActiveProfile(const std::string& gameName, const std::string& profileName)
@@ -857,10 +867,7 @@ namespace vkBasalt
             return false;
         const std::string activePath = getConfigsDir() + "/.active_profiles";
         std::map<std::string, std::string> entries = readAssignments(activePath);
-        if (profileName.empty() || profileName == DEFAULT_PROFILE_NAME)
-            entries.erase(gameName);
-        else
-            entries[gameName] = profileName;
+        entries[gameName] = profileName.empty() ? std::string(DEFAULT_PROFILE_NAME) : profileName;
         return writeAssignments(activePath, entries);
     }
 

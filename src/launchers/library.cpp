@@ -17,11 +17,16 @@ namespace vkBasalt
     std::vector<LibraryRow> libraryRows(const std::vector<Game>&                  games,
                                         const std::vector<RunRecord>&             records,
                                         const std::map<std::string, std::string>& profileOfProgram,
-                                        const std::string&                        profileOfAnUnsetProgram)
+                                        const std::string&                        profileOfAnUnsetProgram,
+                                        const std::string&                        profileOfALeftOutProgram)
     {
-        const auto profileOf = [&](const std::string& program) {
-            const auto set = profileOfProgram.find(program);
-            return set == profileOfProgram.end() ? profileOfAnUnsetProgram : set->second;
+        const auto lineOf = [&](const RunRecord& record) {
+            const auto set = profileOfProgram.find(record.program);
+            return LibraryProgram{record.program, record.window,
+                                  set != profileOfProgram.end() ? set->second
+                                  : record.leftOut              ? profileOfALeftOutProgram
+                                                                : profileOfAnUnsetProgram,
+                                  record.leftOut};
         };
 
         std::vector<LibraryRow> rows;
@@ -33,21 +38,21 @@ namespace vkBasalt
             for (const RunRecord& record : records)
                 if (!game.recordedAs.empty() && record.game == game.recordedAs)
                 {
-                    row.programs.push_back({record.program, record.window, profileOf(record.program)});
+                    row.programs.push_back(lineOf(record));
                     placed.insert(record.program);
                 }
             rows.push_back(std::move(row));
         }
 
-        std::map<std::string, std::optional<WindowSystem>> others;
+        std::map<std::string, LibraryProgram> others;
         for (const auto& [program, profile] : profileOfProgram)
             if (!placed.contains(program))
-                others[program] = std::nullopt;
+                others[program] = {program, std::nullopt, profile};
         for (const RunRecord& record : records)
             if (!placed.contains(record.program))
-                others[record.program] = record.window;
-        for (const auto& [program, window] : others)
-            rows.push_back({std::nullopt, {{program, window, profileOf(program)}}});
+                others[record.program] = lineOf(record);
+        for (const auto& [program, line] : others)
+            rows.push_back({std::nullopt, {line}});
 
         for (LibraryRow& row : rows)
             std::sort(row.programs.begin(), row.programs.end(), [](const LibraryProgram& a, const LibraryProgram& b) { return a.name < b.name; });

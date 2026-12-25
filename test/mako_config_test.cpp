@@ -462,6 +462,9 @@ static void matching()
     unsetenv("MAKO_PROFILE");
     unsetenv("MAKO_FOLLOW_CURRENT_PROFILE");
     expect(makoProcessOf({"gamemoderun", "/games/cube/vkcube"}, "vkcube").executable == "/games/cube/vkcube", "and a native game's executable path");
+    expect(makoProcessOf({"/games/start.sh"}, "vkcube").executable == "/vkcube", "a program a script starts is matched by its own name");
+    expect(makoProcessOf({"/steam/proton", "waitforexitandrun", "/games/Halo/Launcher.exe"}, "Halo.exe").wineExecutable == "/Halo.exe",
+           "and so is a Windows game a starter program brings up");
 }
 
 static void syncAndRename(const fs::path& dir)

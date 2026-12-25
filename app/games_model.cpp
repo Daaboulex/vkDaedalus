@@ -107,7 +107,7 @@ void GamesModel::list()
     games      = readGames(environment);
     runCommand = runCommandIsOnPath(environment);
     rows       = libraryRows(games.games, readRunRecords(runRecordsFolder(Logger::stateFolder())), profileOfEachProgram(ConfigSerializer::profileUsers()),
-                             DEFAULT_PROFILE_NAME);
+                             DEFAULT_PROFILE_NAME, BYPASS_PROFILE_NAME);
     endResetModel();
     emit listed();
 }

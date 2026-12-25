@@ -509,6 +509,10 @@ namespace vkBasalt
             else if (named)
                 process.executable = word;
         }
+        if (windows && process.mappedExes.empty())
+            process.mappedExes.push_back("/" + program);
+        else if (!windows && process.executable.empty())
+            process.executable = "/" + program;
         process.processName  = program.substr(0, 15);
         process.profileNamed = nonEmptyEnvironment("LSFGVK_PROFILE");
         process.steamAppId   = nonEmptyEnvironment("SteamAppId");

@@ -404,6 +404,12 @@ if get_option('with_so')
         dependencies : launchers_dep)
     test('yaml-text', yaml_text_test)
 
+    started_command_test = executable('started-command-test',
+        'test/started_command_test.cpp', 'src/started_command.cpp',
+        include_directories : include_directories('src'))
+    test('started-command', started_command_test,
+        args : [meson.current_build_dir() / 'test-started-command'])
+
     run_record_test = executable('run-record-test',
         'test/run_record_test.cpp', 'src/run_record.cpp', 'src/file_text.cpp',
         include_directories : include_directories('src'))

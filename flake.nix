@@ -466,6 +466,21 @@
             }
           );
 
+          legacyPackages.vm.launchers = pkgs.testers.runNixOSTest (
+            import ./test/launchers/test.nix {
+              layer = self'.packages.vkdaedalus;
+              launchers =
+                let
+                  notNeeded = pkgs.writeShellScriptBin "not-needed-by-a-native-game" "exit 1";
+                in
+                [
+                  pkgs.heroic-unwrapped
+                  (pkgs.lutris-unwrapped.override { libstrangle = notNeeded; })
+                  (pkgs.faugus-launcher.override { umu-launcher = notNeeded; })
+                ];
+            }
+          );
+
           checks.live-reads-survive-a-missing-line =
             pkgs.runCommand "live-reads-survive-a-missing-line" { }
               ''

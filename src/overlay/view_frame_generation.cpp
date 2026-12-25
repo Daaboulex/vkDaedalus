@@ -780,8 +780,7 @@ namespace vkBasalt
         if (after != thisRunAfter && !startedWithVkdaedalusRun())
             ui::noteBox("Not started with vkdaedalus-run. Launch option: vkdaedalus-run %command%", palette.warn);
         else if (after != thisRunAfter && named && activeGameName != *named)
-            ui::noteBox(("vkdaedalus-run named this game " + *named + " and vkDaedalus names it " + activeGameName + ", so the launcher reads another profile.").c_str(),
-                        palette.warn);
+            ui::noteBox((*named + " started " + activeGameName + ", so this run follows its order; the next launch follows this profile's.").c_str(), palette.warn);
         else if (after != thisRunAfter)
             ui::noteBox(thisRunAfter ? "Effects after frame generation in this run, before in the profile" : "Effects before frame generation in this run, after in the profile",
                         palette.warn);

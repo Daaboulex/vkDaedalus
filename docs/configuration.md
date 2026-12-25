@@ -13,9 +13,15 @@ vkDaedalus keeps its files in `~/.config/vkdaedalus/`, made at the first start:
 | `application.conf` | the application | its accent colour |
 
 Beside its log in `$XDG_STATE_HOME/vkdaedalus/`, the layer keeps `runs/<program>.conf`: what it saw the
-last time that program made a swapchain. `window` is `wayland`, `xwayland` or `x11`, and `game` is
-`steam:<app id>` when Steam started the program. Nothing reads it back into a game; deleting it loses
-nothing but that note.
+last time that program made a swapchain.
+
+- `window` is `wayland`, `xwayland` or `x11`.
+- `game` names the launcher and its game, such as `steam:<app id>` or `lutris:<name>`.
+- `files` are the files its command named. `vkdaedalus-run` finds the program by them at the next start of
+  the same files, to read that program's profile before the game runs.
+- `leftOut = true` marks a program `vkdaedalus-run` keeps the layer out of.
+
+Deleting it loses nothing but that note.
 
 ## settings.conf
 

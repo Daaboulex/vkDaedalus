@@ -196,8 +196,12 @@ int main(int argc, char** argv)
 
     if (!ConfigSerializer::setActiveProfile("alacritty", "fresh") || ConfigSerializer::getActiveProfile("alacritty").kind != ProfileKind::Named)
         return 1;
-    if (ConfigSerializer::getActiveProfile("wine-preloader").kind != ProfileKind::Default)
+    if (ConfigSerializer::getActiveProfile("wine-preloader").kind != ProfileKind::Default || !ConfigSerializer::getActiveProfile("wine-preloader").chosen
+        || ConfigSerializer::getActiveProfile("othergame").chosen)
+    {
+        std::printf("FAIL: a program set to default has chosen it, a program without a line has not\n");
         return 1;
+    }
     if (ConfigSerializer::getActiveProfile("twice").name != "second")
         return 1;
     std::ofstream(configs / "othergame.conf") << "safeAntiCheat = true\n";
@@ -207,9 +211,9 @@ int main(int argc, char** argv)
         const auto found = users.find(profile);
         return found == users.end() ? std::vector<std::string>{} : found->second;
     };
-    if (usersOf("fresh") != std::vector<std::string>{"alacritty", "othergame"} || usersOf("default") != std::vector<std::string>{"wine-preloader"})
+    if (usersOf("fresh") != std::vector<std::string>{"alacritty", "othergame"} || usersOf("default") != std::vector<std::string>{".gamescope-wrapped", "wine-preloader"})
     {
-        std::printf("FAIL: a profile lists the games that run it, a game with no entry under default\n");
+        std::printf("FAIL: a profile lists the games that run it, one that never started and one with no entry under default too\n");
         return 1;
     }
     if (ConfigSerializer::renameProfile("default", "x").empty() || ConfigSerializer::renameProfile("fresh", "risky").find("already exists") == std::string::npos
@@ -402,6 +406,20 @@ int main(int argc, char** argv)
     if (ConfigSerializer::ensureGame("nativegame").empty() || ConfigSerializer::getActiveProfile("nativegame").kind != ProfileKind::Default)
     {
         std::printf("FAIL: a native program's first launch must not take the shared Wine profile\n");
+        return 1;
+    }
+
+    std::ofstream(profiles / "started.conf") << "effects = smaa\n";
+    ConfigSerializer::setActiveProfile("bootstrap.exe", "started");
+    setenv("VKDAEDALUS_RUN_PROGRAM", "bootstrap.exe", 1);
+    const bool takesIt = !ConfigSerializer::ensureGame("shipping.exe").empty() && ConfigSerializer::getActiveProfile("shipping.exe").name == "started"
+                         && !ConfigSerializer::ensureGame("started.x86_64").empty() && ConfigSerializer::getActiveProfile("started.x86_64").name == "started";
+    ConfigSerializer::setActiveProfile("shipping.exe", "perf");
+    const bool keepsItsOwn = !ConfigSerializer::ensureGame("shipping.exe").empty() && ConfigSerializer::getActiveProfile("shipping.exe").name == "perf";
+    unsetenv("VKDAEDALUS_RUN_PROGRAM");
+    if (!takesIt || !keepsItsOwn)
+    {
+        std::printf("FAIL: a program's first launch takes the profile set for the program that started it, and a later one keeps its own\n");
         return 1;
     }
 

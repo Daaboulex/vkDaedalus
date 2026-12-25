@@ -62,6 +62,19 @@ check's message or a test already says is not repeated here.
 - A Wine or Proton game is named by the `.exe` in its arguments, searched from the first argument
   on: Wine rewrites the arguments to the game's Windows path.
 - The kernel's process name is not used: the kernel cuts it to 15 characters.
+- What a command names is often not what draws: a script, an AppImage and a wrapper start another
+  program, and many Windows games start through a small program of their own. So a native command brings
+  the layer into every program it starts, without Wine's own. A Windows command brings it into the program
+  it names, the ones of that program's game folder and the one that drew the last time, because a game
+  opens stores and helpers the layer has no place in.
+- A Windows program that is kept out though it draws is recorded, so the application can list it. A
+  profile set for a program brings the layer into it, whatever started it.
+- A profile is needed before the game starts, for the order of the layers. `vkdaedalus-run` takes the
+  profile of the program that drew the last time the same files were started, and the profile of the
+  program the command names until then. A start is told by the files its command names: two games behind
+  one wrapper differ in them. The other arguments are not kept, as a launcher passes a login token there.
+- A program that starts for the first time takes the profile of the program that started it, when that one
+  has a profile set.
 - One function, `programBypassed`, decides whether the layer stays out of a program. The dispatch,
   the config load and the instance and device creation all read it, so a bypassed program gets no
   hook and its create info passes on untouched.
@@ -101,9 +114,9 @@ check's message or a test already says is not repeated here.
 - The reading and writing of launchers has no Vulkan and no window in it, so a command and a desktop
   application share it.
 - Which program a launcher's game runs as is recorded by the layer, not guessed from the game's files:
-  at its first swapchain the layer writes the program's name, its window system and the game its
-  launcher named in the environment to the state folder. A game is told from its program only after it
-  ran once with the layer.
+  at its first swapchain the layer writes the program's name, its window system, the game its launcher
+  named in the environment and the files its command named to the state folder. A game is told from its
+  program only after it ran once with the layer.
 - Steam names a game by `SteamAppId`, Heroic by `HEROIC_APP_NAME`, Faugus Launcher by `FAUGUSID` and
   Lutris, where `LUTRIS_GAME_UUID` is set, by the name in `GAME_NAME`. Where `UMU_ID` is set the
   `SteamAppId` is umu's and not Steam's. Two Lutris games of one name share their programs.

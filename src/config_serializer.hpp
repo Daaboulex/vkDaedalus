@@ -79,8 +79,9 @@ namespace vkBasalt
 
     struct ActiveProfile
     {
-        ProfileKind kind = ProfileKind::Default;
-        std::string name = "default";
+        ProfileKind kind   = ProfileKind::Default;
+        std::string name   = "default";
+        bool        chosen = false;
     };
 
     struct ShaderManagerConfig

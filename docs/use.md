@@ -62,8 +62,14 @@ The effects themselves, their values and their order are set in the overlay, ove
 The picture shows a library made up for it.
 
 `vkdaedalus-run` loads the layer, preloads the input hook that keeps the game's input while the overlay
-is open, and keeps vkDaedalus to the game: the program it starts and the other programs in that game's
-folder. Every other process under it loads nothing.
+is open, and keeps vkDaedalus to the game:
+
+- A Windows game: the program it starts, the other programs in that game's folder, and the program that
+  drew the game the last time. A store or a launcher the game opens from another folder is left out. The
+  application lists it, and a profile picked there brings vkDaedalus into it.
+- A native game: every program it starts, so a script, an AppImage or a wrapper works as well.
+
+Every other process under it loads nothing.
 
 ## Pick a profile
 

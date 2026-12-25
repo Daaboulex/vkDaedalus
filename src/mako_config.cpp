@@ -800,6 +800,10 @@ namespace vkBasalt
             else if (named && !windows)
                 process.executable = word;
         }
+        if (windows && !process.wineExecutable)
+            process.wineExecutable = "/" + program;
+        else if (!windows && process.executable.empty())
+            process.executable = "/" + program;
         process.processName = program.substr(0, 15);
         readMakoEnvironment(process);
         return process;

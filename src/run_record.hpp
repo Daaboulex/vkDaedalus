@@ -17,9 +17,11 @@ namespace vkBasalt
 
     struct RunRecord
     {
-        std::string  program;
-        WindowSystem window = WindowSystem::X11;
-        std::string  game;
+        std::string                 program;
+        std::optional<WindowSystem> window;
+        std::string                 game;
+        std::string                 files;
+        bool                        leftOut = false;
     };
 
     bool                        xServerIsXwayland(bool hasXwaylandExtension, const std::vector<std::string>& inputDeviceNames);
@@ -31,6 +33,7 @@ namespace vkBasalt
     std::optional<RunRecord>    runRecordFrom(const std::string& program, std::string_view text);
     bool                        writeRunRecord(const std::string& folder, const RunRecord& record, std::string& problem);
     std::vector<RunRecord>      readRunRecords(const std::string& folder);
+    std::string                 programLastStartedBy(const std::string& folder, const std::string& files);
 }
 
 #endif

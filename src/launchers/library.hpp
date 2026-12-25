@@ -16,6 +16,7 @@ namespace vkBasalt
         std::string                 name;
         std::optional<WindowSystem> window;
         std::string                 profile;
+        bool                        leftOut = false;
     };
 
     struct LibraryRow
@@ -29,7 +30,8 @@ namespace vkBasalt
     std::vector<LibraryRow> libraryRows(const std::vector<Game>&                  games,
                                         const std::vector<RunRecord>&             records,
                                         const std::map<std::string, std::string>& profileOfProgram,
-                                        const std::string&                        profileOfAnUnsetProgram);
+                                        const std::string&                        profileOfAnUnsetProgram,
+                                        const std::string&                        profileOfALeftOutProgram);
 }
 
 #endif

@@ -4560,6 +4560,71 @@ real_mako_reads_case() {
     fi
 }
 
+store_cases() {
+    local dir="$1" icd="$2" control="$3" home="$1/config-store-home" store name log why profile written
+    fresh_home "$home"
+    mkdir -p "$home/.config/vkdaedalus/configs"
+    store=$(mktemp -d "$HOME_WORK/store.XXXXXX")
+    cp "$(readlink -f "$(command -v vkcube)")" "$store/wine64-preloader"
+    : >"$store/Store.exe"
+    written="$home/.local/state/vkdaedalus/runs/Store.exe.conf"
+    for profile in "" default; do
+        if [ -z "$profile" ]; then
+            name="a store a Windows game opens is left out and recorded" log="$dir/config-store.log"
+        else
+            name="a store given a profile gets the layer" log="$dir/config-store-chosen.log"
+            printf 'Store.exe=%s\n' "$profile" >"$home/.config/vkdaedalus/configs/.active_profiles"
+        fi
+        # shellcheck disable=SC2016
+        run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_RUN_PROGRAM=Game.exe VKDAEDALUS_RUN_EXECUTABLE="$home/Game/Game.exe" \
+            bash --norc -c 'exec -a "$1" "$2" --c "$3" --wsi wayland' store "$store/Store.exe" "$store/wine64-preloader" "$CONFIG_FRAMES"
+        if ! why=$(plain_verdict "$log" "$control"); then
+            record FAIL "$name" "$why"
+        elif [ -z "$profile" ] && { [ "$(count 'vkCreateSwapchainKHR|present cycle' "$log")" -ne 0 ] || ! file_says "$written" '^leftOut = true$'; }; then
+            record FAIL "$name" "present hooks run $(count 'vkCreateSwapchainKHR|present cycle' "$log"), its record says: $(cat "$written" 2>&1 | tr '\n' ' ')"
+        elif [ -n "$profile" ] && { [ "$(count 'present cycle' "$log")" -eq 0 ] || ! file_says "$written" '^window = wayland$' || file_says "$written" '^leftOut'; }; then
+            record FAIL "$name" "present hooks run $(count 'present cycle' "$log"), its record says: $(cat "$written" 2>&1 | tr '\n' ' ')"
+        elif [ -z "$profile" ]; then
+            record PASS "$name" "Store.exe under a vkdaedalus-run that named Game.exe in another folder ran no swapchain or present hook, and its record says it was left out"
+        else
+            record PASS "$name" "with Store.exe=default in .active_profiles it ran with the layer, and its record names its window system"
+        fi
+    done
+}
+
+script_case() {
+    local dir="$1" icd="$2" control="$3" home="$1/config-script-home" name="a game a script starts is the game" play turn log why
+    if [ ! -x "$VKB_LAYER/bin/vkdaedalus-run" ]; then
+        record SKIP "$name" "this build has no vkdaedalus-run (a plain meson build installs none)"
+        return 0
+    fi
+    fresh_home "$home"
+    mkdir -p "$home/.config/vkdaedalus/configs" "$home/.config/vkdaedalus/profiles"
+    play=$(mktemp -d "$HOME_WORK/script.XXXXXX")
+    printf 'effects = smaa\neffectsAfterFrameGeneration = true\n' >"$home/.config/vkdaedalus/profiles/after.conf"
+    # shellcheck disable=SC2016
+    printf '#!%s\necho "$VKDAEDALUS_RUN_PROGRAM ${VKDAEDALUS_AFTER_LSFGVK-0}" >>"$HOME/started"\nexec vkcube --c %s --wsi wayland\n' "$(command -v bash)" "$CONFIG_FRAMES" >"$play/start.sh"
+    chmod +x "$play/start.sh"
+    for turn in first second; do
+        log="$dir/config-script-$turn.log"
+        run "$log" "$home" "$icd" "$VALIDATION" 1 1 -- env -C "$play" "$VKB_LAYER/bin/vkdaedalus-run" ./start.sh
+        if ! why=$(plain_verdict "$log" "$control"); then
+            record FAIL "$name" "in its $turn start: $why"
+            return 0
+        fi
+        if [ "$(count 'present cycle' "$log")" -eq 0 ]; then
+            record FAIL "$name" "in its $turn start no present ran through the layer: $(grep -m1 'stays out' "$log" || echo 'and no line says why')"
+            return 0
+        fi
+        printf 'vkcube=after\n' >"$home/.config/vkdaedalus/configs/.active_profiles"
+    done
+    if [ "$(tr '\n' ',' <"$home/started")" = "start.sh 0,vkcube 1," ]; then
+        record PASS "$name" "vkdaedalus-run ./start.sh, which starts vkcube from the system: the layer ran in vkcube both times, and the second start read vkcube's own profile, whose effects run after frame generation"
+    else
+        record FAIL "$name" "the starts named '$(tr '\n' ',' <"$home/started")', want 'start.sh 0,vkcube 1,': the second start did not read the profile of the program the first one brought up"
+    fi
+}
+
 frame_order_case() {
     local place="$1/frame-order" after before named shell dynamic preloaded
     if [ ! -x "$VKB_LAYER/bin/vkdaedalus-run" ]; then
@@ -6042,6 +6107,8 @@ lane_config() {
     else
         record PASS "a program vkdaedalus-run did not start stays out" "vkcube under a vkdaedalus-run that named OtherGame.exe ran no surface, swapchain or present hook"
     fi
+    store_cases "$dir" "$icd" "$control"
+    script_case "$dir" "$icd" "$control"
 
 
     log="$dir/config-depth.log" home="$dir/config-depth-home" fx="$dir/config-depth-home-fx"
