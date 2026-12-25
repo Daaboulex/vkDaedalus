@@ -1,6 +1,7 @@
 #include "command_buffer.hpp"
 
 #include "format.hpp"
+#include "image.hpp"
 #include "util.hpp"
 #include "effect_timing.hpp"
 
@@ -86,7 +87,7 @@ namespace vkBasalt
             {
                 pLogicalDevice->vkd.CmdPipelineBarrier(commandBuffers[i],
                                                        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
-                                                       VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                                       shaderStagesThatRead,
                                                        0,
                                                        0,
                                                        nullptr,
@@ -120,7 +121,7 @@ namespace vkBasalt
             if (depthImageView)
             {
                 pLogicalDevice->vkd.CmdPipelineBarrier(commandBuffers[i],
-                                                       VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                                       shaderStagesThatRead,
                                                        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
                                                        0,
                                                        0,

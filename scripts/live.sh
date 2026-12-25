@@ -537,6 +537,7 @@ run() {
             VK_KHRONOS_VALIDATION_DEBUG_ACTION=VK_DBG_LAYER_ACTION_LOG_MSG
             "VK_KHRONOS_VALIDATION_REPORT_FLAGS=error,warn,info"
             VK_KHRONOS_VALIDATION_VALIDATE_SYNC=true
+            VK_KHRONOS_VALIDATION_SYNCVAL_SHADER_ACCESSES_HEURISTIC=true
         )
     fi
     vars+=(PATH="$PATH")
@@ -6764,7 +6765,8 @@ lane_pass_states() {
     local icd="$1" dir="$2" control="$2/overlay-control.log" technique want log home fx shot cache why
     if ! control_ran "$icd" "$dir"; then return; fi
     for technique in LeavesHalf DrawsNowhere KeepsEachQuarter DrawsAStrip DrawsNoColor AddsThenMasks ThreeScreenPasses ClearsFirst DrawsWhereMarked \
-        LeavesHalfInSrgb MixesSrgbAndLinear WritesDepth KeepsTexture BlendsOneTarget; do
+        LeavesHalfInSrgb MixesSrgbAndLinear WritesDepth KeepsTexture BlendsOneTarget \
+        ReadsInTheVertexShader ReadsInTheComputeShader; do
         log="$dir/$technique.log" home="$dir/$technique-home" fx="$dir/$technique-home-fx" shot="$dir/$technique-shots"
         case "$technique" in
             LeavesHalf | DrawsAStrip | DrawsWhereMarked | WritesDepth) want="255 0 0|64 128 191" ;;

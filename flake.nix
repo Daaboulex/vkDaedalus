@@ -1015,15 +1015,18 @@
                 touch $out
               '';
 
-          checks.depth-barriers-cover-compute-readers =
-            pkgs.runCommand "depth-barriers-cover-compute-readers" { }
+          checks.depth-barriers-cover-every-reader =
+            pkgs.runCommand "depth-barriers-cover-every-reader" { }
               ''
+                stages=$(sed -n '/shaderStagesThatRead =/,/;/p' ${./src/image.hpp})
+                for stage in VERTEX FRAGMENT COMPUTE; do
+                  grep -q "VK_PIPELINE_STAGE_''${stage}_SHADER_BIT" <<< "$stages" \
+                    || { echo "shaderStagesThatRead does not name the $stage stage, so what those shaders read sits outside every barrier that uses the name"; exit 1; }
+                done
                 barriers=$(sed -n '/void writeCommandBuffers/,/^    }/p' ${./src/command_buffer.cpp})
-                grep -q 'VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT' <<< "$barriers" \
-                  || { echo "the depth barriers name no compute shader stage. The depth image view is bound at the compute bind point for ReShade compute passes, so those reads would sit outside the barrier"; exit 1; }
-                covered=$(grep -o 'VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT' <<< "$barriers" | wc -l)
+                covered=$(grep -o 'shaderStagesThatRead' <<< "$barriers" | wc -l)
                 [ "$covered" = 2 ] \
-                  || { echo "the depth acquire and restore barriers must each name the compute shader stage, found $covered of 2. Naming it on only one leaves the other barrier's transition unordered against ReShade compute passes reading the depth image"; exit 1; }
+                  || { echo "the depth acquire and restore barriers must each name every shader stage that reads, found $covered of 2. Naming them on only one leaves the other barrier's transition unordered against an effect reading the depth image"; exit 1; }
                 touch $out
               '';
 

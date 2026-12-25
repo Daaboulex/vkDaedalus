@@ -994,8 +994,7 @@ namespace vkBasalt
             subpassDependencies[1].srcSubpass      = 0;
             subpassDependencies[1].dstSubpass      = VK_SUBPASS_EXTERNAL;
             subpassDependencies[1].srcStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-            subpassDependencies[1].dstStageMask =
-                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+            subpassDependencies[1].dstStageMask    = shaderStagesThatRead;
             subpassDependencies[1].srcAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
             subpassDependencies[1].dstAccessMask   = VK_ACCESS_SHADER_READ_BIT;
             subpassDependencies[1].dependencyFlags = 0;
@@ -1341,18 +1340,18 @@ namespace vkBasalt
         secondBarrier.subresourceRange.layerCount     = 1;
 
         pLogicalDevice->vkd.CmdPipelineBarrier(
-            commandBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &memoryBarrier);
+            commandBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, shaderStagesThatRead, 0, 0, nullptr, 0, nullptr, 1, &memoryBarrier);
         memoryBarrier.image     = outputImages[imageIndex];
         memoryBarrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         memoryBarrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         pLogicalDevice->vkd.CmdPipelineBarrier(
-            commandBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &memoryBarrier);
+            commandBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, shaderStagesThatRead, 0, 0, nullptr, 0, nullptr, 1, &memoryBarrier);
         if (backBufferWriteCount > 1)
         {
             memoryBarrier.image = backBufferImages[imageIndex];
             pLogicalDevice->vkd.CmdPipelineBarrier(commandBuffer,
                                                    VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                                                   VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                                                   shaderStagesThatRead,
                                                    0,
                                                    0,
                                                    nullptr,
@@ -1453,7 +1452,7 @@ namespace vkBasalt
 
                 pLogicalDevice->vkd.CmdPipelineBarrier(commandBuffer,
                                                        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                                                       VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                                       shaderStagesThatRead,
                                                        0,
                                                        0,
                                                        nullptr,
@@ -1517,7 +1516,7 @@ namespace vkBasalt
             toTransfer[1].srcAccessMask = 0;
             toTransfer[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
             pLogicalDevice->vkd.CmdPipelineBarrier(commandBuffer,
-                                                   VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                                   shaderStagesThatRead,
                                                    VK_PIPELINE_STAGE_TRANSFER_BIT,
                                                    0,
                                                    0,

@@ -1,5 +1,8 @@
 uniform int FrameCount < source = "framecount"; >;
 
+texture2D PictureTex : COLOR;
+sampler2D Picture { Texture = PictureTex; };
+
 texture2D KeptTex { Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGBA8; };
 sampler2D Kept { Texture = KeptTex; };
 
@@ -8,6 +11,10 @@ sampler2D First { Texture = FirstTex; };
 
 texture2D SecondTex { Width = 64; Height = 64; Format = RGBA8; };
 sampler2D Second { Texture = SecondTex; };
+
+texture2D ComputedTex { Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGBA8; };
+sampler2D Computed { Texture = ComputedTex; };
+storage2D ComputedStorage { Texture = ComputedTex; };
 
 void WholeScreenVS(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD)
 {
@@ -26,6 +33,35 @@ void OffTheScreenVS(uint id : SV_VertexID, out float4 pos : SV_Position, out flo
 {
     uv = 0.0;
     pos = float4(-10000.0, -10000.0, 0.0, 1.0);
+}
+
+void PictureColorVS(uint id : SV_VertexID, out float4 pos : SV_Position, out nointerpolation float4 color : TEXCOORD)
+{
+    float2 uv;
+    WholeScreenVS(id, pos, uv);
+    color = tex2Dlod(Picture, float4(0.5, 0.5, 0.0, 0.0));
+}
+
+void KeptColorVS(uint id : SV_VertexID, out float4 pos : SV_Position, out nointerpolation float4 color : TEXCOORD)
+{
+    float2 uv;
+    WholeScreenVS(id, pos, uv);
+    color = tex2Dlod(Kept, float4(0.5, 0.5, 0.0, 0.0));
+}
+
+float4 PassedColorPS(float4 pos : SV_Position, nointerpolation float4 color : TEXCOORD) : SV_Target
+{
+    return color;
+}
+
+void PictureColorCS(uint3 id : SV_DispatchThreadID)
+{
+    tex2Dstore(ComputedStorage, int2(id.xy), tex2Dfetch(Picture, int2(id.xy)));
+}
+
+float4 ComputedPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return tex2Dfetch(Computed, int2(pos.xy));
 }
 
 void DiscardRightHalf(float4 pos)
@@ -191,4 +227,21 @@ technique BlendsOneTarget
     pass { VertexShader = WholeScreenVS; PixelShader = QuarterToBothPS; RenderTarget0 = FirstTex; RenderTarget1 = SecondTex; }
     pass { VertexShader = WholeScreenVS; PixelShader = QuarterToBothPS; RenderTarget0 = FirstTex; RenderTarget1 = SecondTex; BlendEnable1 = true; SrcBlend1 = ONE; DestBlend1 = ONE; }
     pass { VertexShader = WholeScreenVS; PixelShader = ShowBothPS; }
+}
+
+technique ReadsInTheVertexShader
+{
+    pass { VertexShader = PictureColorVS; PixelShader = PassedColorPS; RenderTarget = KeptTex; }
+    pass { VertexShader = KeptColorVS; PixelShader = PassedColorPS; }
+}
+
+technique ReadsInTheComputeShader
+{
+    pass
+    {
+        ComputeShader = PictureColorCS<8, 8>;
+        DispatchSizeX = (BUFFER_WIDTH + 7) / 8;
+        DispatchSizeY = (BUFFER_HEIGHT + 7) / 8;
+    }
+    pass { VertexShader = WholeScreenVS; PixelShader = ComputedPS; }
 }
