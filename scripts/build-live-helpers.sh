@@ -18,6 +18,26 @@ mkdir -p "$out/bin" "$out/lib" "$out/share/vulkan/implicit_layer.d" "$out/share/
 "$cc" -O2 -Wall -Werror -o "$out/bin/close-window" "$test/close-window/close_window.c" -lX11
 "$cc" -O2 -Wall -Werror -o "$out/bin/multi-gpu-probe" "$test/multi-gpu-probe/multi_gpu_probe.c" -lvulkan
 "$cc" -O2 -Wall -Werror -o "$out/bin/gpu-choice-probe" "$test/gpu-choice-probe/gpu_choice_probe.c" -lvulkan -lxcb
+install -m 755 "$test/held-input/held-input-verdict.sh" "$out/bin/held-input-verdict"
+
+if command -v wayland-scanner >/dev/null && pkg-config --exists wayland-client wayland-protocols xkbcommon; then
+    protocols=$(pkg-config --variable=pkgdatadir wayland-protocols)
+    gen=$(mktemp -d)
+    for xml in "$protocols/stable/xdg-shell/xdg-shell.xml" "$protocols/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml" \
+        "$protocols/unstable/relative-pointer/relative-pointer-unstable-v1.xml" "$test"/wayland-input/*.xml; do
+        name=$(basename "$xml" .xml)
+        wayland-scanner client-header "$xml" "$gen/$name-client-protocol.h"
+        wayland-scanner private-code "$xml" "$gen/$name-protocol.c"
+    done
+    read -r -a wayland_flags <<<"$(pkg-config --cflags --libs wayland-client xkbcommon)"
+    "$cc" -O2 -Wall -Werror -I"$gen" -o "$out/bin/wayland-input-probe" "$test/wayland-input/wayland_input_probe.c" "$gen/xdg-shell-protocol.c" \
+        "$gen/pointer-constraints-unstable-v1-protocol.c" "$gen/relative-pointer-unstable-v1-protocol.c" "${wayland_flags[@]}" -lvulkan
+    "$cc" -O2 -Wall -Werror -I"$gen" -o "$out/bin/wayland-inject" "$test/wayland-input/wayland_inject.c" "$gen/fake-input-protocol.c" \
+        "$gen/virtual-keyboard-unstable-v1-protocol.c" "$gen/wlr-virtual-pointer-unstable-v1-protocol.c" "${wayland_flags[@]}"
+    rm -rf "${gen:?}"
+else
+    echo "build-live-helpers: without wayland-scanner and the wayland-client, wayland-protocols and xkbcommon development files the Wayland input helpers are left out" >&2
+fi
 
 "$cc" -shared -fPIC -O2 -Wall -Werror -o "$out/lib/libvkdaedalus-test-absent.so" "$test/preload/absent.c"
 "$cc" -shared -fPIC -O2 -Wall -Werror -o "$out/lib/libvkdaedalus-test-needs-absent.so" "$test/preload/needs_absent.c" \

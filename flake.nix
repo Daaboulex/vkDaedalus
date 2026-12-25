@@ -1940,10 +1940,12 @@
                     root = ./test;
                     fileset = lib.fileset.unions [
                       ./test/api-probe
+                      ./test/clear-presenter
                       ./test/close-window
                       ./test/fault-inject
                       ./test/focus-loss
                       ./test/gpu-choice-probe
+                      ./test/held-input
                       ./test/mock-framegen
                       ./test/multi-gpu-probe
                       ./test/pixel-probe
@@ -1952,19 +1954,28 @@
                       ./test/queue-wait
                       ./test/swapchain-probe
                       ./test/two-swapchain-probe
+                      ./test/wayland-input
                       ./test/x11-input-probe
                     ];
                   };
+                  nativeBuildInputs = [
+                    pkgs.pkg-config
+                    pkgs.wayland-scanner
+                  ];
                   buildInputs = [
                     pkgs.vulkan-headers
                     pkgs.vulkan-loader
                     pkgs.libxcb
                     pkgs.libx11
                     pkgs.libxi
+                    pkgs.wayland
+                    pkgs.wayland-protocols
+                    pkgs.libxkbcommon
                   ];
                   dontConfigure = true;
                   buildPhase = ''
                     bash ${./scripts/build-live-helpers.sh} . "$out"
+                    test -x "$out/bin/wayland-inject"
                   '';
                   dontInstall = true;
                 };
@@ -1990,6 +2001,8 @@
                   pkgs.gawk
                   pkgs.findutils
                   pkgs.weston
+                  pkgs.sway-unwrapped
+                  pkgs.kdePackages.kwin
                   pkgs.xwayland
                   pkgs.xdotool
                   pkgs.xwd

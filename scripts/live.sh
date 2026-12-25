@@ -50,7 +50,7 @@ fi
 ICD_DIRS=(/run/opengl-driver/share/vulkan/icd.d "${XDG_CONFIG_HOME:-$HOME/.config}/vulkan/icd.d" /etc/xdg/vulkan/icd.d /etc/vulkan/icd.d
     "${XDG_DATA_HOME:-$HOME/.local/share}/vulkan/icd.d" /usr/local/share/vulkan/icd.d /usr/share/vulkan/icd.d)
 LANES=(lane_e2e lane_framegen lane_surfaces lane_overlay lane_ui lane_focus lane_controls lane_config lane_pixels lane_settings_reach_shaders lane_faults
-    lane_offload lane_layers)
+    lane_offload lane_layers lane_wayland_input)
 LANES_RUN_ALONE=(lane_measure)
 CORES_A_LANE=2
 MB_A_LANE=512
@@ -351,6 +351,52 @@ x_server_answers() {
     DISPLAY="$PRIVATE_DISPLAY" timeout 5 xdotool getdisplaygeometry >/dev/null 2>&1
 }
 
+INPUT_VIA=x11
+INPUT_OFFSET=(0 0)
+INJECT=""
+
+send_key() {
+    if [ "$INPUT_VIA" = x11 ]; then
+        DISPLAY="$PRIVATE_DISPLAY" xdotool "key$1" "$2"
+    else
+        echo "key $1 $2" >&"$INJECT"
+    fi
+}
+
+send_button() {
+    if [ "$INPUT_VIA" = x11 ]; then
+        DISPLAY="$PRIVATE_DISPLAY" xdotool "mouse$1" "$2"
+    else
+        echo "button $1 $2" >&"$INJECT"
+    fi
+}
+
+send_pointer_by() {
+    if [ "$INPUT_VIA" = x11 ]; then
+        DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove_relative "$1" "$2"
+    else
+        echo "by $1 $2" >&"$INJECT"
+    fi
+}
+
+send_pointer_to() {
+    local window
+    if [ "$INPUT_VIA" = x11 ]; then
+        window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || return 1
+        DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" "$1" "$2"
+    else
+        echo "to $(($1 + INPUT_OFFSET[0])) $(($2 + INPUT_OFFSET[1]))" >&"$INJECT"
+    fi
+}
+
+send_wheel() {
+    if [ "$INPUT_VIA" = x11 ]; then
+        DISPLAY="$PRIVATE_DISPLAY" xdotool click "$((4 + ($1 > 0)))"
+    else
+        echo "wheel $1" >&"$INJECT"
+    fi
+}
+
 fresh_x_server() {
     local logs="$1" geometry="${2:-1296x784}" pid
     local -a kept=()
@@ -455,11 +501,12 @@ run() {
     local vars=(
         HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share"
         XDG_CONFIG_DIRS="$home-no-system-layers" XDG_DATA_DIRS="$VKB_LAYER/share:$VKB_MOCK/share"
-        XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" WAYLAND_DISPLAY="$PRIVATE_WAYLAND" DISPLAY="$PRIVATE_DISPLAY"
+        XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" WAYLAND_DISPLAY="$PRIVATE_WAYLAND"
         VK_DRIVER_FILES="$icd" VK_LOADER_DEBUG=layer VKDAEDALUS_LOG_LEVEL="$LOG_LEVEL" LD_LIBRARY_PATH="$VKB_WSI_LIBRARIES"
         VKDAEDALUS_LAUNCH_NOTICE=never
     )
     vars+=("${DEVICE_SELECT[@]}")
+    if [ -n "$PRIVATE_DISPLAY" ]; then vars+=(DISPLAY="$PRIVATE_DISPLAY"); fi
     if [ "$enable" = 1 ] && [[ " $* " == *" VKDAEDALUS_UI_MAP="* ]] && in_the_gallery "$log"; then
         if [[ ":$layers:" != *":$FAULT:"* ]]; then layers=$(with_the_fault_layer_lowest "$layers"); fi
         vars+=(FAULT_INJECT_GPU_NAME="$GALLERY_GPU_NAME")
@@ -1914,9 +1961,9 @@ wait_for_line() {
 hold_key_until() {
     local key="$1" pattern="$2" want="$3" log="$4" status=0 seen=0
     if [ -f "$log" ]; then seen=$(count "$pattern" "$log"); fi
-    DISPLAY="$PRIVATE_DISPLAY" xdotool keydown "$key"
+    send_key down "$key"
     wait_for_line "$pattern" "$((seen + want))" "$log" || status=1
-    DISPLAY="$PRIVATE_DISPLAY" xdotool keyup "$key"
+    send_key up "$key"
     wait_for_line 'present cycle' $(($(count 'present cycle' "$log") + 2)) "$log" || true
     return "$status"
 }
@@ -2121,32 +2168,34 @@ ui_frame_shows() {
 
 ui_hover() {
     local map="$1" label="$2" log="$3" x y y0 y1 top bottom window wheel tries=0 wx wy px py before
-    window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || return 1
     ui_wait "$map" "$label" "" "" "$log" || return 1
     while true; do
         read -r x y0 y1 top bottom <<<"$(ui_point "$map" "$label")"
         if [ -z "$bottom" ]; then return 1; fi
         if [ $(((y0 + y1) / 2)) -lt "$top" ]; then
-            wheel=4
+            wheel=-1
         elif [ $(((y0 + y1) / 2)) -ge "$bottom" ]; then
-            wheel=5
+            wheel=1
         else
             break
         fi
         if [ "$tries" -ge 20 ]; then return 1; fi
         tries=$((tries + 1))
         before=$(ui_frame "$map")
-        DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" "$x" "$(((top + bottom) / 2))" click "$wheel" || return 1
+        send_pointer_to "$x" "$(((top + bottom) / 2))" || return 1
+        send_wheel "$wheel" || return 1
         ui_frame_shows "$map" "$log" "\$2 >= $((before + 3))" "$FRAME_WAIT_TRIES" || return 1
     done
     if [ "$y0" -lt "$top" ]; then y0=$top; fi
     if [ "$y1" -gt "$bottom" ]; then y1=$bottom; fi
     y=$(((y0 + y1) / 2))
-    DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove --window "$window" "$x" "$y" || return 1
+    send_pointer_to "$x" "$y" || return 1
     if ! ui_frame_shows "$map" "$log" "\$4 >= $((x - 1)) && \$4 <= $((x + 1)) && \$5 >= $((y - 1)) && \$5 <= $((y + 1))" "$FRAME_WAIT_TRIES"; then
         echo "$label: sent to $x,$y in the game window, and the overlay drew no frame with the pointer there (its latest: $(sed -n 1p "$map"))" >>"$log.pointer"
         return 1
     fi
+    if [ "$INPUT_VIA" != x11 ]; then return 0; fi
+    window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || return 1
     read -r wx wy <<<"$(DISPLAY="$PRIVATE_DISPLAY" xdotool getwindowgeometry --shell "$window" | awk -F= '$1 == "X" { x = $2 } $1 == "Y" { y = $2 } END { print x, y }')"
     read -r px py <<<"$(DISPLAY="$PRIVATE_DISPLAY" xdotool getmouselocation --shell | awk -F= '$1 == "X" { x = $2 } $1 == "Y" { y = $2 } END { print x, y }')"
     if [ "$(((px - wx - x) * (px - wx - x) + (py - wy - (y0 + y1) / 2) * (py - wy - (y0 + y1) / 2)))" -gt 8 ]; then
@@ -2170,11 +2219,11 @@ ui_click() {
     ui_hover "$map" "$label" "$log" || return 1
     local held=(0 6 8 7) before released
     before=$(ui_frame "$map")
-    DISPLAY="$PRIVATE_DISPLAY" xdotool mousedown "$button" || return 1
+    send_button down "$button" || return 1
     if ! ui_frame_shows "$map" "$log" "\$${held[button]} == 1" "$FRAME_WAIT_TRIES"; then
         echo "$label: button $button held from frame $before, and the overlay drew no frame with it down (its latest: $(sed -n 1p "$map"))" >>"$log.pointer"
     fi
-    DISPLAY="$PRIVATE_DISPLAY" xdotool mouseup "$button" || return 1
+    send_button up "$button" || return 1
     if ui_frame_shows "$map" "$log" "\$${held[button]} == 0" "$CLOSED_OVERLAY_TRIES"; then
         released=$(ui_frame "$map")
         ui_frame_shows "$map" "$log" "\$2 >= $((released + 2))" "$CLOSED_OVERLAY_TRIES" || true
@@ -2430,9 +2479,9 @@ ui_set_value() {
 }
 
 ui_key() {
-    DISPLAY="$PRIVATE_DISPLAY" xdotool keydown "$1" || return 1
+    send_key down "$1" || return 1
     sleep 0.1
-    DISPLAY="$PRIVATE_DISPLAY" xdotool keyup "$1" || return 1
+    send_key up "$1" || return 1
     sleep 0.1
 }
 
@@ -5167,8 +5216,13 @@ drive_held_input() {
     local log="$1" map="$2"
     hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log" || return 0
     sleep 0.5
+    drive_input_at_the_open_overlay "$log" "$map"
+}
+
+drive_input_at_the_open_overlay() {
+    local log="$1" map="$2"
     head -1 "$map" >"$log.mouse-before" 2>/dev/null || true
-    DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove_relative 30 30 || true
+    send_pointer_by 30 30 || true
     sleep 0.5
     head -1 "$map" >"$log.mouse-after" 2>/dev/null || true
     ui_key a || true
@@ -5177,52 +5231,14 @@ drive_held_input() {
     hold_key_until "$OVERLAY_KEY" 'overlay closed' 1 "$log" || return 0
     sleep 0.5
     ui_key b || true
-    DISPLAY="$PRIVATE_DISPLAY" xdotool mousemove_relative 30 30 || true
+    send_pointer_by 30 30 || true
     click_briefly
 }
 
 click_briefly() {
-    DISPLAY="$PRIVATE_DISPLAY" xdotool mousedown 1 || return 0
+    send_button down 1 || return 0
     sleep 0.1
-    DISPLAY="$PRIVATE_DISPLAY" xdotool mouseup 1 || true
-}
-
-held_input_verdict() {
-    local log="$1" probe="$2" own_warp="$3" kind seen during="" silent="" moved opened drained closed
-    shift 3
-    opened=$(first_line_number 'overlay opened' "$log")
-    closed=$(first_line_number 'overlay closed' "$log")
-    if [ -z "$opened" ] || [ -z "$closed" ]; then
-        echo "the overlay key never opened and closed the overlay over the probe"
-        return 1
-    fi
-    drained=$(awk -v a="$opened" 'NR > a && /present cycle/ && ++n == 2 { print NR; exit }' "$log")
-    if [ -z "$drained" ] || [ "$drained" -ge "$closed" ]; then
-        echo "the overlay closed before the game presented twice with it open, so the case cannot tell input read before it opened from input read while it was open"
-        return 1
-    fi
-    for kind in "$@"; do
-        seen=$(awk -v a="$drained" -v b="$closed" -v k="$probe: $kind" -v w="$own_warp" \
-            'NR > a && NR < b && $0 != w && (index($0, k " ") == 1 || $0 == k) { print; exit }' "$log")
-        [ -z "$seen" ] || during+="${during:+; }$seen"
-        awk -v b="$closed" -v k="$probe: $kind" -v w="$own_warp" 'NR > b && $0 != w && (index($0, k " ") == 1 || $0 == k) { found = 1 } END { exit found ? 0 : 1 }' "$log" \
-            || silent+="${silent:+, }$kind"
-    done
-    moved=$(awk 'FNR == 1 && $3 == "mouse" { x[NR == FNR] = $4; y[NR == FNR] = $5; n++ } END { if (n == 2) print x[0] - x[1], y[0] - y[1] }' \
-        "$log.mouse-before" "$log.mouse-after" 2>/dev/null)
-    if [ -n "$during" ]; then
-        echo "the game read input while the overlay was open: $during"
-        return 1
-    elif [ -n "$silent" ]; then
-        echo "after the overlay closed the probe saw no $silent, so the case cannot show those are held while it is open"
-        return 1
-    elif [ "$moved" = "0 0" ]; then
-        echo "the overlay's pointer stayed where it was for a move of 30 30, so the game's pointer grab still confined it"
-        return 1
-    elif ! awk -v m="$moved" 'BEGIN { split(m, d, " "); exit (m != "" && d[1] >= 29 && d[1] <= 31 && d[2] >= 29 && d[2] <= 31) ? 0 : 1 }'; then
-        echo "the overlay's pointer moved ${moved:-by an unreadable amount} for a move of 30 30 while the game re-centred its own, so the game's warp moved the overlay's pointer"
-        return 1
-    fi
+    send_button up 1 || true
 }
 
 clip_held_again() {
@@ -5306,11 +5322,259 @@ x11_hook_case() {
         record FAIL "$name" "the other library never saw the probe's XCloseDisplay, so the case proves nothing"
     elif ! file_says "$log" 'x11-input-probe: holds the pointer'; then
         record FAIL "$name" "the probe never held its own pointer grab, as Wine does, so the case proves nothing"
-    elif ! why=$(held_input_verdict "$log" x11-input-probe 'x11-input-probe: motion 320 240' "${kinds[@]}"); then
+    elif ! why=$(held-input-verdict "$log" x11-input-probe 'x11-input-probe: motion 320 240' "${kinds[@]}"); then
         record FAIL "$name" "$why"
     else
         record PASS "$name" "a game reading input as Wine does (core and XInput2 raw events through Xlib, the pointer through XQueryPointer) and re-centring it with XWarpPointer, holding its own pointer grab and started with vkdaedalus-run$where, read nothing while the overlay was open, never moved the overlay's pointer, and read every kind again once it closed"
     fi
+}
+
+INPUT_LAYOUT=de
+INPUT_COMPOSITORS=(sway kwin_wayland)
+
+render_node_of() {
+    local listed
+    listed=$(env -u DISPLAY -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" VK_DRIVER_FILES="$1" "${DEVICE_SELECT[@]}" vulkaninfo 2>"$2") || return 0
+    awk '$1 == "renderMinor" { print "/dev/dri/renderD" $3; exit }' <<<"$listed"
+}
+
+render_nodes_held_by() {
+    local held
+    for held in "/proc/$1/fd"/*; do readlink "$held" 2>/dev/null || true; done | grep -E '^/dev/dri/renderD[0-9]+$' | sort -u || true
+}
+
+start_input_session() {
+    local compositor="$1" logs="$2" icd="$3" node pid on held="" tries=0
+    local -a private=(HOME="$logs/home" XDG_CONFIG_HOME="$logs/home/.config" XDG_CACHE_HOME="$logs/home/.cache" XDG_DATA_HOME="$logs/home/.local/share"
+        XDG_RUNTIME_DIR="$PRIVATE_RUNTIME")
+    local -a pin=()
+    session_problem=""
+    session_skip=""
+    mkdir -p "$logs/home"
+    node=$(render_node_of "$icd" "$logs/vulkaninfo.log")
+    case "$compositor" in
+        sway)
+            if [ -n "$node" ]; then pin=(WLR_RENDER_DRM_DEVICE="$node"); fi
+            printf 'xwayland disable\noutput HEADLESS-1 resolution 1296x784 position 0 0\ndefault_border none\n' >"$logs/sway.conf"
+            env -u DISPLAY -u WAYLAND_DISPLAY "${private[@]}" VK_DRIVER_FILES="$icd" "${DEVICE_SELECT[@]}" VK_LOADER_LAYERS_DISABLE='~implicit~' \
+                WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=vulkan "${pin[@]}" \
+                sway --verbose --config "$logs/sway.conf" >"$logs/compositor.log" 2>&1 &
+            ;;
+        kwin_wayland)
+            env -u DISPLAY -u WAYLAND_DISPLAY "${private[@]}" KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_XKB_DEFAULT_KEYMAP=1 XKB_DEFAULT_LAYOUT="$INPUT_LAYOUT" \
+                kwin_wayland --virtual --width 1296 --height 784 --socket "$PRIVATE_WAYLAND" --no-lockscreen --no-global-shortcuts >"$logs/compositor.log" 2>&1 &
+            status_when_stopped[$!]=15
+            ;;
+    esac
+    pid=$!
+    compositor_pids+=("$pid")
+    input_pids+=("$pid")
+    if ! wait_for_socket "$PRIVATE_RUNTIME/$PRIVATE_WAYLAND"; then
+        session_problem="$compositor did not come up: $(tail -3 "$logs/compositor.log" | paste -sd ' ' -)"
+        return 1
+    fi
+    case "$compositor" in
+        sway)
+            on=$(sed -n 's/.*Found matching Vulkan physical device: //p' "$logs/compositor.log" | sed -n 1p)
+            if [ "$on" != "$LANE_GPU_NAME" ]; then
+                session_problem="sway renders on ${on:-no GPU}, so the game would present across GPUs"
+                return 1
+            fi
+            ;;
+        kwin_wayland)
+            until [ -n "$held" ] || [ "$tries" -ge 50 ]; do
+                held=$(render_nodes_held_by "$pid")
+                tries=$((tries + 1))
+                sleep 0.1
+            done
+            if [ -z "$node" ]; then
+                session_skip="this GPU's driver names no render node, so the GPU KWin composites on cannot be told from it"
+                return 1
+            elif ! grep -qxF "$node" <<<"$held"; then
+                session_skip="KWin composites on ${held:-no render node}, not on this GPU's $node, and its virtual output takes no choice of GPU"
+                return 1
+            fi
+            ;;
+    esac
+    mkfifo "$PRIVATE_RUNTIME/inject"
+    env -i PATH="$PATH" XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" WAYLAND_DISPLAY="$PRIVATE_WAYLAND" wayland-inject "$INPUT_LAYOUT" 1296 784 \
+        <"$PRIVATE_RUNTIME/inject" >"$logs/inject.log" 2>&1 &
+    pid=$!
+    compositor_pids+=("$pid")
+    input_pids+=("$pid")
+    exec {INJECT}>"$PRIVATE_RUNTIME/inject"
+    if ! file_says "$logs/inject.log" '^wayland-inject: ready'; then
+        session_problem="wayland-inject could not send input to $compositor: $(tail -1 "$logs/inject.log")"
+        return 1
+    fi
+}
+
+stop_input_session() {
+    local i pid
+    local -a kept=()
+    if [ -n "$INJECT" ]; then exec {INJECT}>&-; fi
+    INJECT=""
+    for ((i = ${#input_pids[@]} - 1; i >= 0; i--)); do
+        stop_process "${input_pids[i]}"
+        if [ "$stopped_rc" -ne 0 ] && [ "$stopped_rc" -ne 143 ] && [ "$stopped_rc" -ne "${status_when_stopped[${input_pids[i]}]:-143}" ]; then
+            echo "a private compositor process (${input_pids[i]}) exited with $stopped_rc; its log is in $WORK" >&2
+            : >"$KEEP_FLAG"
+        fi
+    done
+    for pid in "${compositor_pids[@]}"; do
+        if [[ " ${input_pids[*]} " != *" $pid "* ]]; then kept+=("$pid"); fi
+    done
+    compositor_pids=("${kept[@]}")
+    input_pids=()
+}
+
+wayland_overlay_case() {
+    local icd="$1" dir="$2" name="$3: the overlay key opens the overlay over a Wayland game"
+    local log="$dir/overlay.log" control="$dir/overlay-control.log" home="$dir/overlay-home" why presser opened frames
+    run "$control" "$dir/overlay-control-home" "$icd" "$VALIDATION" 0 1 -- vkcube --c "$FRAMES" --wsi wayland
+    if ! why=$(exited_cleanly "$control"); then
+        record FAIL "$name: control without the layer" "$why"
+        return
+    fi
+    fresh_home "$home" cas
+    printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
+    background press_overlay_key "$log"
+    presser=$!
+    run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- vkcube --c "$FRAMES" --wsi wayland
+    opened=$(count 'overlay opened' "$log")
+    frames=$(count 'overlay recorded a frame' "$log")
+    if ! wait "$presser"; then
+        record FAIL "$name" "the overlay never opened: the game did not reach 30 presents, or the held key went unseen"
+    elif ! why=$(plain_verdict "$log" "$control"); then
+        record FAIL "$name" "$why"
+    elif [ "$opened" -ne 1 ] || [ "$frames" -lt 30 ]; then
+        record FAIL "$name" "opened $opened time(s), recorded $frames overlay frames after pressing $OVERLAY_KEY"
+    else
+        record PASS "$name" "$OVERLAY_KEY from a keyboard on the $INPUT_LAYOUT layout opened it once, $frames overlay frames under validation"
+    fi
+}
+
+drive_wayland_hook() {
+    local log="$1" map="$2" held="$3"
+    wait_for_line 'wayland-input-probe: keyboard entered' 1 "$log" || return 0
+    if [ -n "$held" ]; then wait_for_line 'wayland-input-probe: holds the pointer' 1 "$log" || return 0; fi
+    wait_for_line 'present cycle' 30 "$log" || return 0
+    send_pointer_to 600 300 || return 0
+    hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log" || return 0
+    sleep 0.5
+    send_pointer_by 5 5 || true
+    sleep 0.5
+    drive_input_at_the_open_overlay "$log" "$map"
+}
+
+wayland_hook_case() {
+    local icd="$1" dir="$2" held="$4" name="$3: the input hook holds a Wayland game's input" slug=hook how="moving its pointer freely"
+    local -a kinds=("key press" "button press" "motion" "relative motion")
+    if [ -n "$held" ]; then
+        name+=", its pointer locked" slug=hook-locked how="holding the pointer locked"
+        kinds=("key press" "button press" "relative motion")
+    fi
+    local log="$dir/$slug.log" control="$dir/$slug-control.log" home="$dir/$slug-home" map="$dir/$slug.map" driver why
+    run "$control" "$dir/$slug-control-home" "$icd" "$VALIDATION" 0 1 -- wayland-input-probe "$FRAMES" ${held:+"$held"}
+    if ! why=$(exited_cleanly "$control"); then
+        record FAIL "$name: control without the layer" "$why"
+        return
+    fi
+    fresh_home "$home" cas
+    printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
+    background drive_wayland_hook "$log" "$map" "$held"
+    driver=$!
+    run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" "$VKB_LAYER/bin/vkdaedalus-run" wayland-input-probe 900 ${held:+"$held"}
+    driver_finished "drive_wayland_hook"
+    if ! why=$(plain_verdict "$log" "$control"); then
+        record FAIL "$name" "$why"
+    elif [ -n "$held" ] && [ "$(count '^wayland-input-probe: holds the pointer$' "$log")" -lt 1 ]; then
+        record FAIL "$name" "the compositor never locked the probe's pointer, so the case proves nothing"
+    elif ! why=$(held-input-verdict "$log" wayland-input-probe "" "${kinds[@]}"); then
+        record FAIL "$name" "$why"
+    else
+        record PASS "$name" "a Wayland game $how and started with vkdaedalus-run read no ${kinds[*]} while the overlay was open, the overlay's pointer moved by what the mouse moved, and the game read each again after it closed"
+    fi
+}
+
+drive_wayland_layout() {
+    local log="$1" map="$2" at
+    wait_for_line 'wayland-input-probe: keyboard entered' 1 "$log" || return 0
+    wait_for_line 'present cycle' 30 "$log" || return 0
+    send_pointer_to 600 300 || return 0
+    hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log" || return 0
+    send_pointer_to 640 360 || return 0
+    ui_frame_shows "$map" "$log" "\$4 > 0 && \$5 > 0" "$FRAME_WAIT_TRIES" || return 0
+    sleep 0.3
+    at=$(awk 'NR == 1 { print $4, $5; exit }' "$map")
+    INPUT_OFFSET=($((640 - ${at% *})) $((360 - ${at#* })))
+    echo "${INPUT_OFFSET[*]}" >"$log.offset"
+    ui_click "$map" "##profile" 1 "$log" || return 0
+    ui_click "$map" "New...##newprofile" 1 "$log" || return 0
+    ui_wait "$map" "##newprofname" "" "" "$log" || return 0
+    ui_click "$map" "##newprofname" 1 "$log" || return 0
+    ui_type yz || return 0
+    ui_click "$map" "Create" 1 "$log" || return 0
+    wait_for_line 'switching to config: ' 1 "$log" || return 0
+}
+
+wayland_layout_case() {
+    local icd="$1" dir="$2" name="$3: text typed in the overlay follows the keyboard's layout"
+    local log="$dir/layout.log" control="$dir/hook-control.log" home="$dir/layout-home" map="$dir/layout.map" driver why made pointer_note=""
+    if [ ! -f "$control.rc" ] || ! exited_cleanly "$control" >/dev/null; then
+        record FAIL "$name" "the probe did not run without the layer either, so nothing was typed"
+        return
+    fi
+    fresh_home "$home" cas
+    printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
+    background drive_wayland_layout "$log" "$map"
+    driver=$!
+    run "$log" "$home" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" "$VKB_LAYER/bin/vkdaedalus-run" wayland-input-probe 1500
+    driver_finished "drive_wayland_layout"
+    made=$(sed -n 's|.*switching to config: .*/profiles/\(.*\)\.conf.*|\1|p' "$log" | sed -n 1p)
+    if ! why=$(plain_verdict "$log" "$control"); then
+        record FAIL "$name" "$why"
+    elif [ "$made" != yz ]; then
+        if [ -s "$log.pointer" ]; then pointer_note="; $(tail -1 "$log.pointer")"; fi
+        record FAIL "$name" "the keys that type y and z on the $INPUT_LAYOUT layout, clicked into the new profile's name, made ${made:-no profile}$pointer_note"
+    else
+        record PASS "$name" "the keys that type y and z on the $INPUT_LAYOUT layout, where they sit swapped against us, named the new profile yz; the pointer clicked the menu, the field and Create at the offset $(cat "$log.offset") the compositor placed the window at"
+    fi
+}
+
+lane_wayland_input() {
+    local icd="$1" dir="$2" compositor name logs
+    local PRIVATE_RUNTIME PRIVATE_WAYLAND=wayland-1 PRIVATE_DISPLAY="" INPUT_VIA=wayland INJECT=""
+    local -a INPUT_OFFSET=(0 0) input_pids=()
+    local -A status_when_stopped=()
+    for compositor in "${INPUT_COMPOSITORS[@]}"; do
+        name=${compositor%_wayland}
+        logs="$dir/input-$name"
+        if ! command -v "$compositor" >/dev/null; then
+            record SKIP "$name: a Wayland game's input" "$compositor is not installed here"
+            continue
+        elif ! command -v wayland-inject >/dev/null; then
+            record SKIP "$name: a Wayland game's input" "the Wayland input helpers were not built here"
+            continue
+        elif [ ! -x "$VKB_LAYER/bin/vkdaedalus-run" ]; then
+            record SKIP "$name: a Wayland game's input" "this build has no vkdaedalus-run (a plain meson build installs none)"
+            continue
+        fi
+        PRIVATE_RUNTIME="$dir/$name-rt"
+        mkdir -p "$logs"
+        mkdir -m 700 "$PRIVATE_RUNTIME"
+        if start_input_session "$compositor" "$logs" "$icd"; then
+            wayland_overlay_case "$icd" "$logs" "$name"
+            wayland_hook_case "$icd" "$logs" "$name" ""
+            wayland_hook_case "$icd" "$logs" "$name" lock
+            wayland_layout_case "$icd" "$logs" "$name"
+        elif [ -n "$session_skip" ]; then
+            record SKIP "$name: a Wayland game's input" "$session_skip"
+        else
+            record FAIL "$name: the session starts on this GPU" "$session_problem"
+        fi
+        stop_input_session
+    done
 }
 
 wine_quiet=(WINEDEBUG=-all "WINEDLLOVERRIDES=mscoree,mshtml=")
@@ -5416,7 +5680,7 @@ wine_hook_case() {
         record FAIL "$name" "$why"
     elif ! file_says "$log" "$ready"; then
         record FAIL "$name" "the probe never logged '${ready#wine-input-probe: }', so the case proves nothing"
-    elif ! why=$(held_input_verdict "$log" wine-input-probe "$own_warp" "${kinds[@]}"); then
+    elif ! why=$(held-input-verdict "$log" wine-input-probe "$own_warp" "${kinds[@]}"); then
         record FAIL "$name" "$why"
     elif [ "$mode" = lock ] && ! why=$(clip_held_again "$log"); then
         record FAIL "$name" "$why"
@@ -7504,6 +7768,7 @@ test_device() {
     echo "=== $device, $driver ($icd${DEVICE_SELECT[*]:+, ${DEVICE_SELECT[*]}})$tag ==="
     pinned=$(device_records "$(env -u DISPLAY -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" VK_DRIVER_FILES="$icd" "${DEVICE_SELECT[@]}" vulkaninfo --summary 2>&1)")
     LANE_GPU_ID=$(awk -F'|' 'NF { print $2 ":" $3; exit }' <<<"$pinned")
+    LANE_GPU_NAME=$device
     if ! awk -F'|' -v d="$device" 'NF { n++; if ($5 != d) other = 1 } END { exit (n >= 1 && !other) ? 0 : 1 }' <<<"$pinned"; then
         record FAIL "Vulkan sees only this GPU" "with ${DEVICE_SELECT[*]:-no pin} the driver lists: $(cut -d'|' -f5 <<<"$pinned" | paste -sd ',' -)"
         finish_device "$dir" "$phase"
