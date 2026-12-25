@@ -12,6 +12,8 @@
   the user to name the layout was declined.
 - A ReShade pass that draws to several render targets uses the first target's blend state and write
   mask for all of them.
+- The pixel shader of a ReShade pass drawn to the screen reads 0 as its own depth, where ReShade gives
+  it what the vertex shader wrote, unless the pass blends, masks, clears first or writes its own depth.
 - A game on Wayland needs `vkdaedalus-run` for the overlay to hold its input.
 - An X11 game started without `vkdaedalus-run` that holds the pointer, as a Proton game does while it
   captures the mouse, refuses the overlay's grab. It keeps getting the input while the overlay is open,

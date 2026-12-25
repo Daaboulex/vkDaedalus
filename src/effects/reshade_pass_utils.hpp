@@ -1,6 +1,7 @@
 #ifndef RESHADE_PASS_UTILS_HPP_INCLUDED
 #define RESHADE_PASS_UTILS_HPP_INCLUDED
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -27,20 +28,78 @@ namespace vkBasalt
         return count;
     }
 
-    inline std::optional<std::array<uint32_t, 3>> spirvLocalSize(const std::vector<uint32_t>& words)
+    inline std::optional<std::vector<uint32_t>> spirvExecutionMode(const std::vector<uint32_t>& words, uint32_t mode)
     {
         constexpr uint32_t opExecutionMode = 16;
-        constexpr uint32_t executionModeLocalSize = 17;
         for (std::size_t at = 5; at < words.size();)
         {
             const uint32_t length = words[at] >> 16;
             if (length == 0 || at + length > words.size())
                 return std::nullopt;
-            if ((words[at] & 0xffffu) == opExecutionMode && length == 6 && words[at + 2] == executionModeLocalSize)
-                return std::array<uint32_t, 3>{words[at + 3], words[at + 4], words[at + 5]};
+            if ((words[at] & 0xffffu) == opExecutionMode && length >= 3 && words[at + 2] == mode)
+                return std::vector<uint32_t>(words.begin() + at + 3, words.begin() + at + length);
             at += length;
         }
         return std::nullopt;
+    }
+
+    inline std::optional<std::array<uint32_t, 3>> spirvLocalSize(const std::vector<uint32_t>& words)
+    {
+        constexpr uint32_t executionModeLocalSize = 17;
+        const auto         size                   = spirvExecutionMode(words, executionModeLocalSize);
+        if (!size || size->size() != 3)
+            return std::nullopt;
+        return std::array<uint32_t, 3>{(*size)[0], (*size)[1], (*size)[2]};
+    }
+
+    inline bool spirvWritesDepth(const std::vector<uint32_t>& words)
+    {
+        constexpr uint32_t executionModeDepthReplacing = 12;
+        return spirvExecutionMode(words, executionModeDepthReplacing).has_value();
+    }
+
+    inline bool spirvWritesColor(const std::vector<uint32_t>& words)
+    {
+        constexpr uint32_t    opVariable         = 59;
+        constexpr uint32_t    opDecorate         = 71;
+        constexpr uint32_t    decorationLocation = 30;
+        constexpr uint32_t    storageClassOutput = 3;
+        std::vector<uint32_t> atLocationZero;
+        for (std::size_t at = 5; at < words.size();)
+        {
+            const uint32_t length = words[at] >> 16;
+            const uint32_t op     = words[at] & 0xffffu;
+            if (length == 0 || at + length > words.size())
+                return false;
+            if (op == opDecorate && length == 4 && words[at + 2] == decorationLocation && words[at + 3] == 0)
+                atLocationZero.push_back(words[at + 1]);
+            if (op == opVariable && length >= 4 && words[at + 3] == storageClassOutput
+                && std::find(atLocationZero.begin(), atLocationZero.end(), words[at + 2]) != atLocationZero.end())
+                return true;
+            at += length;
+        }
+        return false;
+    }
+
+    inline bool depthMarksWhatItDraws(const std::vector<uint32_t>& pixelShader)
+    {
+        return spirvWritesColor(pixelShader) && !spirvWritesDepth(pixelShader);
+    }
+
+    enum class PictureUnderPass
+    {
+        notNeeded,
+        drawnFirst,
+        drawnWhereThePassLeftIt
+    };
+
+    // why: ReShade draws a screen pass onto the picture itself, here the pass draws to another image
+    inline PictureUnderPass pictureUnder(const reshadefx::effect::pass& pass, bool markedByDepth)
+    {
+        if (!writesReshadeBackBuffer(pass) || pass.clear_render_targets)
+            return PictureUnderPass::notNeeded;
+        const bool keepsPartOfEachPixel = pass.blend_enable[0] || (pass.render_target_write_mask[0] & 0xF) != 0xF;
+        return markedByDepth && !keepsPartOfEachPixel ? PictureUnderPass::drawnWhereThePassLeftIt : PictureUnderPass::drawnFirst;
     }
 }
 

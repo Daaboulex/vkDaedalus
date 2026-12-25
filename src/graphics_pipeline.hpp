@@ -24,7 +24,8 @@ namespace vkBasalt
                                       VkExtent2D            extent,
                                       VkRenderPass          renderPass,
                                       VkPipelineLayout      pipelineLayout,
-                                      bool                  flip = false);
+                                      bool                  flip = false,
+                                      const VkPipelineDepthStencilStateCreateInfo* depthStencilState = nullptr);
 
 }
 

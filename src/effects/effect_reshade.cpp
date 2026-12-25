@@ -22,6 +22,7 @@
 #include "graphics_pipeline.hpp"
 #include "framebuffer.hpp"
 #include "shader.hpp"
+#include "shader_sources.hpp"
 #include "sampler.hpp"
 #include "image.hpp"
 #include "lut_cube.hpp"
@@ -596,15 +597,16 @@ namespace vkBasalt
 
         imageSamplerDescriptorSetLayout = createImageSamplerDescriptorSetLayout(pLogicalDevice, module.samplers.size());
         uniformDescriptorSetLayout      = createUniformBufferDescriptorSetLayout(pLogicalDevice);
-        if (!module.storages.empty())
-        {
-            storageImageDescriptorSetLayout = createStorageImageDescriptorSetLayout(pLogicalDevice, module.storages.size());
-        }
+        storageImageDescriptorSetLayout = createStorageImageDescriptorSetLayout(pLogicalDevice, module.storages.size());
+        pictureDescriptorSetLayout      = createImageSamplerDescriptorSetLayout(pLogicalDevice, 1);
         Logger::debug("created descriptorSetLayouts");
+
+        backBufferWriteCount = static_cast<int>(countReshadeBackBufferWrites(module.techniques[techniqueIndex]));
+        Logger::debug("output writes: " + std::to_string(backBufferWriteCount));
 
         VkDescriptorPoolSize imagePoolSize;
         imagePoolSize.type            = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        imagePoolSize.descriptorCount = inputImages.size() * module.samplers.size() * 3;
+        imagePoolSize.descriptorCount = inputImages.size() * (module.samplers.size() * 3 + backBufferWriteCount);
 
         VkDescriptorPoolSize bufferPoolSize;
         bufferPoolSize.type            = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -629,13 +631,9 @@ namespace vkBasalt
                 pLogicalDevice, descriptorPool, storageImageDescriptorSetLayout, storageImageViewVector);
         }
 
-        std::vector<VkDescriptorSetLayout> descriptorSetLayouts = {uniformDescriptorSetLayout, imageSamplerDescriptorSetLayout};
-        if (storageImageDescriptorSetLayout != VK_NULL_HANDLE)
-        {
-            descriptorSetLayouts.push_back(storageImageDescriptorSetLayout);
-        }
-
-        pipelineLayout = createGraphicsPipelineLayout(pLogicalDevice, descriptorSetLayouts);
+        pipelineLayout = createGraphicsPipelineLayout(
+            pLogicalDevice,
+            {uniformDescriptorSetLayout, imageSamplerDescriptorSetLayout, storageImageDescriptorSetLayout, pictureDescriptorSetLayout});
 
         Logger::debug("created Pipeline layout");
 
@@ -650,9 +648,12 @@ namespace vkBasalt
         inputDescriptorSets =
             allocateAndWriteImageSamplerDescriptorSets(pLogicalDevice, descriptorPool, imageSamplerDescriptorSetLayout, samplers, imageViewVector);
 
-        backBufferWriteCount = static_cast<int>(countReshadeBackBufferWrites(module.techniques[techniqueIndex]));
-        Logger::debug("output writes: " + std::to_string(backBufferWriteCount));
-
+        if (backBufferWriteCount > 0)
+        {
+            pictureSampler = createSampler(pLogicalDevice);
+            createShaderModule(pLogicalDevice, full_screen_triangle_vert, &pictureVertexModule);
+            createShaderModule(pLogicalDevice, picture_frag, &pictureFragmentModule);
+        }
         if (backBufferWriteCount > 1)
         {
             textureMemory.push_back(VK_NULL_HANDLE);
@@ -806,8 +807,12 @@ namespace vkBasalt
                                   .pData         = specData.data()};
         }
 
+        const std::vector<VkImageView>* pictureViewsSRGB  = &inputImageViewsSRGB;
+        const std::vector<VkImageView>* pictureViewsUNORM = &inputImageViewsUNORM;
+
         for (bool outputToBackBuffer = backBufferWriteCount % 2 == 0; auto& pass : module.techniques[techniqueIndex].passes)
         {
+            PictureDraw& pictureDraw = pictureDraws.emplace_back();
             if (!pass.cs_entry_point.empty())
             {
                 if (const std::string problem = dispatchLimitProblem(
@@ -849,6 +854,8 @@ namespace vkBasalt
                 continue;
             }
 
+            pictureDraw.when = pictureUnder(pass, pixelShadersMarkedByDepth.contains(pass.ps_entry_point));
+
             std::vector<VkAttachmentReference>               attachmentReferences;
             std::vector<VkAttachmentDescription>             attachmentDescriptions;
             std::vector<VkPipelineColorBlendAttachmentState> attachmentBlendStates;
@@ -864,9 +871,7 @@ namespace vkBasalt
                 attachmentDescription.flags   = 0;
                 attachmentDescription.format  = pass.srgb_write_enable ? textureFormatsSRGB[target] : textureFormatsUNORM[target];
                 attachmentDescription.samples = VK_SAMPLE_COUNT_1_BIT;
-                attachmentDescription.loadOp  = pass.clear_render_targets ? VK_ATTACHMENT_LOAD_OP_CLEAR
-                                                : pass.blend_enable[0]       ? VK_ATTACHMENT_LOAD_OP_LOAD
-                                                                          : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+                attachmentDescription.loadOp  = pass.clear_render_targets ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
 
                 attachmentDescription.storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
                 attachmentDescription.stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
@@ -877,10 +882,8 @@ namespace vkBasalt
                 if (target == "" && i == 0)
                 {
                     attachmentDescription.format        = pass.srgb_write_enable ? inputOutputFormatSRGB : inputOutputFormatUNORM;
-                    attachmentDescription.loadOp        = VK_ATTACHMENT_LOAD_OP_LOAD;
-                    attachmentDescription.storeOp       = VK_ATTACHMENT_STORE_OP_STORE;
-                    attachmentDescription.initialLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-                    attachmentDescription.finalLayout   = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                    if (pictureDraw.when != PictureUnderPass::notNeeded)
+                        attachmentDescription.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
                 }
                 else if (target == "")
                 {
@@ -928,8 +931,9 @@ namespace vkBasalt
             viewport.y        = 0.0f;
             viewport.width    = static_cast<float>(scissor.extent.width);
             viewport.height   = static_cast<float>(scissor.extent.height);
-            viewport.minDepth = 0.0f;
-            viewport.maxDepth = 1.0f;
+            const bool marksWhatItDraws = pictureDraw.when == PictureUnderPass::drawnWhereThePassLeftIt;
+            viewport.minDepth           = 0.0f;
+            viewport.maxDepth           = marksWhatItDraws ? 0.0f : 1.0f;
 
             uint32_t depthAttachmentCount = 0;
 
@@ -949,7 +953,8 @@ namespace vkBasalt
                 attachmentDescription.flags          = 0;
                 attachmentDescription.format         = stencilFormat;
                 attachmentDescription.samples        = VK_SAMPLE_COUNT_1_BIT;
-                attachmentDescription.loadOp         = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+                attachmentDescription.loadOp =
+                    pictureDraw.when == PictureUnderPass::notNeeded ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_CLEAR;
                 attachmentDescription.storeOp        = VK_ATTACHMENT_STORE_OP_DONT_CARE;
                 attachmentDescription.stencilLoadOp  = firstTimeStencilAccess ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
                 attachmentDescription.stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -977,10 +982,12 @@ namespace vkBasalt
             VkSubpassDependency subpassDependencies[2];
             subpassDependencies[0].srcSubpass      = VK_SUBPASS_EXTERNAL;
             subpassDependencies[0].dstSubpass      = 0;
-            subpassDependencies[0].srcStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-            subpassDependencies[0].dstStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-            subpassDependencies[0].srcAccessMask   = 0;
-            subpassDependencies[0].dstAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+            subpassDependencies[0].srcStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+            subpassDependencies[0].dstStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT
+                                                  | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+            subpassDependencies[0].srcAccessMask   = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+            subpassDependencies[0].dstAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+                                                   | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
             subpassDependencies[0].dependencyFlags = 0;
 
             subpassDependencies[1].srcSubpass      = 0;
@@ -1016,6 +1023,8 @@ namespace vkBasalt
             renderPassBeginInfo.renderArea      = scissor;
             renderPassBeginInfo.clearValueCount = attachmentDescriptions.size();
             renderPassClearValues.emplace_back(attachmentDescriptions.size());
+            if (depthAttachmentCount)
+                renderPassClearValues.back().back().depthStencil = {1.0f, 0};
             renderPassBeginInfo.pClearValues    = renderPassClearValues.back().data();
 
             renderPassBeginInfos.push_back(renderPassBeginInfo);
@@ -1030,8 +1039,20 @@ namespace vkBasalt
                     renderPass,
                     imageExtent,
                     {outputToBackBuffer ? backBufferImageViews : outputImageViews, std::vector<VkImageView>(inputImages.size(), stencilImageView)}));
-                outputToBackBuffer = !outputToBackBuffer;
                 switchSamplers.push_back(true);
+
+                if (pictureDraw.when != PictureUnderPass::notNeeded)
+                {
+                    VkPipeline& picturePipeline = pass.srgb_write_enable ? picturePipelineSRGB : picturePipelineUNORM;
+                    if (picturePipeline == VK_NULL_HANDLE)
+                        picturePipeline = createPicturePipeline(renderPass);
+                    pictureDraw.pipeline = picturePipeline;
+                    pictureDraw.picture  = allocateAndWriteImageSamplerDescriptorSets(pLogicalDevice, descriptorPool, pictureDescriptorSetLayout,
+                        {pictureSampler}, {pass.srgb_write_enable ? *pictureViewsSRGB : *pictureViewsUNORM});
+                }
+                pictureViewsSRGB   = outputToBackBuffer ? &backBufferImageViewsSRGB : &outputImageViewsSRGB;
+                pictureViewsUNORM  = outputToBackBuffer ? &backBufferImageViewsUNORM : &outputImageViewsUNORM;
+                outputToBackBuffer = !outputToBackBuffer;
             }
             else
             {
@@ -1148,8 +1169,8 @@ namespace vkBasalt
 
             depthStencilStateCreateInfo.sType                 = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
             depthStencilStateCreateInfo.pNext                 = nullptr;
-            depthStencilStateCreateInfo.depthTestEnable       = VK_FALSE;
-            depthStencilStateCreateInfo.depthWriteEnable      = VK_FALSE;
+            depthStencilStateCreateInfo.depthTestEnable       = marksWhatItDraws;
+            depthStencilStateCreateInfo.depthWriteEnable      = marksWhatItDraws;
             depthStencilStateCreateInfo.depthCompareOp        = VK_COMPARE_OP_ALWAYS;
             depthStencilStateCreateInfo.depthBoundsTestEnable = VK_FALSE;
             depthStencilStateCreateInfo.stencilTestEnable     = pass.stencil_enable;
@@ -1195,6 +1216,18 @@ namespace vkBasalt
             Logger::debug("fragment entry: " + pass.ps_entry_point);
         }
         Logger::debug("finished creating Reshade effect");
+    }
+
+    VkPipeline ReshadeEffect::createPicturePipeline(VkRenderPass renderPass)
+    {
+        VkPipelineDepthStencilStateCreateInfo whereNothingWasDrawn = {};
+        whereNothingWasDrawn.sType                                 = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+        whereNothingWasDrawn.depthTestEnable                       = VK_TRUE;
+        whereNothingWasDrawn.depthWriteEnable                      = VK_FALSE;
+        whereNothingWasDrawn.depthCompareOp                        = VK_COMPARE_OP_LESS;
+        whereNothingWasDrawn.maxDepthBounds                        = 1.0f;
+        return createGraphicsPipeline(pLogicalDevice, pictureVertexModule, nullptr, "main", pictureFragmentModule, nullptr, "main", imageExtent,
+                                      renderPass, pipelineLayout, false, &whereNothingWasDrawn);
     }
 
     void ReshadeEffect::updateEffect(uint32_t imageIndex, const ReshadeFrame& frame)
@@ -1434,9 +1467,22 @@ namespace vkBasalt
 
             pLogicalDevice->vkd.CmdBeginRenderPass(commandBuffer, &renderPassBeginInfos[i], VK_SUBPASS_CONTENTS_INLINE);
 
+            const PictureDraw& pictureDraw = pictureDraws[i];
+            const auto         drawPicture = [&] {
+                pLogicalDevice->vkd.CmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pictureDraw.pipeline);
+                bindSetIfAllocated(VK_PIPELINE_BIND_POINT_GRAPHICS, 3, pictureDraw.picture);
+                pLogicalDevice->vkd.CmdDraw(commandBuffer, 3, 1, 0, 0);
+            };
+
+            if (pictureDraw.when == PictureUnderPass::drawnFirst)
+                drawPicture();
+
             pLogicalDevice->vkd.CmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipelines[i]);
 
             pLogicalDevice->vkd.CmdDraw(commandBuffer, module.techniques[techniqueIndex].passes[i].num_vertices, 1, 0, 0);
+
+            if (pictureDraw.when == PictureUnderPass::drawnWhereThePassLeftIt)
+                drawPicture();
 
             pLogicalDevice->vkd.CmdEndRenderPass(commandBuffer);
 
@@ -1552,6 +1598,11 @@ namespace vkBasalt
         {
             pLogicalDevice->vkd.DestroyPipeline(pLogicalDevice->device, pipeline, nullptr);
         }
+        for (VkPipeline pipeline : {picturePipelineSRGB, picturePipelineUNORM})
+        {
+            if (pipeline != VK_NULL_HANDLE)
+                pLogicalDevice->vkd.DestroyPipeline(pLogicalDevice->device, pipeline, nullptr);
+        }
 
         for (size_t i = 0; i < stagingBuffers.size(); i++)
         {
@@ -1587,8 +1638,16 @@ namespace vkBasalt
         if (uniformDescriptorSetLayout != VK_NULL_HANDLE)
             pLogicalDevice->vkd.DestroyDescriptorSetLayout(pLogicalDevice->device, uniformDescriptorSetLayout, nullptr);
 
+        if (pictureDescriptorSetLayout != VK_NULL_HANDLE)
+            pLogicalDevice->vkd.DestroyDescriptorSetLayout(pLogicalDevice->device, pictureDescriptorSetLayout, nullptr);
+
         for (const auto& [entryPointName, created] : shaderModules)
             pLogicalDevice->vkd.DestroyShaderModule(pLogicalDevice->device, created, nullptr);
+        for (VkShaderModule created : {pictureVertexModule, pictureFragmentModule})
+        {
+            if (created != VK_NULL_HANDLE)
+                pLogicalDevice->vkd.DestroyShaderModule(pLogicalDevice->device, created, nullptr);
+        }
 
         if (descriptorPool != VK_NULL_HANDLE)
             pLogicalDevice->vkd.DestroyDescriptorPool(pLogicalDevice->device, descriptorPool, nullptr);
@@ -1647,6 +1706,8 @@ namespace vkBasalt
             if (sampler != VK_NULL_HANDLE)
                 pLogicalDevice->vkd.DestroySampler(pLogicalDevice->device, sampler, nullptr);
         }
+        if (pictureSampler != VK_NULL_HANDLE)
+            pLogicalDevice->vkd.DestroySampler(pLogicalDevice->device, pictureSampler, nullptr);
 
         for (auto& memory : textureMemory)
         {
@@ -1723,6 +1784,8 @@ namespace vkBasalt
 
         for (const auto& [entryPointName, words] : compiled->entryPointSpirv)
         {
+            if (depthMarksWhatItDraws(words))
+                pixelShadersMarkedByDepth.insert(entryPointName);
             if (const auto localSize = spirvLocalSize(words))
             {
                 if (const std::string problem = threadGroupLimitProblem(pLogicalDevice->limits, *localSize); !problem.empty())

@@ -28,12 +28,12 @@ static int next_number(FILE* file, long* out)
 
 int main(int argc, char** argv)
 {
-    if (argc != 3)
+    if (argc != 3 && argc != 5)
     {
-        fprintf(stderr, "usage: pixel-probe <frame.ppm> <square side>\n");
+        fprintf(stderr, "usage: pixel-probe <frame.ppm> <square side> [<percent across> <percent down>]\n");
         return 2;
     }
-    const long side = atol(argv[2]);
+    const long side = atol(argv[2]), across = argc == 5 ? atol(argv[3]) : 50, down = argc == 5 ? atol(argv[4]) : 50;
     FILE*      file = fopen(argv[1], "rb");
     if (!file)
     {
@@ -49,6 +49,13 @@ int main(int argc, char** argv)
         fclose(file);
         return 1;
     }
+    const long left = width * across / 100 - side / 2, top = height * down / 100 - side / 2;
+    if (left < 0 || top < 0 || left + side > width || top + side > height)
+    {
+        fprintf(stderr, "pixel-probe: a square of %ld pixels at %ld%% across and %ld%% down leaves the %ldx%ld frame\n", side, across, down, width, height);
+        fclose(file);
+        return 1;
+    }
     const long     pixels = width * height;
     unsigned char* rgb    = malloc((size_t) pixels * 3);
     if (!rgb || fread(rgb, 3, (size_t) pixels, file) != (size_t) pixels)
@@ -61,7 +68,6 @@ int main(int argc, char** argv)
     fclose(file);
 
     unsigned long long sum[3] = {0, 0, 0}, squares[3] = {0, 0, 0};
-    const long         left = (width - side) / 2, top = (height - side) / 2;
     for (long y = top; y < top + side; y++)
         for (long x = left; x < left + side; x++)
             for (int c = 0; c < 3; c++)

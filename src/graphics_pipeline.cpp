@@ -29,7 +29,8 @@ namespace vkBasalt
                                       VkExtent2D            extent,
                                       VkRenderPass          renderPass,
                                       VkPipelineLayout      pipelineLayout,
-                                      bool                  flip)
+                                      bool                  flip,
+                                      const VkPipelineDepthStencilStateCreateInfo* depthStencilState)
     {
         VkResult result;
 
@@ -161,7 +162,7 @@ namespace vkBasalt
         pipelineCreateInfo.pViewportState      = &viewportStateCreateInfo;
         pipelineCreateInfo.pRasterizationState = &rasterizationCreateInfo;
         pipelineCreateInfo.pMultisampleState   = &multisampleCreateInfo;
-        pipelineCreateInfo.pDepthStencilState  = nullptr;
+        pipelineCreateInfo.pDepthStencilState  = depthStencilState;
         pipelineCreateInfo.pColorBlendState    = &colorBlendCreateInfo;
         pipelineCreateInfo.pDynamicState       = &dynamicStateCreateInfo;
         pipelineCreateInfo.layout              = pipelineLayout;

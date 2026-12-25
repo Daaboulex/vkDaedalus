@@ -20,6 +20,17 @@ check's message or a test already says is not repeated here.
 - The level rises only after every FX-relevant release note up to it is checked against the layer,
   item by item.
 
+## ReShade passes
+
+- ReShade draws a screen pass onto the picture itself. The layer draws it onto another image while the
+  pass reads the picture, so what the pass leaves alone is filled in from the picture: the pass marks
+  every pixel it draws in the depth buffer, and one more triangle fills the rest. A pass that blends,
+  masks, writes its own depth or writes no colour gets the picture first.
+- Whether a pass covers the screen is not read from its shaders: some effects move their triangle off
+  the screen by a setting.
+- A copy of the picture before every pass would show the same and move a whole frame of memory each
+  time.
+
 ## Shader cache
 
 - The cache key starts with a hash of the binary the cache code runs from. Any rebuild compiles once

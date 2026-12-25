@@ -1,0 +1,170 @@
+uniform int FrameCount < source = "framecount"; >;
+
+texture2D KeptTex { Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGBA8; };
+sampler2D Kept { Texture = KeptTex; };
+
+void WholeScreenVS(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD)
+{
+    uv.x = (id == 2) ? 2.0 : 0.0;
+    uv.y = (id == 1) ? 2.0 : 0.0;
+    pos = float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+}
+
+void LeftHalfStripVS(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD)
+{
+    uv = float2(id % 2, id / 2);
+    pos = float4(uv * float2(1.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+}
+
+void OffTheScreenVS(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD)
+{
+    uv = 0.0;
+    pos = float4(-10000.0, -10000.0, 0.0, 1.0);
+}
+
+void DiscardRightHalf(float4 pos)
+{
+    if (pos.x >= BUFFER_WIDTH * 0.5)
+        discard;
+}
+
+float4 RedPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return float4(1.0, 0.0, 0.0, 1.0);
+}
+
+float4 RedLeftHalfPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    DiscardRightHalf(pos);
+    return float4(1.0, 0.0, 0.0, 1.0);
+}
+
+void RedLeftHalfWithDepthPS(float4 pos : SV_Position, float2 uv : TEXCOORD, out float4 color : SV_Target, out float depth : SV_Depth)
+{
+    DiscardRightHalf(pos);
+    color = float4(1.0, 0.0, 0.0, 1.0);
+    depth = 0.0;
+}
+
+void NoColorPS(float4 pos : SV_Position, float2 uv : TEXCOORD)
+{
+}
+
+float4 EachQuarterPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    if (uv.x >= 0.5 && uv.y >= 0.5)
+        discard;
+    return uv.y >= 0.5 ? float4(0.0, 0.0, 1.0, 1.0) : uv.x >= 0.5 ? float4(0.0, 1.0, 0.0, 1.0) : float4(1.0, 0.0, 0.0, 1.0);
+}
+
+float4 QuarterRedPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return float4(0.25, 0.0, 0.0, 0.0);
+}
+
+float4 QuarterRedLeftHalfPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    DiscardRightHalf(pos);
+    return float4(0.25, 0.0, 0.0, 1.0);
+}
+
+float4 QuarterRedRightHalfPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    if (pos.x < BUFFER_WIDTH * 0.5)
+        discard;
+    return float4(0.25, 0.0, 0.0, 1.0);
+}
+
+float4 QuarterGreenPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return float4(0.0, 0.25, 0.0, 0.0);
+}
+
+float4 WhitePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return 1.0;
+}
+
+float4 GreenAtTheStartPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    if (FrameCount > 30)
+        discard;
+    return float4(0.0, 1.0, 0.0, 1.0);
+}
+
+float4 ShowKeptPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+    return tex2D(Kept, uv);
+}
+
+technique LeavesHalf
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = RedLeftHalfPS; }
+}
+
+technique DrawsNowhere
+{
+    pass { VertexShader = OffTheScreenVS; PixelShader = RedPS; }
+}
+
+technique AddsThenMasks
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = QuarterRedPS; BlendEnable = true; SrcBlend = ONE; DestBlend = ONE; }
+    pass { VertexShader = WholeScreenVS; PixelShader = WhitePS; RenderTargetWriteMask = 2; }
+}
+
+technique ThreeScreenPasses
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = RedLeftHalfPS; }
+    pass { VertexShader = WholeScreenVS; PixelShader = QuarterGreenPS; BlendEnable = true; SrcBlend = ONE; DestBlend = ONE; }
+    pass { VertexShader = OffTheScreenVS; PixelShader = RedPS; }
+}
+
+technique ClearsFirst
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = RedLeftHalfPS; ClearRenderTargets = true; }
+}
+
+technique DrawsWhereMarked
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = RedLeftHalfPS; RenderTargetWriteMask = 0; StencilEnable = true; StencilPass = REPLACE; StencilRef = 1; }
+    pass { VertexShader = WholeScreenVS; PixelShader = RedPS; StencilEnable = true; StencilFunc = EQUAL; StencilRef = 1; }
+}
+
+technique LeavesHalfInSrgb
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = QuarterRedLeftHalfPS; SRGBWriteEnable = true; }
+}
+
+technique MixesSrgbAndLinear
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = RedLeftHalfPS; }
+    pass { VertexShader = WholeScreenVS; PixelShader = QuarterRedRightHalfPS; SRGBWriteEnable = true; }
+}
+
+technique DrawsAStrip
+{
+    pass { VertexShader = LeftHalfStripVS; PixelShader = RedPS; PrimitiveTopology = TRIANGLESTRIP; VertexCount = 4; }
+}
+
+technique DrawsNoColor
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = NoColorPS; }
+}
+
+technique KeepsEachQuarter
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = EachQuarterPS; }
+    pass { VertexShader = OffTheScreenVS; PixelShader = RedPS; }
+}
+
+technique WritesDepth
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = RedLeftHalfWithDepthPS; }
+}
+
+technique KeepsTexture
+{
+    pass { VertexShader = WholeScreenVS; PixelShader = GreenAtTheStartPS; RenderTarget = KeptTex; }
+    pass { VertexShader = WholeScreenVS; PixelShader = ShowKeptPS; }
+}

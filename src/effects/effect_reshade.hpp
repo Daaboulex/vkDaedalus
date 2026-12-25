@@ -17,6 +17,7 @@
 #include "config.hpp"
 #include "effect_config.hpp"
 #include "effect_registry.hpp"
+#include "reshade_pass_utils.hpp"
 #include "reshade_uniforms.hpp"
 
 #include "logical_device.hpp"
@@ -147,6 +148,7 @@ namespace vkBasalt
         std::vector<std::vector<VkImageView>> storageImageViewVector;
         std::vector<std::string>              storageTextureNames;
         std::map<std::string, VkShaderModule>  shaderModules;
+        std::set<std::string>                  pixelShadersMarkedByDepth;
         VkShaderModule shaderModuleFor(const std::string& entryPoint) const
         {
             const auto it = shaderModules.find(entryPoint);
@@ -160,6 +162,20 @@ namespace vkBasalt
         VkPipelineLayout                      pipelineLayout = VK_NULL_HANDLE;
         std::vector<VkPipeline>               graphicsPipelines;
         std::vector<bool>                     switchSamplers;
+
+        struct PictureDraw
+        {
+            PictureUnderPass             when     = PictureUnderPass::notNeeded;
+            VkPipeline                   pipeline = VK_NULL_HANDLE;
+            std::vector<VkDescriptorSet> picture;
+        };
+        std::vector<PictureDraw> pictureDraws;
+        VkDescriptorSetLayout    pictureDescriptorSetLayout = VK_NULL_HANDLE;
+        VkSampler                pictureSampler             = VK_NULL_HANDLE;
+        VkShaderModule           pictureVertexModule        = VK_NULL_HANDLE;
+        VkShaderModule           pictureFragmentModule      = VK_NULL_HANDLE;
+        VkPipeline               picturePipelineSRGB        = VK_NULL_HANDLE;
+        VkPipeline               picturePipelineUNORM       = VK_NULL_HANDLE;
         VkExtent2D                            imageExtent;
         std::vector<VkSampler>                samplers;
         std::shared_ptr<SharedReshadeTexturePool> sharedTexturePool;
@@ -193,6 +209,7 @@ namespace vkBasalt
 
         void          createReshadeModule();
         void          destroyResources() noexcept;
+        VkPipeline    createPicturePipeline(VkRenderPass renderPass);
         VkFormat      convertReshadeFormat(reshadefx::effect::texture_format texFormat);
         VkCompareOp   convertReshadeCompareOp(reshadefx::effect::stencil_func compareOp);
         VkStencilOp   convertReshadeStencilOp(reshadefx::effect::stencil_op stencilOp);

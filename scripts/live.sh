@@ -29,6 +29,7 @@ HUNG_COMPILE_SECONDS=300
 LOG_MB_PER_GPU=1024
 CONFIG_FRAMES=120
 LAYER_FRAMES=150
+PASS_STATE_FRAMES=75
 FAULT=VK_LAYER_VKBASALT_TEST_fault_inject
 SCREENSHOT=VK_LAYER_LUNARG_screenshot
 COUNTER=VK_LAYER_VKDAEDALUS_present_counter
@@ -51,7 +52,7 @@ fi
 
 ICD_DIRS=(/run/opengl-driver/share/vulkan/icd.d "${XDG_CONFIG_HOME:-$HOME/.config}/vulkan/icd.d" /etc/xdg/vulkan/icd.d /etc/vulkan/icd.d
     "${XDG_DATA_HOME:-$HOME/.local/share}/vulkan/icd.d" /usr/local/share/vulkan/icd.d /usr/share/vulkan/icd.d)
-LANES=(lane_e2e lane_framegen lane_surfaces lane_overlay lane_ui lane_focus lane_controls lane_config lane_pixels lane_settings_reach_shaders lane_faults
+LANES=(lane_e2e lane_framegen lane_surfaces lane_overlay lane_ui lane_focus lane_controls lane_config lane_pixels lane_pass_states lane_settings_reach_shaders lane_faults
     lane_offload lane_layers lane_wayland_input)
 LANES_RUN_ALONE=(lane_measure)
 CORES_A_LANE=2
@@ -6735,6 +6736,64 @@ lane_pixels() {
         else
             record PASS "pixels: $name" "with mapped memory poisoned, $chain presents $want"
         fi
+    done
+}
+
+frame_shows() {
+    local frame="$1" probe="$2" i x y
+    local -a want points
+    IFS='|' read -r -a want <<<"$3"
+    case "${#want[@]}" in
+        1) points=("50 50") ;;
+        2) points=("25 50" "75 50") ;;
+        4) points=("25 25" "75 25" "25 75" "75 75") ;;
+    esac
+    for i in "${!want[@]}"; do
+        read -r x y <<<"${points[$i]}"
+        if ! pixel-probe "$frame" 64 "$x" "$y" >"$probe" 2>&1; then
+            echo "no frame to read: $(head -1 "$probe")"
+            return 1
+        elif ! close_to "$probe" "${want[$i]}"; then
+            echo "$x% across and $y% down it shows $(head -1 "$probe" | cut -d' ' -f1-3), want ${want[$i]}"
+            return 1
+        fi
+    done
+}
+
+lane_pass_states() {
+    local icd="$1" dir="$2" control="$2/overlay-control.log" technique want log home fx shot cache why
+    if ! control_ran "$icd" "$dir"; then return; fi
+    for technique in LeavesHalf DrawsNowhere KeepsEachQuarter DrawsAStrip DrawsNoColor AddsThenMasks ThreeScreenPasses ClearsFirst DrawsWhereMarked \
+        LeavesHalfInSrgb MixesSrgbAndLinear WritesDepth KeepsTexture; do
+        log="$dir/$technique.log" home="$dir/$technique-home" fx="$dir/$technique-home-fx" shot="$dir/$technique-shots"
+        case "$technique" in
+            LeavesHalf | DrawsAStrip | DrawsWhereMarked | WritesDepth) want="255 0 0|64 128 191" ;;
+            LeavesHalfInSrgb) want="137 0 0|64 128 191" ;;
+            MixesSrgbAndLinear) want="255 0 0|137 0 0" ;;
+            ClearsFirst) want="255 0 0|0 0 0" ;;
+            ThreeScreenPasses) want="255 64 0|64 192 191" ;;
+            KeepsEachQuarter) want="255 0 0|0 255 0|0 0 255|64 128 191" ;;
+            AddsThenMasks) want="128 255 191" ;;
+            KeepsTexture) want="0 255 0" ;;
+            *) want="64 128 191" ;;
+        esac
+        fresh_home "$home" "solid_fill:pass_states/$technique"
+        cp "$VKB_FIXTURES/effects/solid_fill.fx" "$VKB_FIXTURES/effects/pass_states.fx" "$fx/"
+        printf 'solid_fill = %s\npass_states = %s\n' "$fx/solid_fill.fx" "$fx/pass_states.fx" >>"$home/.config/vkdaedalus/vkdaedalus.conf"
+        for cache in cold warm; do
+            rm -rf "$shot"
+            mkdir -p "$shot"
+            run "$log.$cache" "$home" "$icd" "$BASALT:$SCREENSHOT:$VALIDATION" 1 1 -- \
+                env VK_SCREENSHOT_FRAMES=60 VK_SCREENSHOT_DIR="$shot" vkcube --c "$PASS_STATE_FRAMES" --wsi xcb
+            if ! why=$(plain_verdict "$log.$cache" "$control") || ! why=$(frame_shows "$shot/60.ppm" "$log.$cache.pixels" "$want"); then
+                record FAIL "a pass that $technique" "$cache cache: $why"
+                continue 2
+            elif [ "$cache" = warm ] && [ "$(count 'compiled effects: reused' "$log.$cache")" -lt 1 ]; then
+                record FAIL "a pass that $technique" "the second run compiled again instead of reading the shader cache"
+                continue 2
+            fi
+        done
+        record PASS "a pass that $technique" "over a fill of 64 128 191 it presents $want, on a cold and a warm cache"
     done
 }
 

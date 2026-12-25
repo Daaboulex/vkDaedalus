@@ -8,6 +8,7 @@ shader_src = [
     'lut.frag.glsl',
     'overlay.frag.glsl',
     'overlay.vert.glsl',
+    'picture.frag.glsl',
     'smaa_blend.frag.glsl',
     'smaa_blend.vert.glsl',
     'smaa_edge_color.frag.glsl',

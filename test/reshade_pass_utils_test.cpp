@@ -59,6 +59,80 @@ int main()
         return 1;
     }
 
+    std::vector<uint32_t> depthModule = header;
+    depthModule.insert(depthModule.end(), {(3u << 16) | 16u, 4u, 7u});
+    if (spirvWritesDepth(depthModule) || spirvWritesDepth(computeModule))
+    {
+        std::puts("a shader that leaves the depth alone was read as one that writes it");
+        return 1;
+    }
+    depthModule.insert(depthModule.end(), {(3u << 16) | 16u, 4u, 12u});
+    if (!spirvWritesDepth(depthModule))
+    {
+        std::puts("the DepthReplacing mode of a shader that writes its depth was not read");
+        return 1;
+    }
+
+    const uint32_t              location = 30u, output = 3u, input = 1u, function = 7u;
+    const std::vector<uint32_t> colorAtZero   = {(4u << 16) | 71u, 9u, location, 0u, (4u << 16) | 59u, 2u, 9u, output};
+    const std::vector<uint32_t> colorAtOne    = {(4u << 16) | 71u, 9u, location, 1u, (4u << 16) | 59u, 2u, 9u, output};
+    const std::vector<uint32_t> readsAtZero   = {(4u << 16) | 71u, 9u, location, 0u, (4u << 16) | 59u, 2u, 9u, input};
+    const std::vector<uint32_t> anotherOutput = {(4u << 16) | 71u, 9u, location, 0u, (4u << 16) | 59u, 2u, 8u, output, (4u << 16) | 59u, 2u, 9u, function};
+    const auto                  pixelShader   = [&](const std::vector<uint32_t>& body, bool writesDepth) {
+        std::vector<uint32_t> words = writesDepth ? depthModule : header;
+        words.insert(words.end(), body.begin(), body.end());
+        return words;
+    };
+    if (!spirvWritesColor(pixelShader(colorAtZero, false)))
+    {
+        std::puts("an output at location 0 was not seen as the color of the first render target");
+        return 1;
+    }
+    for (const auto* body : {&colorAtOne, &readsAtZero, &anotherOutput})
+    {
+        if (spirvWritesColor(pixelShader(*body, false)))
+        {
+            std::puts("a shader without an output at location 0 was seen as one that writes the first render target");
+            return 1;
+        }
+    }
+    if (!depthMarksWhatItDraws(pixelShader(colorAtZero, false)) || depthMarksWhatItDraws(pixelShader(colorAtZero, true))
+        || depthMarksWhatItDraws(pixelShader(colorAtOne, false)))
+    {
+        std::puts("only a pixel shader that writes a color and leaves the depth alone is marked by depth");
+        return 1;
+    }
+
+    reshadefx::effect::pass cleared = backbuffer, blended = backbuffer, masked = backbuffer, wholeMask = backbuffer;
+    cleared.clear_render_targets          = true;
+    blended.blend_enable[0]               = true;
+    masked.render_target_write_mask[0]    = 0x7;
+    wholeMask.render_target_write_mask[0] = 0xFF;
+    const struct
+    {
+        const char*                    name;
+        const reshadefx::effect::pass& pass;
+        bool                           markedByDepth;
+        PictureUnderPass               want;
+    } cases[] = {
+        {"a compute pass", compute, true, PictureUnderPass::notNeeded},
+        {"a pass to a texture", auxiliary, true, PictureUnderPass::notNeeded},
+        {"a screen pass that clears first", cleared, true, PictureUnderPass::notNeeded},
+        {"a plain screen pass", backbuffer, true, PictureUnderPass::drawnWhereThePassLeftIt},
+        {"a screen pass with every mask bit set", wholeMask, true, PictureUnderPass::drawnWhereThePassLeftIt},
+        {"a screen pass that blends", blended, true, PictureUnderPass::drawnFirst},
+        {"a screen pass that writes red, green and blue only", masked, true, PictureUnderPass::drawnFirst},
+        {"a screen pass depth cannot mark", backbuffer, false, PictureUnderPass::drawnFirst},
+    };
+    for (const auto& [name, pass, markedByDepth, want] : cases)
+    {
+        if (pictureUnder(pass, markedByDepth) != want)
+        {
+            std::printf("%s gets the picture under it at the wrong moment\n", name);
+            return 1;
+        }
+    }
+
     std::puts("ReShade pass accounting: all assertions passed");
     return 0;
 }
