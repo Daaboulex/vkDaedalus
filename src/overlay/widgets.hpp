@@ -81,6 +81,8 @@ namespace vkBasalt::ui
     TileState railItem(const char* label, const LayoutRect& rect, bool selected);
     TileState switchAtRight(const char* label, bool on, bool enabled = true);
     bool      listItem(const char* label, const char* tag, bool enabled = true);
+    bool      folderItem(const char* name);
+    bool      fileItem(const char* name);
     bool      disclosure(const char* id, const char* shown, const ImVec4& ink, float maxWidth, const char* trailing = nullptr, bool openAtFirst = false,
                          const char* under = nullptr);
     bool      disclosureOpen(const char* id);

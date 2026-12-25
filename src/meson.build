@@ -16,6 +16,9 @@ overlay_src = [
     'overlay/view_frame_generation.cpp',
     'overlay/view_mako.cpp',
     'overlay/view_gpus.cpp',
+    'overlay/view_path_picker.cpp',
+    'overlay/folder_listing.cpp',
+    'overlay/pack_search.cpp',
     'overlay/desktop_colours.cpp',
     'overlay/overlay_style.cpp',
     'overlay/palette.cpp',
@@ -193,12 +196,12 @@ foreach font : [['barlow_regular', 'Barlow-Regular.ttf'], ['barlow_semibold', 'B
 endforeach
 install_data('overlay/fonts/OFL.txt', rename : 'barlow-OFL.txt', install_dir : get_option('datadir') / 'doc' / 'vkdaedalus')
 
-shared_library(meson.project_name().to_lower(),
+layer_lib = shared_library(meson.project_name().to_lower(),
     vkBasalt_src, overlay_src, shader_include, overlay_fonts,
     link_with: [keyboard_input_x11_lib, mouse_input_lib, input_blocker_lib,
                 wayland_input_common_lib, keyboard_input_wayland_lib, mouse_input_wayland_lib],
     include_directories : [vkBasalt_include_path, overlay_inc, effects_inc, effects_builtin_inc, effects_params_inc],
-    dependencies : [x11_dep, x11_xcb_dep, xi_dep, wayland_client_dep, xkbcommon_dep, reshade_dep, dl_dep, stb_dep, stb_image_resize_dep, imgui_dep, imgui_filebrowser_dep, tomlplusplus_dep],
+    dependencies : [x11_dep, x11_xcb_dep, xi_dep, wayland_client_dep, xkbcommon_dep, reshade_dep, dl_dep, stb_dep, stb_image_resize_dep, imgui_dep, tomlplusplus_dep],
     gnu_symbol_visibility: 'hidden',
     install : true,
     install_dir : lib_dir)

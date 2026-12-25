@@ -23,7 +23,6 @@
 #include "overlay/widgets.hpp"
 
 #include "imgui.h"
-#include "imfilebrowser.h"
 #include "imgui_internal.h"
 
 namespace vkBasalt
@@ -904,8 +903,7 @@ namespace vkBasalt
 
     void ImGuiOverlay::renderFrameGenerationGlobals()
     {
-        static ImGui::FileBrowser dllBrowser;
-        const OverlayPalette&     palette = activePalette();
+        const OverlayPalette& palette = activePalette();
         ui::sectionLabel("lsfg-vk", "all games", "lsfg-vk's own settings, the same for every game. Read when a game starts.");
         if (!frameGenerationLayerLoaded() && frameGenerationLayerVisible() == false)
         {
@@ -953,37 +951,22 @@ namespace vkBasalt
             ui::badge(Badge{Tone::Bad, Icon::Warning, "Not found"}, "lsfg-vk.dll is in none of the places lsfg-vk looks", true);
         ui::alignRight(ui::buttonWidth("Change...", ui::Kind::Secondary, true) + ui::nextLaunchRoom(dllWaits));
         if (ui::lineButton("Change..."))
-        {
-            dllBrowser.SetTitle("Choose lsfg-vk.dll");
-            dllBrowser.SetTypeFilters({".dll"});
-            const char* home = std::getenv("HOME");
-            dllBrowser.SetPwd(home ? home : "/");
-            dllBrowser.Open();
-        }
+            pickPath({OverlaySection::FrameGeneration, "Choose lsfg-vk.dll", ".dll", [this](const std::string& file) { useLsfgDll(file); }},
+                     frameGenerationDll->path ? std::filesystem::path(*frameGenerationDll->path).parent_path().string() : "");
         ui::nextLaunch("lsfg-vk.dll", dllWaits);
         if (!frameGenerationDll->found && !frameGenerationDll->inSteamLibrary)
             ui::rowNote("Install Lossless Scaling in Steam, on its lsfg-vk branch (Properties, Betas)", palette.muted);
         ui::endPanel();
-        ImGuiErrorRecoveryState beforeBrowser;
-        ImGui::ErrorRecoveryStoreState(&beforeBrowser);
-        try
-        {
-            dllBrowser.Display();
-        }
-        catch (const std::filesystem::filesystem_error& e)
-        {
-            ImGui::ErrorRecoveryTryToRecoverState(&beforeBrowser);
-            dllBrowser.Close();
-            frameGenerationProblem = std::string("the file browser could not open a folder: ") + e.what();
-            Logger::warn(frameGenerationProblem);
-        }
-        if (dllBrowser.HasSelected())
-        {
-            global.dll = dllBrowser.GetSelected().string();
-            dllBrowser.ClearSelected();
-            changed = true;
-        }
         if (changed)
             saveFrameGeneration(global, std::nullopt);
+    }
+
+    void ImGuiOverlay::useLsfgDll(const std::string& file)
+    {
+        if (!readFrameGenerationOnce())
+            return;
+        FrameGenerationGlobal global = frameGenerationFile->global;
+        global.dll                   = file;
+        saveFrameGeneration(global, std::nullopt);
     }
 }

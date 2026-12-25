@@ -540,13 +540,23 @@ namespace vkBasalt
     void ConfigSerializer::scanShaderTree(
         const std::string& dir,
         std::vector<std::string>& shaderPaths,
-        std::vector<std::string>& texturePaths)
+        std::vector<std::string>& texturePaths,
+        const std::function<bool()>& stopped)
     {
+        const std::string ownName       = std::filesystem::path(dir).filename().string();
+        const bool        inOneShaders  = equalsIgnoreCaseLocal(ownName, "Shaders");
+        const bool        inOneTextures = equalsIgnoreCaseLocal(ownName, "Textures");
+        if (inOneShaders)
+            shaderPaths.push_back(dir);
+        else if (inOneTextures)
+            texturePaths.push_back(dir);
         try
         {
             for (const auto& entry : std::filesystem::recursive_directory_iterator(
                 dir, std::filesystem::directory_options::skip_permission_denied))
             {
+                if (stopped && stopped())
+                    return;
                 if (!entry.is_directory())
                     continue;
 
@@ -555,8 +565,8 @@ namespace vkBasalt
                 if (relEc)
                     continue;
 
-                bool underShaders  = false;
-                bool underTextures = false;
+                bool underShaders  = inOneShaders;
+                bool underTextures = inOneTextures;
                 for (const auto& part : relativePath)
                 {
                     if (equalsIgnoreCaseLocal(part.string(), "Shaders"))

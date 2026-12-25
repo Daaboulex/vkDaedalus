@@ -122,22 +122,6 @@
         "type": "github"
       }
     },
-    "imgui-filebrowser": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1758723089,
-        "narHash": "sha256-FTm/WHOQsD7/FDlZfEl1VE10tWkPIPykIU8LYfUaVN8=",
-        "owner": "AirGuanZ",
-        "repo": "imgui-filebrowser",
-        "rev": "47a1884524d6a3df5d99f70ecc82e1ed0ccd26cf",
-        "type": "github"
-      },
-      "original": {
-        "owner": "AirGuanZ",
-        "repo": "imgui-filebrowser",
-        "type": "github"
-      }
-    },
     "lsfg-vk": {
       "flake": false,
       "locked": {
@@ -258,7 +242,6 @@
         "flake-parts": "flake-parts",
         "git-hooks": "git-hooks",
         "imgui": "imgui",
-        "imgui-filebrowser": "imgui-filebrowser",
         "lsfg-vk": "lsfg-vk",
         "mako": "mako",
         "nixpkgs": "nixpkgs",

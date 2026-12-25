@@ -24,6 +24,7 @@ CONTROLS_FRAMES=900
 CLOSE_SECONDS=60
 FRAME_WAIT_TRIES=500
 CLOSED_OVERLAY_TRIES=30
+DOUBLE_CLICK_OVER=0.4
 LOG_MB_PER_GPU=1024
 CONFIG_FRAMES=120
 LAYER_FRAMES=150
@@ -158,14 +159,14 @@ GALLERY_STATES=(ui-00-launch-notice ui-01-effects ui-13-fixed-file ui-04a-move-u
     ui-09-settings ui-10-performance ui-11-gpus keys-02-listening ui-12-page-at-1024x768 set-01-gpu-timing
     set-02-effect-limit set-03-size-menu set-04-auto-apply keys-01-card keys-03-rebound keys-04-key-taken
     dbg-01-window dbg-06-frame-path dbg-07-paths set-05-hud-menu set-06-colours-menu set-07-steel set-08-accent dbg-02-effects-tab dbg-03-log-filters dbg-04-log-search dbg-05-log-cleared sh-01-folder-browser
-    sh-02-rescanned sh-03-folders-open sh-04-folders-removed sh-05-pack-removed fx-21-definitions
+    sh-02-rescanned sh-03-folders-open sh-04-folders-removed sh-05-pack-removed sh-06-pack-picked fx-21-definitions
     fx-22-definition-reset fx-23-definition-refused fx-24-definition-added fx-25-definition-removed sh-11-cache-cleared
     fx-01-rows-moved fx-02-effects-off fx-03-parameter-set fx-04-reset fx-05-half-precision
     fx-06-every-parameter-type fx-06b-pack-annotations fx-07-insert-here fx-08-inserted fx-09-two-chosen fx-09b-long-name fx-10-no-match fx-11-add-cancelled
     fx-12-limit-greyed fx-13-dragged fx-14-compiling fx-15-compile-cancelled fx-16-none-profile fx-17-new-cancelled
     fx-18-delete-cancelled fx-19-rename-profile fx-20-renamed gpus-03-listed gpus-03-moved-from-overview gpus-03-moved-down gpus-04-moved-up
     gpus-05-removed ac-01-locked fg-02-dll-missing fg-03-on fg-04-values fg-04b-gpus-locked fg-05-colour-space-menu fg-06-next-launch
-    fg-01-frame-generation fg-07-off fg-08-start-only gpus-01-gpu-menu gpus-02-gpus perf-01-timed-offload gpus-06-timed
+    fg-01-frame-generation fg-07-off fg-08-start-only fg-09-library-picker gpus-01-gpu-menu gpus-02-gpus perf-01-timed-offload gpus-06-timed
     size-1080p-performance size-1080p-gpus size-1080p-frame-generation size-1440p-performance size-1440p-gpus size-1440p-frame-generation
     size-1080p-performance-timed size-1080p-gpus-timed size-1440p-performance-timed size-1440p-gpus-timed
     size-720p-performance-three size-720p-gpus-three size-1080p-performance-three size-1080p-gpus-three size-1440p-performance-three size-1440p-gpus-three
@@ -2419,7 +2420,6 @@ ui_layout_problem() {
             for (i = 1; i <= n; i++) {
                 w = win[i]
                 if (lab[i] == w || !(w in wx0)) continue
-                if (index(w, "##filebrowser_") > 0) continue
                 if (x0[i] < wx0[w] - 1 || x1[i] > wx1[w] + 1) {
                     printf "\"%s\" spans x %d to %d, outside its window %s at %d to %d", lab[i], x0[i], x1[i], w, wx0[w], wx1[w]
                     exit
@@ -3283,7 +3283,7 @@ drive_debug_window() {
 }
 
 drive_shaders() {
-    local log="$1" home="$2" map="$3" ui_log="$1.ui" window conf="$2/.config/vkdaedalus/shader_manager.conf" profile="$2/.config/vkdaedalus/profiles/default.conf" label
+    local log="$1" home="$2" map="$3" ui_log="$1.ui" window conf="$2/.config/vkdaedalus/shader_manager.conf" profile="$2/.config/vkdaedalus/profiles/default.conf" label rows reach
     : >"$ui_log"
     if ! wait_for_line 'present cycle' 30 "$log"; then
         ui_result "$ui_log" FAIL "the Shaders page" "the game never reached 30 presents"
@@ -3301,17 +3301,31 @@ drive_shaders() {
         return 0
     fi
     ui_click "$map" "Browse..." 1 "$log" || true
-    if ! ui_wait "$map" "cancel" "" "" "$log"; then
-        ui_result "$ui_log" FAIL "Shaders: Browse..." "Browse... never opened the folder browser"
+    if ! ui_wait "$map" "Packs" "" "" "$log" || ! ui_wait "$map" "Shut" "" "" "$log"; then
+        ui_result "$ui_log" FAIL "Shaders: Browse..." "Browse... never listed the folders in the home folder"
     else
-        ui_state "$map" sh-01-folder-browser "$ui_log" "Browse... opened the folder browser"
-        ui_click "$map" "cancel" 1 "$log" || true
-        if ui_gone "$map" "cancel" "$log"; then
-            ui_result "$ui_log" PASS "Shaders: Browse..." "it opened the folder browser and its cancel closed it"
+        ui_state "$map" sh-01-folder-browser "$ui_log" "Browse... lists the folders in the home folder"
+        ui_click "$map" "Shut" 1 "$log" || true
+        ui_click "$map" "Packs" 1 "$log" || true
+        if ui_wait "$map" "a pack" "" "" "$log" && ui_click "$map" "Up" 1 "$log" && ui_wait "$map" "Packs" "" "" "$log" && ui_click "$map" "Cancel" 1 "$log" &&
+            ui_gone "$map" "Use this folder" "$log" && ! grep -q 'Packs' "$conf"; then
+            ui_result "$ui_log" PASS "Shaders: Browse..." "a folder it may not read left the list as it was, a click went into Packs, Up came back and Cancel added nothing"
         else
-            ui_result "$ui_log" FAIL "Shaders: Browse..." "the folder browser's cancel never closed it"
+            ui_result "$ui_log" FAIL "Shaders: Browse..." "a click into Packs, Up and Cancel never came back to the packs, or added one: $(grep -c '^parentDir = ' "$conf") packs saved"
         fi
     fi
+    ui_click "$map" "Browse..." 1 "$log" || true
+    ui_click "$map" "Downloads" 1 "$log" || true
+    ui_wait "$map" "0001" "" "" "$log" || true
+    rows=$(awk -F'\t' '$2 ~ /^[0-9][0-9][0-9][0-9]$/ { rows++ } END { print rows + 0 }' "$map")
+    reach=$(awk -F'\t' '$2 == "(scroll range)" && $1 ~ /\/Downloads_/ { print int($6); exit }' "$map")
+    if [ "$rows" -gt 0 ] && [ "$rows" -lt 100 ] && [ "${reach:-0}" -gt 100000 ]; then
+        ui_result "$ui_log" PASS "Shaders: a folder of 5000 folders" "it draws the $rows rows in view and scrolls over the rest"
+    else
+        ui_result "$ui_log" FAIL "Shaders: a folder of 5000 folders" "it draws $rows rows and scrolls by ${reach:-0} px; want only the rows in view and all 5000 within reach"
+    fi
+    ui_click "$map" "Cancel" 1 "$log" || true
+    ui_gone "$map" "Use this folder" "$log" || true
     ui_click "$map" "Rescan all" 1 "$log" || true
     if file_says "$log" 'Shader Manager: Found 1 shader paths, 1 texture paths' && file_says "$conf" '^shaderPath = .*/pack/Shaders$' &&
         file_says "$conf" '^texturePath = .*/pack/Textures$'; then
@@ -3357,6 +3371,19 @@ drive_shaders() {
         ui_result "$ui_log" PASS "Shaders: the pack folder's X" "it took the pack folder out of shader_manager.conf"
     fi
     ui_state "$map" sh-05-pack-removed "$ui_log"
+    ui_click "$map" "Browse..." 1 "$log" || true
+    ui_click "$map" "Packs" 1 "$log" || true
+    ui_wait "$map" "a pack" "" "" "$log" || true
+    sleep "$DOUBLE_CLICK_OVER"
+    ui_click "$map" "a pack" 1 "$log" || true
+    ui_wait "$map" "Textures" "" "" "$log" || true
+    ui_click "$map" "Use this folder" 1 "$log" || true
+    if file_says "$conf" '^parentDir = .*/Packs/a pack$' && file_says "$conf" '^shaderPath = .*/Packs/a pack/Shaders$' && file_says "$conf" '^texturePath = .*/Packs/a pack/Textures$'; then
+        ui_result "$ui_log" PASS "Shaders: Use this folder" "the pack picked was saved and its Shaders and Textures folders were found without Rescan all"
+    else
+        ui_result "$ui_log" FAIL "Shaders: Use this folder" "the pack picked, or a folder found in it, never reached shader_manager.conf: $(tr '\n' ' ' <"$conf")"
+    fi
+    ui_state "$map" sh-06-pack-picked "$ui_log"
     ui_click "$map" "Effects" 1 "$log" || true
     label=$(ui_label_starting "$map" "Definitions for every effect" "$log") || true
     ui_click "$map" "${label:-Definitions for every effect}" 1 "$log" || true
@@ -4949,6 +4976,20 @@ drive_frame_generation() {
     else
         ui_result "$ui_log" FAIL "Frame generation: Half precision waits for the next start" "a click left $(grep -m1 '^allow_fp16' "$config" || echo no allow_fp16), want allow_fp16 = false from the seeded true"
     fi
+    mkdir "$(dirname "$config")/Lossless"
+    : >"$(dirname "$config")/Lossless/lsfg-vk.dll"
+    ui_click "$map" "Change..." 1 "$log" || true
+    ui_wait "$map" "Lossless" "" "" "$log" || true
+    ui_state "$map" fg-09-library-picker "$ui_log" "Change... lists the folders and .dll files where lsfg-vk.dll was found"
+    ui_click "$map" "Lossless" 1 "$log" || true
+    ui_gone "$map" "Lossless" "$log" || true
+    sleep "$DOUBLE_CLICK_OVER"
+    ui_click "$map" "lsfg-vk.dll" 1 "$log" || true
+    if file_says "$config" '^dll = ".*/Lossless/lsfg-vk\.dll"$' && ui_wait "$map" "##Half precision" "" "" "$log"; then
+        ui_result "$ui_log" PASS "Frame generation: Change..." "the lsfg-vk.dll picked in another folder was saved in lsfg-vk's file"
+    else
+        ui_result "$ui_log" FAIL "Frame generation: Change..." "the lsfg-vk.dll picked in another folder never reached lsfg-vk's file: $(grep -m1 '^dll' "$config" || echo no dll line)"
+    fi
     ui_states_verdict "$ui_log"
     ui_result "$ui_log" PASS "frame generation is switched per game" "the overlay wrote vkcube's lsfg-vk profile (version 2, multiplier 2) on and removed it off"
 }
@@ -5222,8 +5263,9 @@ lane_ui() {
     mkdir -p "$shHome/.config/vkdaedalus/configs" "$shHome/.config/vkdaedalus/profiles" "$shPack/Shaders" "$shPack/Textures"
     cp "$VKB_FIXTURES/effects/solid_fill.fx" "$shPack/Shaders/"
     printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$shHome/.config/vkdaedalus/settings.conf"
-    mkdir -p "$shHome-locked/pack"
-    chmod 000 "$shHome-locked"
+    mkdir -p "$shHome-locked/pack" "$shHome/Shut" "$shHome/Packs/a pack/Shaders" "$shHome/Packs/a pack/Textures"
+    mkdir -p "$shHome/Downloads"/{0001..5000}
+    chmod 000 "$shHome-locked" "$shHome/Shut"
     printf 'parentDir = %s\nparentDir = %s\n' "$shPack" "$shHome-locked/pack" >"$shHome/.config/vkdaedalus/shader_manager.conf"
     cp "$VKB_FIXTURES/effects/global_definition.fx" "$shHome-fx/"
     printf 'effects = cas:global_definition\nglobal_definition = %s\n@RESHADE_DEPTH_INPUT_IS_REVERSED = 0\n' "$shHome-fx/global_definition.fx" >"$shHome/.config/vkdaedalus/profiles/default.conf"
@@ -5231,7 +5273,7 @@ lane_ui() {
     background drive_shaders "$shLog" "$shHome" "$shMap"
     driver=$!
     run_until_driver_ends "$shLog" "$shHome" "$icd" "$BASALT:$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$shMap" vkcube --wsi xcb --width 1280 --height 720
-    chmod 755 "$shHome-locked"
+    chmod 755 "$shHome-locked" "$shHome/Shut"
     driver_finished "drive_shaders"
     record_ui "$shLog.ui"
     if ! why=$(plain_verdict "$shLog" "$control"); then

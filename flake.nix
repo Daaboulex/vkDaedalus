@@ -25,10 +25,6 @@
       url = "github:ocornut/imgui/docking";
       flake = false;
     };
-    imgui-filebrowser = {
-      url = "github:AirGuanZ/imgui-filebrowser";
-      flake = false;
-    };
     reshade = {
       url = "github:crosire/reshade/v6.9.1";
       flake = false;
@@ -1729,11 +1725,16 @@
               '';
 
           checks.shader-scans-have-one-walker = pkgs.runCommand "shader-scans-have-one-walker" { } ''
-            src=${./src/overlay/view_shader_manager.cpp}
-            grep -q 'directory_iterator' "$src" \
-              && { echo "the shader manager walks folders itself; Rescan All has to find what the first-run scan finds, so it calls ConfigSerializer::scanShaderTree"; exit 1; }
-            grep -q 'ConfigSerializer::scanShaderTree' "$src" \
-              || { echo "Rescan All no longer uses the shared scan"; exit 1; }
+            page=${./src/overlay/view_shader_manager.cpp}
+            search=${./src/overlay/pack_search.cpp}
+            if grep -n 'directory_iterator' "$page" || grep -n 'recursive_directory_iterator' "$search"; then
+              echo "the Shaders page or its pack search walks folders itself; Rescan all has to find what the first-run scan finds, so it calls ConfigSerializer::scanShaderTree"
+              exit 1
+            fi
+            grep -q 'lookInPack' "$page" \
+              || { echo "the Shaders page no longer searches a pack with lookInPack"; exit 1; }
+            grep -q 'ConfigSerializer::scanShaderTree' "$search" \
+              || { echo "lookInPack no longer uses the first-run scan, ConfigSerializer::scanShaderTree"; exit 1; }
             touch $out
           '';
 

@@ -512,44 +512,76 @@ namespace vkBasalt::ui
         return pressed;
     }
 
+    namespace
+    {
+        struct ListRow
+        {
+            const char* label;
+            std::string shown;
+            std::string tag;
+            bool        enabled = true;
+            bool        opens   = false;
+        };
+
+        bool listRow(const ListRow& row)
+        {
+            const OverlayPalette& p      = palette();
+            const ImVec2          at     = ImGui::GetCursorScreenPos();
+            const float           width  = ImGui::GetContentRegionAvail().x;
+            const float           height = px(Size::control);
+            ImGui::BeginDisabled(!row.enabled);
+            UiMap::nameNextItem(row.label);
+            const bool    pressed = ImGui::InvisibleButton(row.label, ImVec2(width, height));
+            const ImGuiID id      = ImGui::GetItemID();
+            const bool    hovered = ImGui::IsItemHovered();
+            const bool    held    = ImGui::IsItemActive() && hovered;
+            ImDrawList*   list    = ImGui::GetWindowDrawList();
+            const ImRect  box(at, ImVec2(at.x + width, at.y + height));
+            Look          look = lookOf(Kind::Secondary);
+            look.rest          = withAlpha(p.control, 0.0f);
+            look.hover         = p.control;
+            look.border        = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+            look.borderHover   = look.border;
+            paint(list, box, look, eased(id, "hover", hovered), held);
+
+            const float  padX     = px(Size::gap);
+            const float  textY    = at.y + (height - ImGui::GetFontSize()) * 0.5f;
+            float        textMaxX = box.Max.x - padX;
+            if (!row.tag.empty())
+            {
+                ImGui::PushFont(nullptr, FontSize::caption);
+                const ImVec2 tagSize = ImGui::CalcTextSize(row.tag.c_str());
+                list->AddText(ImVec2(textMaxX - tagSize.x, at.y + (height - ImGui::GetFontSize()) * 0.5f), u32(p.muted), row.tag.c_str());
+                ImGui::PopFont();
+                textMaxX -= tagSize.x + px(Size::gap);
+            }
+            if (row.opens)
+            {
+                const float side = px(FontSize::body);
+                drawChevron(list, ImVec2(textMaxX - side * 0.5f, box.GetCenter().y), side, 0.0f, u32(p.muted));
+                textMaxX -= side + px(Size::gap);
+            }
+            ImGui::RenderTextEllipsis(list, ImVec2(box.Min.x + padX, textY), ImVec2(textMaxX, textY + ImGui::GetFontSize()), textMaxX, row.shown.c_str(), nullptr,
+                                      nullptr);
+            ImGui::EndDisabled();
+            pointAt(hovered);
+            return pressed;
+        }
+    }
+
     bool listItem(const char* label, const char* tag, bool enabled)
     {
-        const OverlayPalette& p      = palette();
-        const ImVec2          at     = ImGui::GetCursorScreenPos();
-        const float           width  = ImGui::GetContentRegionAvail().x;
-        const float           height = px(Size::control);
-        ImGui::BeginDisabled(!enabled);
-        UiMap::nameNextItem(label);
-        const bool    pressed = ImGui::InvisibleButton(label, ImVec2(width, height));
-        const ImGuiID id      = ImGui::GetItemID();
-        const bool    hovered = ImGui::IsItemHovered();
-        const bool    held    = ImGui::IsItemActive() && hovered;
-        ImDrawList*   list    = ImGui::GetWindowDrawList();
-        const ImRect  box(at, ImVec2(at.x + width, at.y + height));
-        Look          look = lookOf(Kind::Secondary);
-        look.rest          = withAlpha(p.control, 0.0f);
-        look.hover         = p.control;
-        look.border        = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
-        look.borderHover   = look.border;
-        paint(list, box, look, eased(id, "hover", hovered), held);
+        return listRow({label, shownPart(label), tag, enabled});
+    }
 
-        const float  padX     = px(Size::gap);
-        const float  textY    = at.y + (height - ImGui::GetFontSize()) * 0.5f;
-        float        textMaxX = box.Max.x - padX;
-        if (tag != nullptr && *tag != '\0')
-        {
-            ImGui::PushFont(nullptr, FontSize::caption);
-            const ImVec2 tagSize = ImGui::CalcTextSize(tag);
-            list->AddText(ImVec2(textMaxX - tagSize.x, at.y + (height - ImGui::GetFontSize()) * 0.5f), u32(p.muted), tag);
-            ImGui::PopFont();
-            textMaxX -= tagSize.x + px(Size::gap);
-        }
-        const std::string shown = shownPart(label);
-        ImGui::RenderTextEllipsis(list, ImVec2(box.Min.x + padX, textY), ImVec2(textMaxX, textY + ImGui::GetFontSize()), textMaxX, shown.c_str(), nullptr,
-                                  nullptr);
-        ImGui::EndDisabled();
-        pointAt(hovered);
-        return pressed;
+    bool folderItem(const char* name)
+    {
+        return listRow({name, name, "", true, true});
+    }
+
+    bool fileItem(const char* name)
+    {
+        return listRow({name, name, ""});
     }
 
     void drawChevron(ImDrawList* list, ImVec2 centre, float size, float open, ImU32 colour)

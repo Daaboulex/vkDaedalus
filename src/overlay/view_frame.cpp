@@ -108,6 +108,8 @@ namespace vkBasalt
         ImGui::PopStyleVar(2);
 
         processShaderTest();
+        takeSearchedPacks();
+        takePickerFolder();
         ImDrawList*  list  = ImGui::GetWindowDrawList();
         const ImU32  bar   = ImGui::GetColorU32(seeThrough(palette.bar, opacity));
         const ImU32  line  = ImGui::GetColorU32(palette.line);
@@ -136,23 +138,10 @@ namespace vkBasalt
             ImGui::Begin("vkDaedalus card", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
             ImGui::PopStyleVar(3);
             ImGui::PushTextWrapPos(0.0f);
-            switch (*openSection)
-            {
-                case OverlaySection::Effects:
-                    if (inSelectionMode)
-                        renderAddEffectsView();
-                    else
-                        renderMainView(keyboard);
-                    break;
-                case OverlaySection::FrameGeneration: renderFrameGenerationView(); break;
-                case OverlaySection::Scaling: renderScalingView(); break;
-                case OverlaySection::Gpus: renderGpusView(); break;
-                case OverlaySection::Performance: renderLatencyView(); break;
-                case OverlaySection::Shaders: renderShaderManagerView(); break;
-                case OverlaySection::Keys: renderKeysCard(keyboard); break;
-                case OverlaySection::Settings: renderSettingsView(); break;
-                case OverlaySection::Debug: renderDebugView(); break;
-            }
+            if (pathPicker && pathPicker->section == *openSection)
+                renderPathPicker();
+            else
+                renderPage(*openSection, keyboard);
             ImGui::PopTextWrapPos();
             ImGui::End();
             ImGui::PopStyleVar();
@@ -161,6 +150,27 @@ namespace vkBasalt
         if (openSection != OverlaySection::Debug && Logger::isHistoryEnabled())
             Logger::setHistoryEnabled(false);
         ImGui::PopStyleVar();
+    }
+
+    void ImGuiOverlay::renderPage(OverlaySection section, const KeyboardState& keyboard)
+    {
+        switch (section)
+        {
+            case OverlaySection::Effects:
+                if (inSelectionMode)
+                    renderAddEffectsView();
+                else
+                    renderMainView(keyboard);
+                break;
+            case OverlaySection::FrameGeneration: renderFrameGenerationView(); break;
+            case OverlaySection::Scaling: renderScalingView(); break;
+            case OverlaySection::Gpus: renderGpusView(); break;
+            case OverlaySection::Performance: renderLatencyView(); break;
+            case OverlaySection::Shaders: renderShaderManagerView(); break;
+            case OverlaySection::Keys: renderKeysCard(keyboard); break;
+            case OverlaySection::Settings: renderSettingsView(); break;
+            case OverlaySection::Debug: renderDebugView(); break;
+        }
     }
 
     void ImGuiOverlay::renderFrameHeader(const FrameLayout& layout, const OverlayPalette& palette)

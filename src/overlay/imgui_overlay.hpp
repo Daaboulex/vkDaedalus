@@ -20,6 +20,9 @@
 #include "logical_device.hpp"
 #include "keyboard_input.hpp"
 #include "overlay/effect_compile_jobs.hpp"
+#include "overlay/folder_listing.hpp"
+#include "overlay/folder_looks.hpp"
+#include "overlay/pack_search.hpp"
 #include "effects/params/effect_param.hpp"
 #include "config_serializer.hpp"
 #include "gpu_assignment.hpp"
@@ -216,6 +219,28 @@ namespace vkBasalt
         void renderAddEffectsView();
         void renderSettingsView();
         void renderShaderManagerView();
+        void renderPage(OverlaySection section, const KeyboardState& keyboard);
+        struct PathPicker
+        {
+            OverlaySection                          section;
+            std::string                             title;
+            std::string                             fileEnding;
+            std::function<void(const std::string&)> chosen;
+            std::vector<std::string>                startAt;
+            FolderListing                           here;
+            std::string                             problem;
+            std::string                             asked;
+            std::chrono::steady_clock::time_point   askedAt;
+        };
+        void pickPath(PathPicker wanted, const std::string& from);
+        void openPickerFolder(const std::string& folder);
+        void openPickerStart();
+        void takePickerFolder();
+        void closePicker();
+        void renderPathPicker();
+        void addShaderPack(const std::string& folder);
+        void saveShaderPacks();
+        void takeSearchedPacks();
         void renderShaderTestSection();
         void startShaderTest();
         void processShaderTest();
@@ -248,6 +273,7 @@ namespace vkBasalt
         void                 renderLsfgBody(bool flipped, bool on, bool live, const std::vector<std::string>& waiting);
         void                 renderFrameOrderNote();
         void renderFrameGenerationGlobals();
+        void useLsfgDll(const std::string& file);
         void renderPipelineStrip();
         bool                 readMakoOnce();
         void                 refreshMakoFile(bool now);
@@ -356,6 +382,10 @@ namespace vkBasalt
         char addEffectsSearch[64] = "";
         GlobalDefinitionDraft globalDefinitionDraft;
 
+        std::optional<PathPicker>  pathPicker;
+        FolderLooks<FolderListing> pickerLooks;
+
+        FolderLooks<PackFolders> packLooks;
         std::vector<std::string> shaderMgrParentDirs;
         std::string              shaderMgrRescanProblem;
         bool                     shaderMgrSaveFailed = false;

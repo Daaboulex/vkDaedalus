@@ -4,23 +4,68 @@
 #include "shader_cache.hpp"
 #include "overlay/widgets.hpp"
 
-#include <cstdio>
-#include <cstdlib>
-#include <filesystem>
-#include <system_error>
 #include <algorithm>
-#include <set>
+#include <cstdio>
 
 #include "imgui.h"
-#include "imfilebrowser.h"
-#include "imgui_internal.h"
 
 namespace vkBasalt
 {
-    static ImGui::FileBrowser dirBrowser(
-        ImGuiFileBrowserFlags_SelectDirectory |
-        ImGuiFileBrowserFlags_HideRegularFiles |
-        ImGuiFileBrowserFlags_CreateNewDir);
+    namespace
+    {
+        bool isUnder(const std::string& path, const std::string& pack)
+        {
+            return path == pack || path.starts_with(pack.ends_with('/') ? pack : pack + "/");
+        }
+
+        void putFoundUnder(const std::string& pack, std::vector<std::string>& folders, const std::vector<std::string>& found)
+        {
+            std::erase_if(folders, [&](const std::string& path) { return isUnder(path, pack); });
+            folders.insert(folders.end(), found.begin(), found.end());
+            std::sort(folders.begin(), folders.end());
+            folders.erase(std::unique(folders.begin(), folders.end()), folders.end());
+        }
+    }
+
+    void ImGuiOverlay::saveShaderPacks()
+    {
+        ShaderManagerConfig config;
+        config.parentDirectories      = shaderMgrParentDirs;
+        config.discoveredShaderPaths  = shaderMgrShaderPaths;
+        config.discoveredTexturePaths = shaderMgrTexturePaths;
+        shaderMgrSaveFailed           = !ConfigSerializer::saveShaderManagerConfig(config);
+        shaderPathsChanged            = true;
+    }
+
+    void ImGuiOverlay::addShaderPack(const std::string& folder)
+    {
+        if (std::find(shaderMgrParentDirs.begin(), shaderMgrParentDirs.end(), folder) == shaderMgrParentDirs.end())
+        {
+            shaderMgrParentDirs.push_back(folder);
+            saveShaderPacks();
+        }
+        shaderMgrRescanProblem.clear();
+        packLooks.start(folder, lookInPack);
+    }
+
+    void ImGuiOverlay::takeSearchedPacks()
+    {
+        const std::vector<PackFolders> finished = packLooks.takeFinished();
+        if (finished.empty())
+            return;
+        for (const PackFolders& found : finished)
+        {
+            putFoundUnder(found.folder, shaderMgrShaderPaths, found.shaders);
+            putFoundUnder(found.folder, shaderMgrTexturePaths, found.textures);
+            if (found.problem.empty())
+                continue;
+            shaderMgrRescanProblem += (shaderMgrRescanProblem.empty() ? "" : "\n") + found.problem;
+            Logger::warn("Shader Manager: " + found.problem);
+        }
+        Logger::info("Shader Manager: Found " + std::to_string(shaderMgrShaderPaths.size()) + " shader paths, " + std::to_string(shaderMgrTexturePaths.size())
+                     + " texture paths");
+        saveShaderPacks();
+    }
 
     void ImGuiOverlay::renderShaderManagerView()
     {
@@ -33,33 +78,19 @@ namespace vkBasalt
             shaderMgrInitialized = true;
         }
 
-        auto saveConfig = [&]() {
-            ShaderManagerConfig config;
-            config.parentDirectories = shaderMgrParentDirs;
-            config.discoveredShaderPaths = shaderMgrShaderPaths;
-            config.discoveredTexturePaths = shaderMgrTexturePaths;
-            shaderMgrSaveFailed = !ConfigSerializer::saveShaderManagerConfig(config);
-            shaderPathsChanged  = true;
-        };
-
         const OverlayPalette& palette = activePalette();
-        const char*           homeDir = std::getenv("HOME");
-        const std::string     home    = homeDir != nullptr ? homeDir : "";
-        const auto            tidy    = [&](const std::string& path) {
-            return !home.empty() && path.rfind(home + "/", 0) == 0 ? "~" + path.substr(home.size()) : path;
-        };
         const auto lastPart = [](const std::string& path) {
             const size_t slash = path.find_last_of('/');
-            return slash == std::string::npos ? path : path.substr(slash + 1);
+            return slash == std::string::npos || slash + 1 == path.size() ? path : path.substr(slash + 1);
         };
         const auto relative = [&](const std::string& path) {
             for (const std::string& pack : shaderMgrParentDirs)
-                if (path.rfind(pack + "/", 0) == 0)
+                if (isUnder(path, pack))
                     return lastPart(pack) + path.substr(pack.size());
-            return tidy(path);
+            return homeShortened(path);
         };
         const auto under = [](const std::vector<std::string>& paths, const std::string& pack) {
-            return std::count_if(paths.begin(), paths.end(), [&](const std::string& path) { return path.rfind(pack + "/", 0) == 0; });
+            return std::count_if(paths.begin(), paths.end(), [&](const std::string& path) { return isUnder(path, pack); });
         };
         const auto removeButton = [&](const char* removeLabel, float rowStart, float rowWidth, const char* tip) {
             const float button = ui::px(ui::Size::inRow);
@@ -85,15 +116,15 @@ namespace vkBasalt
         ImGui::SetItemTooltip("Folders holding ReShade shader packs, saved for every game.\nEach is searched for Shaders/ and Textures/ folders.");
         ui::alignRight(ui::buttonWidth("Browse...") + ImGui::GetStyle().ItemSpacing.x + ui::buttonWidth("Rescan all"));
         if (ui::button("Browse..."))
-        {
-            dirBrowser.SetTitle("Choose a shader pack folder");
-            const char* home = std::getenv("HOME");
-            dirBrowser.SetPwd(home ? home : "/");
-            dirBrowser.Open();
-        }
+            pickPath({OverlaySection::Shaders, "Choose a shader pack", "", [this](const std::string& folder) { addShaderPack(folder); }}, "");
 
         ImGui::SameLine();
-        const bool rescan = ui::button("Rescan all");
+        if (ui::button("Rescan all"))
+        {
+            shaderMgrRescanProblem.clear();
+            for (const std::string& pack : shaderMgrParentDirs)
+                packLooks.start(pack, lookInPack);
+        }
         ImGui::SetItemTooltip("Looks again in every pack for its Shaders and Textures folders");
         if (!shaderMgrRescanProblem.empty())
         {
@@ -117,8 +148,10 @@ namespace vkBasalt
             const float        rowWidth = ImGui::GetContentRegionAvail().x;
             const long         shaders  = under(shaderMgrShaderPaths, pack);
             const long         textures = under(shaderMgrTexturePaths, pack);
-            char               found[64];
-            std::snprintf(found, sizeof(found), "%ld shader, %ld texture %s", shaders, textures, textures == 1 ? "folder" : "folders");
+            const bool         looking  = packLooks.looking(pack);
+            char               found[64] = "looking...";
+            if (!looking)
+                std::snprintf(found, sizeof(found), "%ld shader, %ld texture %s", shaders, textures, textures == 1 ? "folder" : "folders");
             const float        foundW   = ImGui::CalcTextSize(found).x;
             const float        textRoom = rowWidth - ui::px(ui::Size::inRow) - foundW - 2.0f * ui::px(ui::Size::gap);
             ImGui::BeginGroup();
@@ -126,14 +159,14 @@ namespace vkBasalt
             ImGui::TextUnformatted(ui::elideStart(lastPart(pack), textRoom).c_str());
             ImGui::PopFont();
             ImGui::PushFont(nullptr, FontSize::caption);
-            ImGui::TextColored(palette.muted, "%s", ui::elideStart(tidy(pack), textRoom).c_str());
+            ImGui::TextColored(palette.muted, "%s", ui::elideStart(homeShortened(pack), textRoom).c_str());
             ImGui::PopFont();
             ImGui::EndGroup();
             ImGui::SetItemTooltip("%s", pack.c_str());
             ImGui::SameLine();
             ImGui::SetCursorScreenPos(ImVec2(rowStart + rowWidth - ui::px(ui::Size::inRow) - ui::px(ui::Size::gap) - foundW, ImGui::GetCursorScreenPos().y));
             ImGui::AlignTextToFramePadding();
-            ImGui::TextColored(shaders == 0 ? palette.warn : palette.muted, "%s", found);
+            ImGui::TextColored(shaders == 0 && !looking ? palette.warn : palette.muted, "%s", found);
             if (removeButton("X##pack", rowStart, rowWidth, "Remove this pack and the folders found in it"))
                 removeIdx = static_cast<int>(i);
             ImGui::PopID();
@@ -142,36 +175,12 @@ namespace vkBasalt
 
         if (removeIdx >= 0)
         {
-            const std::string removed = shaderMgrParentDirs[static_cast<size_t>(removeIdx)] + "/";
-            const auto        under   = [&](const std::string& path) { return path.rfind(removed, 0) == 0; };
-            shaderMgrShaderPaths.erase(std::remove_if(shaderMgrShaderPaths.begin(), shaderMgrShaderPaths.end(), under), shaderMgrShaderPaths.end());
-            shaderMgrTexturePaths.erase(std::remove_if(shaderMgrTexturePaths.begin(), shaderMgrTexturePaths.end(), under), shaderMgrTexturePaths.end());
+            const std::string removed = shaderMgrParentDirs[static_cast<size_t>(removeIdx)];
+            packLooks.stop(removed);
+            putFoundUnder(removed, shaderMgrShaderPaths, {});
+            putFoundUnder(removed, shaderMgrTexturePaths, {});
             shaderMgrParentDirs.erase(shaderMgrParentDirs.begin() + removeIdx);
-            saveConfig();
-        }
-
-        if (rescan)
-        {
-            std::vector<std::string> shaderPaths, texturePaths;
-            shaderMgrRescanProblem.clear();
-            for (const auto& parentDir : shaderMgrParentDirs)
-            {
-                std::error_code unreadable;
-                if (std::filesystem::is_directory(parentDir, unreadable))
-                    ConfigSerializer::scanShaderTree(parentDir, shaderPaths, texturePaths);
-                else
-                    shaderMgrRescanProblem += (shaderMgrRescanProblem.empty() ? "" : "\n") + parentDir +
-                                              (unreadable ? " cannot be read: " + unreadable.message() : std::string(" is not a folder"));
-            }
-            if (!shaderMgrRescanProblem.empty())
-                Logger::warn("Shader Manager: " + shaderMgrRescanProblem);
-            const std::set<std::string> shaderSet(shaderPaths.begin(), shaderPaths.end());
-            const std::set<std::string> textureSet(texturePaths.begin(), texturePaths.end());
-            shaderMgrShaderPaths.assign(shaderSet.begin(), shaderSet.end());
-            shaderMgrTexturePaths.assign(textureSet.begin(), textureSet.end());
-            Logger::info("Shader Manager: Found " + std::to_string(shaderMgrShaderPaths.size()) +
-                " shader paths, " + std::to_string(shaderMgrTexturePaths.size()) + " texture paths");
-            saveConfig();
+            saveShaderPacks();
         }
         ui::groupGap();
         ui::sectionLabel("Found in the packs");
@@ -195,7 +204,7 @@ namespace vkBasalt
                 if (removeShaderIdx >= 0)
                 {
                     shaderMgrShaderPaths.erase(shaderMgrShaderPaths.begin() + removeShaderIdx);
-                    saveConfig();
+                    saveShaderPacks();
                 }
             }
             ImGui::TreePop();
@@ -221,7 +230,7 @@ namespace vkBasalt
                 if (removeTextureIdx >= 0)
                 {
                     shaderMgrTexturePaths.erase(shaderMgrTexturePaths.begin() + removeTextureIdx);
-                    saveConfig();
+                    saveShaderPacks();
                 }
             }
             ImGui::TreePop();
@@ -255,43 +264,9 @@ namespace vkBasalt
             if (ui::button("Test all shaders", ui::Kind::Primary))
                 startShaderTest();
             ImGui::EndDisabled();
-            ImGui::SetItemTooltip("%s", shaderMgrShaderPaths.empty() ? "No shader folders yet: add a pack, then Rescan all"
+            ImGui::SetItemTooltip("%s", shaderMgrShaderPaths.empty() ? "No shader folders yet: add a pack"
                                                                      : "Compile every .fx shader in the shader folders to find the ones that fail");
         }
-
-        ImGuiErrorRecoveryState beforeBrowser;
-        ImGui::ErrorRecoveryStoreState(&beforeBrowser);
-        try
-        {
-            dirBrowser.Display();
-        }
-        catch (const std::filesystem::filesystem_error& e)
-        {
-            ImGui::ErrorRecoveryTryToRecoverState(&beforeBrowser);
-            dirBrowser.Close();
-            shaderMgrRescanProblem = std::string("the folder browser could not open a folder: ") + e.what();
-            Logger::warn("Shader Manager: " + shaderMgrRescanProblem);
-        }
-        if (dirBrowser.HasSelected())
-        {
-            std::string selectedPath = dirBrowser.GetSelected().string();
-            bool exists = false;
-            for (const auto& dir : shaderMgrParentDirs)
-            {
-                if (dir == selectedPath)
-                {
-                    exists = true;
-                    break;
-                }
-            }
-            if (!exists)
-            {
-                shaderMgrParentDirs.push_back(selectedPath);
-                saveConfig();
-            }
-            dirBrowser.ClearSelected();
-        }
-
     }
 
 }

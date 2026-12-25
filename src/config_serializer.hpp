@@ -1,6 +1,7 @@
 #ifndef CONFIG_SERIALIZER_HPP_INCLUDED
 #define CONFIG_SERIALIZER_HPP_INCLUDED
 
+#include <functional>
 #include <string>
 #include <vector>
 #include <map>
@@ -110,7 +111,8 @@ namespace vkBasalt
         static bool saveSettings(const VkBasaltSettings& settings);
 
         static ShaderManagerConfig loadShaderManagerConfig();
-        static void scanShaderTree(const std::string& dir, std::vector<std::string>& shaderPaths, std::vector<std::string>& texturePaths);
+        static void scanShaderTree(const std::string& dir, std::vector<std::string>& shaderPaths, std::vector<std::string>& texturePaths,
+                                   const std::function<bool()>& stopped = {});
         static bool saveShaderManagerConfig(const ShaderManagerConfig& config);
 
         static std::string detectGameName();

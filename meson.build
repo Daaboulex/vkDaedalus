@@ -48,7 +48,6 @@ if get_option('with_so')
     stb_dep = subproject('stb').get_variable('stb_dep')
     stb_image_resize_dep = subproject('stb_image_resize').get_variable('stb_image_resize_dep')
     imgui_dep = subproject('imgui').get_variable('imgui_dep')
-    imgui_filebrowser_dep = subproject('imgui-filebrowser').get_variable('imgui_filebrowser_dep')
     reshade_dep = subproject('reshade').get_variable('reshade_dep')
     anticheat_rules_ini = subproject('filedetectionrulesets').get_variable('anticheat_rules_ini')
     tomlplusplus_dep = subproject('tomlplusplus').get_variable('tomlplusplus_dep')
@@ -271,6 +270,17 @@ if get_option('with_so')
         dependencies : [dependency('threads')])
     test('effect-compile-jobs', effect_compile_jobs_test, timeout : 60)
 
+    folder_listing_test = executable('folder-listing-test',
+        'test/folder_listing_test.cpp', 'src/overlay/folder_listing.cpp',
+        include_directories : include_directories('src'))
+    test('folder-listing', folder_listing_test, args : [meson.current_build_dir() / 'test-folder-listing'])
+
+    pack_search_test = executable('pack-search-test',
+        'test/pack_search_test.cpp', 'src/overlay/pack_search.cpp', 'src/config_serializer.cpp', 'src/logger.cpp',
+        include_directories : include_directories('src'),
+        dependencies : [dependency('threads')])
+    test('pack-search', pack_search_test, args : [meson.current_build_dir() / 'test-pack-search'], timeout : 60)
+
     background_work_test = executable('background-work-test',
         'test/background_work_test.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),
@@ -339,6 +349,11 @@ if get_option('with_so')
         include_directories : include_directories('src'),
         dependencies : [dl_dep])
     test('conflicting-layer', conflicting_layer_test, args : [conflicting_layer_stand_in.full_path()], depends : conflicting_layer_stand_in)
+
+    layer_loads_test = executable('layer-loads-test',
+        'test/layer_loads_test.cpp',
+        dependencies : [dl_dep])
+    test('layer-loads', layer_loads_test, args : [layer_lib.full_path(), meson.current_build_dir() / 'test-layer-loads'], depends : layer_lib)
 
     logger_cost_test = executable('logger-cost-test',
         'test/logger_cost_test.cpp', 'src/logger.cpp',
