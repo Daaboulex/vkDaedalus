@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  layer:
-    name: Layer and helpers
+  renderer:
+    name: Renderer with one image usage
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -17,19 +17,17 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          nix build -L --out-link layer .#packages.x86_64-linux.vkdaedalus 2>&1 | tail -30
-          nix build -L --out-link helpers .#packages.x86_64-linux.vkdaedalus-live.helpers 2>&1 | tail -10
+          nix build -L --impure --out-link renderer --expr '(builtins.getFlake "github:Daaboulex/mako-nix/c36f785").packages.x86_64-linux.mako-renderer.overrideAttrs (old: { patches = (old.patches or [ ]) ++ [ ./trial-same-usage.patch ]; })' 2>&1 | tail -40
           mkdir out
-          readlink layer helpers > out/path.txt
-          nix path-info --recursive --sigs ./layer ./helpers | grep -v cache.nixos.org-1 | awk '{ print $1 }' > out/own.txt
+          readlink renderer > out/path.txt
+          nix path-info --recursive --sigs ./renderer | grep -v cache.nixos.org-1 | awk '{ print $1 }' > out/own.txt
           cat out/own.txt
           xargs nix-store --query --references < out/own.txt | sort -u > all.txt
           grep -vxF -f out/own.txt all.txt > out/references.txt
           xargs nix-store --export < out/own.txt | zstd -T0 > out/own.nar.zst
-          cat out/path.txt
           ls -l out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mako-layer
+          name: mako-one-usage
           path: out
           retention-days: 1

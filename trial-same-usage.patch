@@ -1,0 +1,76 @@
+--- a/engine/mako-backend/src/mako.cpp
++++ b/engine/mako-backend/src/mako.cpp
+@@ -511,9 +511,9 @@
+         try {
+             return {
+                 vk::Image(vk, extent, format,
+-                    VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, sourceFds.take()),
++                    vk::sharedImageUsage, sourceFds.take()),
+                 vk::Image(vk, extent, format,
+-                    VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, sourceFds.take())
++                    vk::sharedImageUsage, sourceFds.take())
+             };
+         } catch (const std::exception& e) {
+             throw backend::error("Unable to import destination images", e);
+@@ -529,7 +529,7 @@
+ 
+             for (size_t index = 0; index < destFds.size(); ++index)
+                 destImages.emplace_back(vk, extent, format,
+-                    VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, destFds.take());
++                    vk::sharedImageUsage, destFds.take());
+ 
+             return destImages;
+         } catch (const std::exception& e) {
+--- a/engine/mako-common/include/mako-common/vulkan/image.hpp
++++ b/engine/mako-common/include/mako-common/vulkan/image.hpp
+@@ -13,6 +13,13 @@
+ namespace vk {
+     class ImageMemoryPool;
+ 
++    /// Usage of every image shared between two devices. Vulkan requires the
++    /// importing image to be identical to the exported one
++    /// (VUID-VkMemoryDedicatedAllocateInfo-image-01878), so both ends use this.
++    inline constexpr VkImageUsageFlags sharedImageUsage =
++        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
++        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
++
+     /// vulkan image
+     class Image {
+     public:
+--- a/engine/mako-render/src/swapchain/create.cpp
++++ b/engine/mako-render/src/swapchain/create.cpp
+@@ -474,14 +474,14 @@
+         for (int& fd : sourceFds)
+             this->sourceImages.emplace_back(vk,
+                 generationExtent, this->colorPipeline.exchangeFormat,
+-                sourceImageUsage,
++                sourceImageUsage | vk::sharedImageUsage,
+                 std::nullopt, &fd);
+ 
+         this->destinationImages.reserve(destinationFds.size());
+         for (int& fd : destinationFds)
+             this->destinationImages.emplace_back(vk,
+                 generationExtent, this->colorPipeline.exchangeFormat,
+-                VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
++                vk::sharedImageUsage,
+                 std::nullopt, &fd);
+ 
+         int syncFd{-1};
+--- a/engine/mako-render/src/swapchain/resources.cpp
++++ b/engine/mako-render/src/swapchain/resources.cpp
+@@ -185,13 +185,13 @@
+     for (int& fd : sourceFds) {
+         resources.sourceImages.emplace_back(vk,
+             extent, pipeline.exchangeFormat,
+-            sourceImageUsage,
++            sourceImageUsage | vk::sharedImageUsage,
+             std::nullopt, &fd);
+     }
+     for (int& fd : destinationFds) {
+         resources.destinationImages.emplace_back(vk,
+             extent, pipeline.exchangeFormat,
+-            VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
++            vk::sharedImageUsage,
+             std::nullopt, &fd);
+     }
+ 
