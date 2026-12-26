@@ -20,6 +20,8 @@ namespace vkBasalt
                                                    VkMemoryPropertyFlags wanted,
                                                    VkMemoryPropertyFlags avoided);
 
+    std::optional<uint32_t> findSystemMemoryType(LogicalDevice* pLogicalDevice, uint32_t typeFilter);
+
     VkResult allocateTrackedMemory(LogicalDevice*               pLogicalDevice,
                                    const VkMemoryAllocateInfo*  pAllocateInfo,
                                    const VkAllocationCallbacks* pAllocator,

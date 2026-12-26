@@ -52,9 +52,7 @@ namespace vkBasalt
             }
             VkMemoryRequirements onExporter{};
             exporter.vkd.GetBufferMemoryRequirements(exporter.device, shared.exportedBuffer, &onExporter);
-            const std::optional<uint32_t> exportType = findMemoryTypeAvoiding(
-                &exporter, onExporter.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+            const std::optional<uint32_t> exportType = findSystemMemoryType(&exporter, onExporter.memoryTypeBits);
             if (!exportType)
                 throw ChainRefusal(named(exporter) + " offers no system-memory type for a buffer it shares");
             VkMemoryDedicatedAllocateInfo dedicatedExport{};
