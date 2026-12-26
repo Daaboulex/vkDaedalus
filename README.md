@@ -19,11 +19,11 @@ Open the vkDaedalus application and switch a game on, or set its launch options 
 
 ![The overlay over a running game, page by page](docs/screenshots/tour.gif)
 
-| Effects | Add effects | Frame generation |
-|---|---|---|
-| ![The Effects page](docs/screenshots/ui-01-effects.png) | ![Adding effects](docs/screenshots/fx-09-two-chosen.png) | ![The Frame generation page](docs/screenshots/fg-03-on.png) |
-| **GPUs** | **Performance** | **Settings** |
-| ![The GPUs page](docs/screenshots/ui-11-gpus.png) | ![The Performance page](docs/screenshots/ui-10-performance.png) | ![The Settings page](docs/screenshots/ui-09-settings.png) |
+| Effects | Add effects | Frame generation with lsfg-vk | Frame generation with MAKO |
+|---|---|---|---|
+| ![The Effects page](docs/screenshots/ui-01-effects.png) | ![Adding effects](docs/screenshots/fx-09-two-chosen.png) | ![The Frame generation page running lsfg-vk](docs/screenshots/fg-03-on.png) | ![The Frame generation page running MAKO](docs/screenshots/all-02-frame-generation.png) |
+| **Scaling** | **GPUs** | **Performance** | **Settings** |
+| ![The Scaling page](docs/screenshots/all-03-scaling.png) | ![The GPUs page](docs/screenshots/ui-11-gpus.png) | ![The Performance page](docs/screenshots/ui-10-performance.png) | ![The Settings page](docs/screenshots/ui-09-settings.png) |
 
 The screenshots are real frames from the live test's gallery.
 

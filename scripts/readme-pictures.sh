@@ -2,8 +2,8 @@
 set -u
 
 [ "$#" -eq 2 ] || { echo "usage: readme-pictures <gallery folder> <pictures folder>" >&2; exit 2; }
-tour=(ui-01-effects fx-09-two-chosen fx-06b-pack-annotations fg-03-on ui-11-gpus ui-10-performance ui-09-settings)
-panels=(ui-01-effects fx-09-two-chosen fg-03-on ui-11-gpus ui-10-performance ui-09-settings)
+tour=(ui-01-effects fx-09-two-chosen fx-06b-pack-annotations fg-03-on all-02-frame-generation all-03-scaling ui-11-gpus ui-10-performance ui-09-settings all-07-hud)
+panels=(ui-01-effects fx-09-two-chosen fg-03-on all-02-frame-generation all-03-scaling ui-11-gpus ui-10-performance ui-09-settings)
 panel_in_a_720p_window=448x720+0+0
 frames=()
 for state in "${tour[@]}" "${panels[@]}"; do
