@@ -107,8 +107,9 @@ parameters, Settings, the HUD menu, the Frame path tab, Performance, the GPU rea
 1024 by 768 game, Frame generation switched on, the GPU
 menu and the GPUs page, then Performance and the GPUs page again with
 Per-effect GPU timing on and a row on GPU 2, the MAKO page's states and the
-Scaling page, each state of the two layers and the rail on each display
-shape. Each run replaces the folder whole
+Scaling page, each state of the two layers, the rail on each display
+shape and, with `--mako`, every page and the HUD of a game that runs everything
+at once. Each run replaces the folder whole
 and names any state it did not reach. On that GPU the fault layer sits under
 every other layer and gives each GPU a neutral name, so no picture names the
 machine it was shot on; a run whose game or layer was told a real name fails.
@@ -141,7 +142,11 @@ effects before, the layer must warn of the order, and below it must not. With
 `--mako` naming a MAKO build that has MAKO FG, the offload lane runs MAKO FG at
 2x the same way with cas on GPU 1 and smaa on GPU 2 in both orders: the layer
 must present once or twice per game frame, name MAKO's place, and add no
-validation report to a run of MAKO alone. The frame generation lane then switches lsfg-vk while
+validation report to a run of MAKO alone. With any MAKO build whose model is
+installed, that lane also starts vkcube through vkdaedalus-run with everything on
+at once: MAKO generating at 2x and scaling, smaa on GPU 1, cas on GPU 2 and the
+HUD. The rail must show both of MAKO's figures and no page may ask for
+vkdaedalus-run. The frame generation lane then switches lsfg-vk while
 vkcube runs cas, smaa and uniform_smoke, with one counting layer above lsfg-vk
 and one below it: the frame generation key off and on, then lsfg-vk's file at
 3x and at 1x. Each step must show 2, 1, 2, 3 and 1 frames for every frame the
@@ -176,9 +181,12 @@ reload its file at every step, and a step MAKO says waits for the game to
 rebuild its swapchain must get MAKO's request for that rebuild before it is
 counted. Each fixed step must show its multiplier for every frame the game
 draws, within 15%, Adaptive at least 1.05 and at most 3.45, and the layer's
-frame rates must name Adaptive and its target, in both orders. With MAKO set to
-generate on another GPU, the layer's frame rates must name its multiplier when
-MAKO's status says it generates and must not when it says it does not. Every run is
+frame rates must name Adaptive and its target, in both orders. In these runs and
+in the one with everything on, four shown frames in a row are read back: one that
+is a single colour, or nothing like the one before it, fails the case, unless MAKO
+alone shows broken frames as well, which is listed as a MEAS line. With MAKO set to generate on another GPU, the layer's frame
+rates must name its multiplier when MAKO's status says it generates and must not
+when it says it does not. Every run is
 validation clean against one of MAKO alone. For the Sharpness run and the
 frame generation runs, that run of MAKO alone has the other layers, the file
 and the frame count of the run it is compared with and takes the same steps,
