@@ -7,39 +7,28 @@ permissions:
   contents: read
 
 jobs:
-  mako:
-    name: MAKO ${{ matrix.version }}
+  layer:
+    name: Layer and helpers
     runs-on: ubuntu-latest
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - version: v5.0.0
-            rev: 8c32253bf50b31c4ed005b8c38610fb270a3ae2a
-            args: "{ }"
-          - version: v5.9.0
-            rev: c36f7857095893f99f684b97f61de9e931465d87
-            args: "{ withLayer32 = false; withLsfgFp16 = false; }"
+    timeout-minutes: 90
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
       - name: Build
         shell: bash
-        env:
-          REV: ${{ matrix.rev }}
-          ARGS: ${{ matrix.args }}
         run: |
-          nix build -L --out-link mako --expr "(builtins.getFlake \"github:Daaboulex/mako-nix/$REV\").packages.x86_64-linux.mako-renderer.override $ARGS" 2>&1 | tail -40
+          nix build -L --out-link layer .#packages.x86_64-linux.vkdaedalus 2>&1 | tail -30
+          nix build -L --out-link helpers .#packages.x86_64-linux.vkdaedalus-live.helpers 2>&1 | tail -10
           mkdir out
-          readlink mako > out/path.txt
-          nix path-info --recursive --sigs ./mako | grep -v cache.nixos.org-1 | cut -d' ' -f1 | tr -d '\t' > out/own.txt
+          readlink layer helpers > out/path.txt
+          nix path-info --recursive --sigs ./layer ./helpers | grep -v cache.nixos.org-1 | cut -d' ' -f1 | tr -d '\t' > out/own.txt
           xargs nix-store --query --references < out/own.txt | sort -u > all.txt
           grep -vxF -f out/own.txt all.txt > out/references.txt
           xargs nix-store --export < out/own.txt | zstd -T0 > out/own.nar.zst
-          wc -l out/own.txt out/references.txt
+          cat out/path.txt
           ls -l out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mako-${{ matrix.version }}
+          name: mako-layer
           path: out
           retention-days: 1

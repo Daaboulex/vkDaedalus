@@ -40,6 +40,17 @@ namespace vkBasalt
         }
         return std::nullopt;
     }
+
+    std::optional<uint32_t> findSystemMemoryType(LogicalDevice* pLogicalDevice, uint32_t typeFilter)
+    {
+        VkPhysicalDeviceMemoryProperties memory;
+        pLogicalDevice->vki.GetPhysicalDeviceMemoryProperties(pLogicalDevice->physicalDevice, &memory);
+        // why: a GPU that shares one memory with the processor must call that heap device-local, so there it is the system's memory
+        const bool sharedWithTheProcessor = std::all_of(memory.memoryHeaps, memory.memoryHeaps + memory.memoryHeapCount,
+                                                        [](const VkMemoryHeap& heap) { return heap.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT; });
+        return findMemoryTypeAvoiding(pLogicalDevice, typeFilter, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                                      sharedWithTheProcessor ? 0 : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    }
 }
 
 namespace vkBasalt

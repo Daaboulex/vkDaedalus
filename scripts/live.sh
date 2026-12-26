@@ -178,7 +178,8 @@ GALLERY_STATES=(ui-00-launch-notice ui-01-effects ui-13-fixed-file ui-04a-move-u
     row-16x9-1-three row-16x9-2-four row-16x9-3-scaling row-16x10-1-three row-16x10-2-four row-16x10-3-scaling
     row-4x3-1-three row-4x3-2-four row-4x3-3-scaling row-21x9-1-three row-21x9-2-four row-21x9-3-scaling
     row-32x9-1-three row-32x9-2-four row-32x9-3-scaling row-portrait-1-three row-portrait-2-four row-portrait-3-scaling
-    row-800x600-1-three row-800x600-2-four row-800x600-3-scaling)
+    row-800x600-1-three row-800x600-2-four row-800x600-3-scaling
+    all-01-effects all-02-frame-generation all-03-scaling all-04-gpus all-05-performance all-06-settings all-07-hud)
 if [ -n "$gallery" ]; then
     for tool in xwd xwdtopnm pnmtopng; do
         if ! command -v "$tool" >/dev/null; then
@@ -514,6 +515,10 @@ run() {
     if [ "$enable" = 1 ] && [[ " $* " == *" VKDAEDALUS_UI_MAP="* ]] && in_the_gallery "$log"; then
         if [[ ":$layers:" != *":$FAULT:"* ]]; then layers=$(with_the_fault_layer_lowest "$layers"); fi
         vars+=(FAULT_INJECT_GPU_NAME="$GALLERY_GPU_NAME")
+    fi
+    if [ -n "${SOFTWARE_GPU_STANDS_IN:-}" ]; then
+        if [[ ":$layers:" != *":$FAULT:"* ]]; then layers=$(with_the_fault_layer_lowest "$layers"); fi
+        vars+=(FAULT_INJECT_SOFTWARE_GPU_STANDS_IN=1)
     fi
     if [ -n "$layers" ]; then vars+=(VK_INSTANCE_LAYERS="$layers"); fi
     if [[ "$layers" == *"$MOCK"* ]]; then vars+=(MOCK_FRAMEGEN_REENTER_LOADER=1); else vars+=(DISABLE_MOCK_FRAMEGEN=1); fi
@@ -7348,6 +7353,106 @@ mako_other_gpu_case() {
     done
 }
 
+everything_home() {
+    local home="$1" model="$2" dll="$3" gpu="$4"
+    fresh_home "$home" smaa:cas
+    mkdir -p "$home/.config/vkdaedalus/profiles" "$home/.config/mako-render"
+    printf 'overlayKey = %s\nhud = true\nhudItems = fps,frametime,slowest,effects\neffectGpuTiming = true\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
+    printf 'effects = smaa:cas\nframeGenerationLayer = mako\neffectsAfterFrameGeneration = true\ngpus = %s\ncas.gpu = 2\n' "$gpu" >"$home/.config/vkdaedalus/profiles/default.conf"
+    {
+        printf '%s\n' 'version = 2' '' '[global]'
+        if [ -n "$dll" ]; then printf 'dll = "%s"\n' "$dll"; fi
+        printf '%s\n' '' '[[profile]]' 'name = "vkdaedalus default"' 'active_in = "/vkcube"' "frame_generation_model = \"$model\"" 'frame_generation_provisioned = true' \
+            'frame_generation_enabled = true' 'multiplier = 2' 'scaling_enabled = true' 'scaling_method = "mako"' 'scaling_factor = 1.5' 'scaling_sharpness = 0.8'
+    } >"$home/.config/mako-render/conf.toml"
+}
+
+drive_everything() {
+    local log="$1" map="$2" name="$3" ui_log="$1.ui" window page section state caption
+    : >"$ui_log"
+    if ! wait_for_line '^MAKO Renderer: spatial scaling active: ' 1 "$log" || ! wait_for_line 'present cycle' 60 "$log" || ! wait_for_line 'rows from cas run on GPU 2 \(' 1 "$log"; then
+        ui_result "$ui_log" FAIL "$name" "the game never presented with MAKO scaling it and cas on GPU 2"
+        return 0
+    fi
+    window=$(DISPLAY="$PRIVATE_DISPLAY" xdotool search --onlyvisible --name '' | tail -1) || true
+    ui_take_window "$window"
+    if ! wait_for_line 'HUD shown while the overlay is closed: 4 lines \(fps,frametime,slowest,effects\)$' 1 "$log"; then
+        ui_result "$ui_log" FAIL "$name" "the HUD never drew its four lines: $(grep 'HUD shown' "$log" | tail -1)"
+        return 0
+    fi
+    if ! hold_key_until "$OVERLAY_KEY" 'overlay opened' 1 "$log"; then
+        ui_result "$ui_log" FAIL "$name" "$OVERLAY_KEY was held but the overlay never opened"
+        return 0
+    fi
+    if ! rail_says "$log" '^Frame generation entry: MAKO 2x; Scaling entry: [0-9]+x[0-9]+ to 1280x720$'; then
+        ui_result "$ui_log" FAIL "$name" "the rail says: $(rail_line "$log"), want MAKO at 2x and the size it scales to 1280x720"
+    fi
+    for page in "Effects|all-01-effects|the chain with smaa on GPU 1 and cas on GPU 2" "Frame generation|all-02-frame-generation|MAKO generating frames at 2x" \
+        "Scaling|all-03-scaling|MAKO scaling the game to the window" "GPUs|all-04-gpus|what runs on each GPU" \
+        "Performance|all-05-performance|the chain timed on both GPUs" "Settings|all-06-settings|the HUD with every item on"; do
+        IFS='|' read -r section state caption <<<"$page"
+        ui_click "$map" "$section" 1 "$log" || true
+        sleep 1
+        ui_state "$map" "$state" "$ui_log" "$caption"
+    done
+    ui_states_verdict "$ui_log"
+    hold_key_until "$OVERLAY_KEY" 'overlay closed' 1 "$log" || true
+    if ! gallery_shot "$map" all-07-hud; then ui_result "$ui_log" FAIL "the gallery shows each state" "all-07-hud came out as the same picture as the state before it"; fi
+    gallery_index "$map" all-07-hud "$ui_log" "the HUD over the game with the overlay closed"
+}
+
+everything_case() {
+    local every="$1" dir="$2" other="$3" name="everything on at once, every page live" model=mako-fg dll="" why control log home chome map wrong=() verdict caseName detail
+    if [ -z "$other" ]; then
+        record SKIP "$name" "this machine has no second GPU in the instance"
+        return 0
+    elif [ -z "$mako_manifest" ]; then
+        record SKIP "$name" "$(mako_skip)"
+        return 0
+    elif [ ! -x "$VKB_LAYER/bin/vkdaedalus-run" ]; then
+        record SKIP "$name" "this build has no vkdaedalus-run (a plain meson build installs none)"
+        return 0
+    elif why=$(mako_fg_absent); then
+        model=lossless-scaling
+        dll="$(dirname "${lsfg_dll:-/none}")/Lossless.dll"
+        if [ -z "${lsfg_dll:-}" ] || [ ! -f "$dll" ]; then
+            record SKIP "$name" "$why, and no Lossless.dll beside the lsfg-vk.dll --lsfg-dll names"
+            return 0
+        fi
+    fi
+    local MAKO_DIR="$dir/real-mako-everything"
+    rm -rf "${MAKO_DIR:?}"
+    mkdir -p "$MAKO_DIR"
+    cp "$mako_manifest" "$MAKO_DIR/"
+    control="$dir/everything-control.log" chome="$dir/everything-control-home" log="$dir/everything.log" home="$dir/everything-home" map="$dir/everything.map"
+    everything_home "$chome" "$model" "$dll" "$other"
+    everything_home "$home" "$model" "$dll" "$other"
+    run "$control" "$chome" "$every" "$VALIDATION" 0 1 -- env ENABLE_MAKO=1 VK_ADD_IMPLICIT_LAYER_PATH="$MAKO_DIR" vkcube --c "$FRAMES" --wsi xcb --width 1280 --height 720
+    mako_alone_reports "$control"
+    if ! why=$(mako_ran "$control"); then
+        record FAIL "$name" "MAKO alone: $why"
+        return 0
+    fi
+    rm -f "$map"
+    background drive_everything "$log" "$map" "$name"
+    driver=$!
+    run_until_driver_ends "$log" "$home" "$every" "$VALIDATION" 1 1 -- env VKDAEDALUS_UI_MAP="$map" VK_ADD_IMPLICIT_LAYER_PATH="$MAKO_DIR" \
+        "$VKB_LAYER/bin/vkdaedalus-run" vkcube --wsi xcb --width 1280 --height 720
+    driver_finished "drive_everything"
+    while IFS=$'\t' read -r verdict caseName detail; do
+        if [ "$verdict" = FAIL ] && [ "$caseName" = "$name" ]; then wrong+=("$detail"); else record "$verdict" "$caseName" "$detail"; fi
+    done <"$log.ui"
+    if ! why=$(mako_ran "$log"); then wrong+=("$why"); fi
+    if grep -q -E '^MAKO Renderer: frame-generation (context )?initialization failed' "$log"; then wrong+=("MAKO generated no frames: $(grep -m1 -E 'initialization failed' "$log" | cut -c1-160)"); fi
+    if [ "$(count 'needs vkdaedalus-run' "$log")" -ne 0 ]; then wrong+=("a page said it needs vkdaedalus-run"); fi
+    if ! why=$(validation_verdict "$log" "$control"); then wrong+=("validation: $why"); fi
+    if [ "${#wrong[@]}" -gt 0 ]; then
+        record FAIL "$name" "$(printf '%s; ' "${wrong[@]}")"
+    else
+        record PASS "$name" "vkdaedalus-run started vkcube with MAKO's $model at 2x, scaling, smaa on GPU 1, cas on GPU 2 and the HUD, and the rail said: $(rail_line "$log"); validation clean against MAKO alone"
+    fi
+}
+
 mako_offload_home() {
     local home="$1"
     fresh_home "$home" cas:smaa
@@ -7361,6 +7466,7 @@ lane_offload() {
     local assigned="$2/offload-choice-assigned.log" helper="$2/offload-choice-helper.log" why mode listed other made absent
     local name="the game's GPU list and pick stay the game's" sharing="sharing extensions follow the profile"
     local -a DEVICE_SELECT=()
+    local SOFTWARE_GPU_STANDS_IN="$software_second_gpu"
     local enabled='vkDaedalus info: +the game'"'"'s device on .* enables the sharing extensions, as this profile lists another GPU'
     local refused='vkDaedalus warn: +this profile lists another GPU, but .* (lacks VK_[A-Za-z_]+|offers Vulkan below 1.1), so every effect runs on it'
     every=$(IFS=:; echo "${icds[*]}")
@@ -7455,12 +7561,15 @@ lane_offload() {
     fi
     mako_offload_case "$every" "$dir" "$other"
     mako_other_gpu_case "$every" "$dir" "$other"
+    local -a pinned=("VK_LOADER_DEVICE_ID_FILTER=${LANE_GPU_ID#*:}")
+    DEVICE_SELECT=("${pinned[@]}")
+    everything_case "$every" "$dir" "$other"
+    DEVICE_SELECT=()
     local crossing="the frame crosses to GPU 2 and comes back" mode chain=solid_fill:invert_input want="191 127 64" control="$2/offload-pixels-control.log"
     if [ -z "$other" ]; then
         record SKIP "$crossing" "this machine has no second GPU in the instance"
         return
     fi
-    local -a pinned=("VK_LOADER_DEVICE_ID_FILTER=${LANE_GPU_ID#*:}")
     for mode in control on-game on-helper; do
         local log="$dir/offload-pixels-$mode.log" home="$dir/offload-pixels-$mode-home" shot="$dir/offload-pixels-$mode-shots"
         fresh_home "$home" "$chain"
@@ -7610,7 +7719,11 @@ lane_offload() {
     DEVICE_SELECT=("${pinned[@]}")
     offload_chain_case "$dir" "$every" "$control" "the chain returns to GPU 1 mid-chain" "$other" 'invert_input.gpu = 2\ninvert_again.gpu = 1' \
         'rows from invert_input run on GPU 2 \(' chain-back
-    offload_cost_case "$dir" "$every" "$other"
+    if [ -n "$software_second_gpu" ]; then
+        record SKIP "per-frame cost of a frame that crosses to GPU 2 and back" "GPU 2 is a software renderer here, and its speed says nothing about a GPU's"
+    else
+        offload_cost_case "$dir" "$every" "$other"
+    fi
     if [ -n "$third" ]; then
         offload_chain_case "$dir" "$every" "$control" "the chain crosses GPU 2 then GPU 3" "$other,$third" 'invert_input.gpu = 2\ninvert_again.gpu = 3' \
             "$(printf '%s\n%s' 'rows from invert_input run on GPU 2 \(' 'rows from invert_again run on GPU 3 \(')" chain-three
@@ -8107,6 +8220,7 @@ select_device() {
 
 DEVICE_SELECT=()
 gpus=()
+software_icd="" software_device=""
 for icd in "${icds[@]}"; do
     if summary=$(env -u DISPLAY -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" VK_DRIVER_FILES="$icd" vulkaninfo --summary 2>&1); then probe=ok; else probe="vulkaninfo exit $?"; fi
     records=$(device_records "$summary")
@@ -8121,6 +8235,7 @@ for icd in "${icds[@]}"; do
                 ;;
             PHYSICAL_DEVICE_TYPE_CPU)
                 echo "skip  $(basename "$icd"): software renderer ($device), not a GPU"
+                software_icd=$icd software_device=$device
                 ;;
             *)
                 echo "skip  $(basename "$icd"): unrecognised device type $type ($device)"
@@ -8130,6 +8245,11 @@ for icd in "${icds[@]}"; do
 done
 
 physical_gpus=$(printf '%s\n' "${gpus[@]}" | awk -F'|' 'NF { print $2 ":" $3 }' | sort -u | awk 'NF { n++ } END { print n + 0 }')
+software_second_gpu=""
+if [ "$physical_gpus" -eq 1 ] && [ -n "$software_icd" ]; then
+    software_second_gpu=$software_icd
+    echo "this machine has one GPU, so $software_device stands in for the second one where a case needs two"
+fi
 lost_gpus=""
 if [ "$explicit_icds" -eq 0 ]; then
     kernel_gpus=()
@@ -8209,6 +8329,7 @@ done < <(declare -f | awk -v lanes="${LANES[*]} ${LANES_RUN_ALONE[*]}" '
     }' | while read -r lane functions; do echo "$lane $(tr ' ' '\n' <<<"$functions" | sort | tr '\n' ' ')"; done)
 option_layers=("mako $mako_manifest" "lsfg-vk $lsfg_manifest")
 for manifest in "${extra_layers[@]}"; do option_layers+=("layer $manifest"); done
+if [ -n "$software_second_gpu" ]; then option_layers+=("second-gpu $software_second_gpu"); fi
 options="dll ${lsfg_dll:+$(sha256_of <"$lsfg_dll")}"
 for entry in "${option_layers[@]}"; do
     manifest=${entry#* }
