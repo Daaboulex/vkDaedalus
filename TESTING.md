@@ -49,6 +49,12 @@ launcher.
 Pass driver manifests as arguments to test only those, for example
 `nix run .#live -- /run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json`.
 
+On a machine with one GPU, Mesa's software driver stands in for GPU 2 in the
+offload lane where it is installed: the fault layer describes it to the layer as
+a GPU, since the layer itself never offers a software renderer. Frames then
+cross to it and back as they do between two GPUs, and only the case that
+measures the crossing's cost is skipped, as its speed says nothing about a GPU's.
+
 `nix run .#live -- --parallel` runs the lanes side by side: every driver and
 GPU it would test at the same time (two drivers for one GPU, like two Mesa
 installs, share that GPU), and the lanes of one GPU beside each other, as many
@@ -170,7 +176,9 @@ reload its file at every step, and a step MAKO says waits for the game to
 rebuild its swapchain must get MAKO's request for that rebuild before it is
 counted. Each fixed step must show its multiplier for every frame the game
 draws, within 15%, Adaptive at least 1.05 and at most 3.45, and the layer's
-frame rates must name Adaptive and its target, in both orders. Every run is
+frame rates must name Adaptive and its target, in both orders. With MAKO set to
+generate on another GPU, the layer's frame rates must name its multiplier when
+MAKO's status says it generates and must not when it says it does not. Every run is
 validation clean against one of MAKO alone. For the Sharpness run and the
 frame generation runs, that run of MAKO alone has the other layers, the file
 and the frame count of the run it is compared with and takes the same steps,

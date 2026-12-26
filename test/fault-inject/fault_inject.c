@@ -337,6 +337,16 @@ static const char* gpu_name(void)
     return name ? name : "";
 }
 
+static int software_gpu_stands_in(void)
+{
+    return getenv("FAULT_INJECT_SOFTWARE_GPU_STANDS_IN") != NULL;
+}
+
+static int describes_gpus(void)
+{
+    return *gpu_name() || software_gpu_stands_in();
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL fault_CreateInstance(const VkInstanceCreateInfo*  info,
                                                            const VkAllocationCallbacks* alloc,
                                                            VkInstance*                  inst)
@@ -364,7 +374,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL fault_CreateInstance(const VkInstanceCreat
         return VK_ERROR_TOO_MANY_OBJECTS;
     }
     // why: asked for once the instance is made, the loader answers with the top layer's function, which calls back into this one
-    if (*gpu_name())
+    if (describes_gpus())
         instance_record(*inst)->EnumeratePhysicalDevices = (PFN_vkEnumeratePhysicalDevices) gipa(*inst, "vkEnumeratePhysicalDevices");
     return r;
 }
@@ -399,7 +409,15 @@ static void name_gpu(InstanceRecord* record, VkPhysicalDevice phys, char* name)
     snprintf(name, VK_MAX_PHYSICAL_DEVICE_NAME_SIZE, "%s", gpu_name());
 }
 
-static VKAPI_ATTR void VKAPI_CALL name_GetPhysicalDeviceProperties(VkPhysicalDevice phys, VkPhysicalDeviceProperties* props)
+static void describe_gpu(InstanceRecord* record, VkPhysicalDevice phys, VkPhysicalDeviceProperties* props)
+{
+    if (*gpu_name())
+        name_gpu(record, phys, props->deviceName);
+    if (software_gpu_stands_in() && props->deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU)
+        props->deviceType = VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU;
+}
+
+static VKAPI_ATTR void VKAPI_CALL describe_GetPhysicalDeviceProperties(VkPhysicalDevice phys, VkPhysicalDeviceProperties* props)
 {
     InstanceRecord* record = instance_record(phys);
     if (!record)
@@ -409,10 +427,10 @@ static VKAPI_ATTR void VKAPI_CALL name_GetPhysicalDeviceProperties(VkPhysicalDev
         return;
     }
     record->GetPhysicalDeviceProperties(phys, props);
-    name_gpu(record, phys, props->deviceName);
+    describe_gpu(record, phys, props);
 }
 
-static VKAPI_ATTR void VKAPI_CALL name_GetPhysicalDeviceProperties2(VkPhysicalDevice phys, VkPhysicalDeviceProperties2* props)
+static VKAPI_ATTR void VKAPI_CALL describe_GetPhysicalDeviceProperties2(VkPhysicalDevice phys, VkPhysicalDeviceProperties2* props)
 {
     InstanceRecord* record = instance_record(phys);
     if (!record)
@@ -422,7 +440,7 @@ static VKAPI_ATTR void VKAPI_CALL name_GetPhysicalDeviceProperties2(VkPhysicalDe
         return;
     }
     record->GetPhysicalDeviceProperties2(phys, props);
-    name_gpu(record, phys, props->properties.deviceName);
+    describe_gpu(record, phys, &props->properties);
 }
 
 static VKAPI_ATTR void VKAPI_CALL hide_GetPhysicalDeviceFormatProperties(VkPhysicalDevice phys, VkFormat format, VkFormatProperties* props)
@@ -648,8 +666,8 @@ VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL fault_GetInstanceProcAddr(VkInstance in
         record->GetPhysicalDeviceFormatProperties = (PFN_vkGetPhysicalDeviceFormatProperties) record->gipa(instance, pName);
         return record->GetPhysicalDeviceFormatProperties ? (PFN_vkVoidFunction) hide_GetPhysicalDeviceFormatProperties : NULL;
     }
-    if (*gpu_name() && (!strcmp(pName, "vkGetPhysicalDeviceProperties") || !strcmp(pName, "vkGetPhysicalDeviceProperties2")
-                        || !strcmp(pName, "vkGetPhysicalDeviceProperties2KHR")))
+    if (describes_gpus() && (!strcmp(pName, "vkGetPhysicalDeviceProperties") || !strcmp(pName, "vkGetPhysicalDeviceProperties2")
+                             || !strcmp(pName, "vkGetPhysicalDeviceProperties2KHR")))
     {
         const int plain = !strcmp(pName, "vkGetPhysicalDeviceProperties");
         if (plain)
@@ -658,7 +676,7 @@ VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL fault_GetInstanceProcAddr(VkInstance in
             record->GetPhysicalDeviceProperties2 = (PFN_vkGetPhysicalDeviceProperties2) record->gipa(instance, pName);
         if (!record->EnumeratePhysicalDevices || !(plain ? (void*) record->GetPhysicalDeviceProperties : (void*) record->GetPhysicalDeviceProperties2))
             return NULL;
-        return plain ? (PFN_vkVoidFunction) name_GetPhysicalDeviceProperties : (PFN_vkVoidFunction) name_GetPhysicalDeviceProperties2;
+        return plain ? (PFN_vkVoidFunction) describe_GetPhysicalDeviceProperties : (PFN_vkVoidFunction) describe_GetPhysicalDeviceProperties2;
     }
     if (!strcmp(pName, "vkEnumerateDeviceExtensionProperties") && *hidden_extension())
     {

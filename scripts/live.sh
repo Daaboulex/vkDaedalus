@@ -515,6 +515,10 @@ run() {
         if [[ ":$layers:" != *":$FAULT:"* ]]; then layers=$(with_the_fault_layer_lowest "$layers"); fi
         vars+=(FAULT_INJECT_GPU_NAME="$GALLERY_GPU_NAME")
     fi
+    if [ -n "${SOFTWARE_GPU_STANDS_IN:-}" ]; then
+        if [[ ":$layers:" != *":$FAULT:"* ]]; then layers=$(with_the_fault_layer_lowest "$layers"); fi
+        vars+=(FAULT_INJECT_SOFTWARE_GPU_STANDS_IN=1)
+    fi
     if [ -n "$layers" ]; then vars+=(VK_INSTANCE_LAYERS="$layers"); fi
     if [[ "$layers" == *"$MOCK"* ]]; then vars+=(MOCK_FRAMEGEN_REENTER_LOADER=1); else vars+=(DISABLE_MOCK_FRAMEGEN=1); fi
     if [ "$enable" = 1 ]; then vars+=(ENABLE_VKDAEDALUS=1); fi
@@ -7313,7 +7317,7 @@ mako_other_gpu_case() {
         fi
         for id in $list; do
             name="MAKO frame generation from $game on $id, $model"
-            makoId="0x$(tr a-f A-F <<<"${id%%:*}"):0x$(tr a-f A-F <<<"${id##*:}")"
+            printf -v makoId '0x%04X:0x%04X' "$((16#${id%%:*} & 0xFFFF))" "$((16#${id##*:} & 0xFFFF))"
             log="$dir/mako-$model-on-${id/:/-}.log"
             mako_run_on "$icd" "$dir" "$model" "$dll" "$makoId" "on-${id/:/-}"
             ratio=$(mako_shown_per_drawn "$log")
@@ -7322,6 +7326,17 @@ mako_other_gpu_case() {
             errors=$(grep -c -E 'VUID-' "$log.stdout" || true)
             record MEAS "$name" "$ratio frames shown per frame drawn, by vkDaedalus's present counter below MAKO; $id busy $(mako_busy_of "$log.live" "$id") against $(mako_busy_of "$control.live" "$id") with MAKO's gpu unset; MAKO: ${said:-said nothing}; vkDaedalus: ${life:-no frame rates line}; validation messages: $errors"
             claim=$(grep -m1 -E "MAKO generates frames on|MAKO's file names GPU .* for frame generation, but MAKO generates none" "$log" | sed -E 's/^vkDaedalus (info|warn): +//' || true)
+            if [ "$(count '^status' "$log.live")" -gt 0 ]; then
+                if mako_generated "$log"; then
+                    if [[ "$life" != *", 2x" ]]; then
+                        record FAIL "$name" "MAKO generated at 2x, but the layer's frame rates do not say so: ${life:-no frame rates line}"
+                        continue
+                    fi
+                elif [[ "$life" == *", 2x" ]]; then
+                    record FAIL "$name" "MAKO's status said it generates none, but the layer's frame rates claim 2x: $life"
+                    continue
+                fi
+            fi
             if mako_generated "$log"; then
                 verdict="MAKO generated frames on $id"
                 if [[ "$claim" != "MAKO generates frames on GPU "* ]]; then
@@ -7361,6 +7376,7 @@ lane_offload() {
     local assigned="$2/offload-choice-assigned.log" helper="$2/offload-choice-helper.log" why mode listed other made absent
     local name="the game's GPU list and pick stay the game's" sharing="sharing extensions follow the profile"
     local -a DEVICE_SELECT=()
+    local SOFTWARE_GPU_STANDS_IN="$software_second_gpu"
     local enabled='vkDaedalus info: +the game'"'"'s device on .* enables the sharing extensions, as this profile lists another GPU'
     local refused='vkDaedalus warn: +this profile lists another GPU, but .* (lacks VK_[A-Za-z_]+|offers Vulkan below 1.1), so every effect runs on it'
     every=$(IFS=:; echo "${icds[*]}")
@@ -7610,7 +7626,11 @@ lane_offload() {
     DEVICE_SELECT=("${pinned[@]}")
     offload_chain_case "$dir" "$every" "$control" "the chain returns to GPU 1 mid-chain" "$other" 'invert_input.gpu = 2\ninvert_again.gpu = 1' \
         'rows from invert_input run on GPU 2 \(' chain-back
-    offload_cost_case "$dir" "$every" "$other"
+    if [ -n "$software_second_gpu" ]; then
+        record SKIP "per-frame cost of a frame that crosses to GPU 2 and back" "GPU 2 is a software renderer here, and its speed says nothing about a GPU's"
+    else
+        offload_cost_case "$dir" "$every" "$other"
+    fi
     if [ -n "$third" ]; then
         offload_chain_case "$dir" "$every" "$control" "the chain crosses GPU 2 then GPU 3" "$other,$third" 'invert_input.gpu = 2\ninvert_again.gpu = 3' \
             "$(printf '%s\n%s' 'rows from invert_input run on GPU 2 \(' 'rows from invert_again run on GPU 3 \(')" chain-three
@@ -8107,6 +8127,7 @@ select_device() {
 
 DEVICE_SELECT=()
 gpus=()
+software_icd="" software_device=""
 for icd in "${icds[@]}"; do
     if summary=$(env -u DISPLAY -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" VK_DRIVER_FILES="$icd" vulkaninfo --summary 2>&1); then probe=ok; else probe="vulkaninfo exit $?"; fi
     records=$(device_records "$summary")
@@ -8121,6 +8142,7 @@ for icd in "${icds[@]}"; do
                 ;;
             PHYSICAL_DEVICE_TYPE_CPU)
                 echo "skip  $(basename "$icd"): software renderer ($device), not a GPU"
+                software_icd=$icd software_device=$device
                 ;;
             *)
                 echo "skip  $(basename "$icd"): unrecognised device type $type ($device)"
@@ -8130,6 +8152,11 @@ for icd in "${icds[@]}"; do
 done
 
 physical_gpus=$(printf '%s\n' "${gpus[@]}" | awk -F'|' 'NF { print $2 ":" $3 }' | sort -u | awk 'NF { n++ } END { print n + 0 }')
+software_second_gpu=""
+if [ "$physical_gpus" -eq 1 ] && [ -n "$software_icd" ]; then
+    software_second_gpu=$software_icd
+    echo "this machine has one GPU, so $software_device stands in for the second one where a case needs two"
+fi
 lost_gpus=""
 if [ "$explicit_icds" -eq 0 ]; then
     kernel_gpus=()
@@ -8209,6 +8236,7 @@ done < <(declare -f | awk -v lanes="${LANES[*]} ${LANES_RUN_ALONE[*]}" '
     }' | while read -r lane functions; do echo "$lane $(tr ' ' '\n' <<<"$functions" | sort | tr '\n' ' ')"; done)
 option_layers=("mako $mako_manifest" "lsfg-vk $lsfg_manifest")
 for manifest in "${extra_layers[@]}"; do option_layers+=("layer $manifest"); done
+if [ -n "$software_second_gpu" ]; then option_layers+=("second-gpu $software_second_gpu"); fi
 options="dll ${lsfg_dll:+$(sha256_of <"$lsfg_dll")}"
 for entry in "${option_layers[@]}"; do
     manifest=${entry#* }
