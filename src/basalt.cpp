@@ -2578,10 +2578,13 @@ namespace vkBasalt
         return PresentTotals{now->intervals - then->intervals, now->milliseconds - then->milliseconds};
     }
 
-    static void logFrameRates(LogicalDevice& device, const std::string& over, uint64_t intervals, double milliseconds, const std::optional<PresentTotals>& counted)
+    static void logFrameRates(LogicalDevice& device, VkExtent2D extent, const std::string& over, uint64_t intervals, double milliseconds,
+                              const std::optional<PresentTotals>& counted)
     {
         if (intervals == 0 || milliseconds <= 0.0 || (Logger::logLevel() > LogLevel::Info && !Logger::isHistoryEnabled()))
             return;
+        if (device.imguiOverlay)
+            device.imguiOverlay->followSwapchain(extent);
         const double                        timed      = static_cast<double>(intervals) * 1000.0 / milliseconds;
         const std::optional<uint32_t>       multiplier = device.imguiOverlay ? device.imguiOverlay->frameGenerationMultiplierHere() : std::nullopt;
         const std::optional<AdaptiveTarget> adaptive   = device.imguiOverlay ? device.imguiOverlay->frameGenerationAdaptiveHere() : std::nullopt;
@@ -2677,7 +2680,7 @@ namespace vkBasalt
                 if (window >= frameRatesReportMs)
                 {
                     const std::optional<PresentTotals> counted = presentTotalsBelowFrameGeneration(pLogicalDevice->device);
-                    logFrameRates(*pLogicalDevice, "over the last " + std::to_string(static_cast<int>(window / 1000.0)) + " s",
+                    logFrameRates(*pLogicalDevice, pLogicalSwapchain->imageExtent, "over the last " + std::to_string(static_cast<int>(window / 1000.0)) + " s",
                                   seen.intervalCount() - pLogicalSwapchain->ratesReportedIntervals, window, countedSince(counted, pLogicalSwapchain->shownReported));
                     pLogicalSwapchain->shownReported = counted;
                     pLogicalSwapchain->ratesReportedIntervals = seen.intervalCount();
@@ -2911,7 +2914,7 @@ namespace vkBasalt
                          + std::to_string(pLogicalSwapchain->presentIntervals.intervalSumMs()) + " ms, "
                          + std::to_string(pLogicalSwapchain->chain ? pLogicalSwapchain->chain->roundTripReads : 0) + " round trip reads, " + std::to_string(mousePointerQueries())
                          + " mouse queries");
-            logFrameRates(*pLogicalDevice, "over the swapchain's life", pLogicalSwapchain->presentIntervals.intervalCount(),
+            logFrameRates(*pLogicalDevice, pLogicalSwapchain->imageExtent, "over the swapchain's life", pLogicalSwapchain->presentIntervals.intervalCount(),
                           pLogicalSwapchain->presentIntervals.intervalSumMs(),
                           countedSince(presentTotalsBelowFrameGeneration(pLogicalDevice->device), pLogicalSwapchain->shownAtStart));
             pLogicalSwapchain->destroy();

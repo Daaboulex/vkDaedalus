@@ -32,6 +32,7 @@ namespace vkBasalt
         uint32_t                   presentationWidth  = 0;
         uint32_t                   presentationHeight = 0;
         std::optional<std::string> appliedGpu;
+        std::optional<std::string> requestedGpu;
         std::optional<std::string> error;
         bool                       startFailed = false;
 

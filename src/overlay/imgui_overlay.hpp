@@ -210,6 +210,7 @@ namespace vkBasalt
         Frame drawFrame(LogicalSwapchain& swapchain, uint32_t imageIndex);
 
         void     prepareSwapchain(LogicalSwapchain& swapchain);
+        void     followSwapchain(VkExtent2D extent);
         void     detach(const SwapchainOverlay& overlay);
         uint64_t drawPatienceNs() const;
 

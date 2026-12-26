@@ -201,7 +201,8 @@ namespace vkBasalt
         const MakoSettings& now  = makoSettingsFor(*makoProfileInUse(), powerSupplies.source);
         if (!then.frameGenerationProvisioned || !now.frameGenerationEnabled || !makoModelMissing(then.frameGenerationModel).empty())
             return nullptr;
-        return &now;
+        refreshMakoStatus();
+        return makoGenerationPaused(makoStatus.ofSwapchain) ? nullptr : &now;
     }
 
     std::optional<uint32_t> ImGuiOverlay::makoMultiplierHere()

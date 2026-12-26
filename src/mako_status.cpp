@@ -328,6 +328,8 @@ namespace vkBasalt
         if (!wordsOrNull(root, {"spatial_scaling", "inactive_reason"}, status.scalingInactiveReason, problem)
             || !wordsOrNull(root, {"applied", "gpu"}, status.appliedGpu, problem) || !wordsOrNull(root, {"error"}, status.error, problem))
             return std::nullopt;
+        if (found(root, {"requested", "gpu"}) != nullptr && !wordsOrNull(root, {"requested", "gpu"}, status.requestedGpu, problem))
+            return std::nullopt;
         status.startFailed = phase == "failed" && phaseReason == "swapchain-create";
         return status;
     }
@@ -527,9 +529,10 @@ namespace vkBasalt
         const MakoStatus* generation = makoGenerationStatus(ofSwapchain);
         if (generation == nullptr)
             return std::nullopt;
-        MakoGpuClaim claim{generation->generationActive, {gameGpu}, generation->appliedGpu.value_or(""), ""};
-        if (generation->appliedGpu)
-            claim.gpus = makoGpusNamedBy(*generation->appliedGpu, gpus);
+        const std::optional<std::string>& named = generation->startFailed && generation->requestedGpu ? generation->requestedGpu : generation->appliedGpu;
+        MakoGpuClaim                      claim{generation->generationActive, {gameGpu}, named.value_or(""), ""};
+        if (named)
+            claim.gpus = makoGpusNamedBy(*named, gpus);
         if (claim.generating)
             return claim;
         if (claim.gpus == std::vector<uint32_t>{gameGpu} || !generation->error)

@@ -103,7 +103,8 @@ int main(int argc, char** argv)
            "the GPU MAKO's applied profile names and MAKO's error are read as MAKO wrote them");
     const std::optional<MakoStatus> requestedOnly =
         parseMakoStatus(swapped(scalingText, requestedHead, "\"requested\":{\"name\":\"vkdaedalus \\\"default\\\"\",\"gpu\":\"0xABCD:0x2684\""), problem);
-    expect(requestedOnly && !requestedOnly->appliedGpu, "a GPU only requested, which MAKO reads at the next start, is not the one it applies");
+    expect(requestedOnly && !requestedOnly->appliedGpu && requestedOnly->requestedGpu == "0xABCD:0x2684",
+           "a GPU only requested, which MAKO reads at the next start, is not the one it applies");
     const std::string nativeText =
         statusText("frame-generation", 2, "lossless-scaling", true, false, "application-extent-mismatch", sizesText(1280, 720, 1280, 720), "native");
     const std::optional<MakoStatus> native = parseMakoStatus(nativeText, problem);
@@ -280,6 +281,21 @@ int main(int argc, char** argv)
         expect(makoGpuClaimLine(makoGpuClaim({unknown}, gpus).value_or(MakoGpuClaim{}))
                    == "MAKO's file names \"Another GPU\" for frame generation, but MAKO generates none: no suitable physical device found",
                "a GPU name no GPU of the game's Vulkan has is said as MAKO's file gives it");
+
+        MakoStatus neverStarted = refused;
+        neverStarted.appliedGpu.reset();
+        neverStarted.startFailed  = true;
+        neverStarted.requestedGpu = "0x1234:0x00A2";
+        expect(makoGpuClaim({neverStarted}, gpus) == MakoGpuClaim{false, {2}, "0x1234:0x00A2", "failed to create swapchain context"},
+               "failing at the swapchain's start MAKO applies no GPU, so the one its file asks for is named");
+        neverStarted.requestedGpu = "0x1234:0x0001";
+        expect(!makoGpuClaim({neverStarted}, gpus), "and with the game's GPU asked for it claims nothing about the GPU");
+        neverStarted.requestedGpu = "0x1234:0x00A2";
+        neverStarted.startFailed  = false;
+        expect(!makoGpuClaim({neverStarted}, gpus), "a GPU asked for once the game runs is not the one MAKO failed on");
+        MakoStatus asked   = other;
+        asked.requestedGpu = "Third GPU";
+        expect(makoGpuClaim({asked}, gpus) == MakoGpuClaim{true, {2}, "0x1234:0x00A2", ""}, "while it generates, the GPU is the applied one, not one asked for since");
 
         MakoStatus off = refused;
         off.error.reset();

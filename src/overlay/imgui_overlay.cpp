@@ -461,6 +461,16 @@ namespace vkBasalt
             return;
         }
         attached.push_back(&swapchain.overlay);
+        followSwapchain(swapchain.imageExtent);
+    }
+
+    void ImGuiOverlay::followSwapchain(VkExtent2D extent)
+    {
+        if (extent.width == currentWidth && extent.height == currentHeight)
+            return;
+        currentWidth   = extent.width;
+        currentHeight  = extent.height;
+        makoStatusPoll = Poll{makoFilePollInterval};
     }
 
     void ImGuiOverlay::detach(const SwapchainOverlay& overlay)
