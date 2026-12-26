@@ -463,8 +463,12 @@ namespace vkBasalt
         ui::label("GPU");
         ImGui::SetItemTooltip("%s", why.c_str());
         ui::atColumn(column);
-        const float badgeRoom = claim ? ui::px(ui::Size::gap) + ui::badgeWidth(makoGpuClaimBadge(*claim), true) : 0.0f;
-        const float width     = std::max(ui::px(120.0f), std::min(ui::px(320.0f), ImGui::GetContentRegionAvail().x - badgeRoom - ui::nextLaunchRoom(gpuWaits)));
+        const float room       = ImGui::GetContentRegionAvail().x - ui::nextLaunchRoom(gpuWaits);
+        const float badgeRoom  = claim ? ui::px(ui::Size::gap) + ui::badgeWidth(makoGpuClaimBadge(*claim), true) : 0.0f;
+        const float narrowest  = ui::px(120.0f);
+        const bool  badgeBelow = room - badgeRoom < narrowest;
+        const float width      = std::max(narrowest, std::min(ui::px(320.0f), room - (badgeBelow ? 0.0f : badgeRoom)));
+        const auto  claimBadge = [&] { ui::badge(makoGpuClaimBadge(*claim), makoGpuClaimLine(*claim).c_str(), true, "GPU in this run"); };
         ImGui::BeginDisabled(!lossless || inUse == nullptr);
         if (ui::beginCombo("##GPU", preview.c_str(), width))
         {
@@ -481,10 +485,10 @@ namespace vkBasalt
         }
         ImGui::EndDisabled();
         ImGui::SetItemTooltip("%s", why.c_str());
-        if (claim)
+        if (claim && !badgeBelow)
         {
             ImGui::SameLine(0.0f, ui::px(ui::Size::gap));
-            ui::badge(makoGpuClaimBadge(*claim), makoGpuClaimLine(*claim).c_str(), true, "GPU in this run");
+            claimBadge();
         }
         const std::optional<std::string> elsewhere = lossless ? std::nullopt : makoGpuElsewhere();
         if (!elsewhere)
@@ -501,6 +505,11 @@ namespace vkBasalt
             ImGui::AlignTextToFramePadding();
             ImGui::TextColored(palette.warn, "%s", elsewhere->c_str());
             ImGui::SetItemTooltip("%s", why.c_str());
+        }
+        if (claim && badgeBelow)
+        {
+            ImGui::SetCursorPosX(column);
+            claimBadge();
         }
         ImGui::Dummy(ImVec2(0.0f, ui::px(ui::Size::gap) * 0.5f));
     }

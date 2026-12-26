@@ -340,10 +340,11 @@ namespace vkBasalt
                               "Changing it rebuilds the active effects.");
         if (estimated)
         {
-            ui::alignRight(ImGui::CalcTextSize("~ estimate").x);
+            const float space = ImGui::CalcTextSize(" ").x;
+            ui::alignRight(ImGui::CalcTextSize("~").x + space + ImGui::CalcTextSize("estimate").x);
             ImGui::AlignTextToFramePadding();
             ImGui::TextColored(palette.warn, "~");
-            ImGui::SameLine(0.0f, ImGui::CalcTextSize(" ").x);
+            ImGui::SameLine(0.0f, space);
             ImGui::TextColored(palette.muted, "estimate");
             ImGui::SetItemTooltip("A figure after ~ is estimated, not measured.");
         }

@@ -7327,6 +7327,17 @@ mako_other_gpu_case() {
             errors=$(grep -c -E 'VUID-' "$log.stdout" || true)
             record MEAS "$name" "$ratio frames shown per frame drawn, by vkDaedalus's present counter below MAKO; $id busy $(mako_busy_of "$log.live" "$id") against $(mako_busy_of "$control.live" "$id") with MAKO's gpu unset; MAKO: ${said:-said nothing}; vkDaedalus: ${life:-no frame rates line}; validation messages: $errors"
             claim=$(grep -m1 -E "MAKO generates frames on|MAKO's file names GPU .* for frame generation, but MAKO generates none" "$log" | sed -E 's/^vkDaedalus (info|warn): +//' || true)
+            if [ "$(count '^status' "$log.live")" -gt 0 ]; then
+                if mako_generated "$log"; then
+                    if [[ "$life" != *", 2x" ]]; then
+                        record FAIL "$name" "MAKO generated at 2x, but the layer's frame rates do not say so: ${life:-no frame rates line}"
+                        continue
+                    fi
+                elif [[ "$life" == *", 2x" ]]; then
+                    record FAIL "$name" "MAKO's status said it generates none, but the layer's frame rates claim 2x: $life"
+                    continue
+                fi
+            fi
             if mako_generated "$log"; then
                 verdict="MAKO generated frames on $id"
                 if [[ "$claim" != "MAKO generates frames on GPU "* ]]; then

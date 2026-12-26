@@ -21,7 +21,8 @@ jobs:
           nix build -L --out-link helpers .#packages.x86_64-linux.vkdaedalus-live.helpers 2>&1 | tail -10
           mkdir out
           readlink layer helpers > out/path.txt
-          nix path-info --recursive --sigs ./layer ./helpers | grep -v cache.nixos.org-1 | cut -d' ' -f1 | tr -d '\t' > out/own.txt
+          nix path-info --recursive --sigs ./layer ./helpers | grep -v cache.nixos.org-1 | awk '{ print $1 }' > out/own.txt
+          cat out/own.txt
           xargs nix-store --query --references < out/own.txt | sort -u > all.txt
           grep -vxF -f out/own.txt all.txt > out/references.txt
           xargs nix-store --export < out/own.txt | zstd -T0 > out/own.nar.zst
