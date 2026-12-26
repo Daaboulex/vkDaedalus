@@ -249,6 +249,19 @@ int main(int argc, char** argv)
                   timingOff != waiting && nothingTimed != waiting && timingOff.find("timing") != std::string::npos,
               "each unmeasured state shows its own word, so timing off never reads as the effects being off");
     }
+    {
+        using vkBasalt::effectsOnEveryGpuMs;
+        using vkBasalt::EffectsSpanState;
+        check(effectsOnEveryGpuMs(EffectsSpanState::Measured, 1.5f, false, std::nullopt, false) == 1.5, "on one GPU the effects' time is the span measured there");
+        check(effectsOnEveryGpuMs(EffectsSpanState::Measured, 1.5f, true, 40.0f, false) == 41.5, "the trip to another GPU and back counts with the effects on GPU 1");
+        check(effectsOnEveryGpuMs(EffectsSpanState::NothingTimed, std::nullopt, true, 40.0f, false) == 40.0, "with every effect on another GPU, the trip is their time");
+        check(!effectsOnEveryGpuMs(EffectsSpanState::Measured, 1.5f, true, std::nullopt, false), "before the trip is measured there is no figure, never GPU 1's part alone");
+        check(!effectsOnEveryGpuMs(EffectsSpanState::Measured, 1.5f, true, 40.0f, true), "effects after the return are not timed, so there is no figure for all of them");
+        check(!effectsOnEveryGpuMs(EffectsSpanState::Waiting, std::nullopt, true, 40.0f, false) && !effectsOnEveryGpuMs(EffectsSpanState::TimingOff, 1.5f, false, std::nullopt, false)
+                  && !effectsOnEveryGpuMs(EffectsSpanState::EffectsOff, 1.5f, false, std::nullopt, false)
+                  && !effectsOnEveryGpuMs(EffectsSpanState::NothingTimed, std::nullopt, false, std::nullopt, false),
+              "effects on GPU 1 that are not measured, or none at all, give no figure");
+    }
     check(vkBasalt::frameGenerationHoldMs(16.0, 2, false) == 16.0, "with effects before it, one real frame is the average");
     {
         const vkBasalt::FrameRates none = vkBasalt::frameRatesOf(60.0, std::nullopt, false);

@@ -143,6 +143,7 @@ namespace vkBasalt
         {
             return visible && !isPreviewing() && openSection == section && !(section == OverlaySection::Effects && inSelectionMode);
         }
+        bool showsRoundTrip() const;
         bool addsEffects() const { return visible && !isPreviewing() && openSection == OverlaySection::Effects && inSelectionMode; }
         void setEffectsEnabled(bool on) { state.effectsEnabled = on; }
         void setFirstLaunchOfTheGame(bool first) { firstLaunchOfTheGame = first; }

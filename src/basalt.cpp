@@ -2732,7 +2732,7 @@ namespace vkBasalt
                 if (pLogicalSwapchain->chain)
                 {
                     const ImGuiOverlay* overlay = pLogicalDevice->imguiOverlay.get();
-                    if (overlay && (overlay->showsCard(OverlaySection::Performance) || overlay->showsCard(OverlaySection::Gpus)))
+                    if (overlay && overlay->showsRoundTrip())
                         pLogicalSwapchain->chain->readRoundTrip(*pLogicalDevice, index);
                     else
                         pLogicalSwapchain->chain->roundTripMilliseconds = -1.0f;

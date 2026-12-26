@@ -319,7 +319,7 @@ namespace vkBasalt
                 if (name.item == HudItem::Fps)
                     ImGui::SetItemTooltip("The game's frames over the last second, and the shown frames while frame generation runs");
                 if (name.item == HudItem::EffectsTime)
-                    ImGui::SetItemTooltip("Needs Per-effect GPU timing on the Performance page");
+                    ImGui::SetItemTooltip("The effects on every GPU with the trip there and back.\nNeeds Per-effect GPU timing on the Performance page, and no effect after the trip.");
             }
             ui::endCombo();
         }

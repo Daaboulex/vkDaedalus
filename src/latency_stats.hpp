@@ -59,6 +59,16 @@ namespace vkBasalt
         return "unknown";
     }
 
+    inline std::optional<double> effectsOnEveryGpuMs(EffectsSpanState onGameGpu, std::optional<float> onGameGpuMs, bool handsOff, std::optional<float> tripMs,
+                                                     bool rowsAfterReturn)
+    {
+        const bool measured = onGameGpu == EffectsSpanState::Measured && onGameGpuMs;
+        const bool none     = onGameGpu == EffectsSpanState::NothingTimed && handsOff;
+        if ((!measured && !none) || (handsOff && (!tripMs || rowsAfterReturn)))
+            return std::nullopt;
+        return (measured ? *onGameGpuMs : 0.0) + (handsOff ? *tripMs : 0.0);
+    }
+
     inline double frameGenerationHoldMs(double averageIntervalMs, uint32_t multiplier, bool effectsAfterFrameGeneration)
     {
         return effectsAfterFrameGeneration ? averageIntervalMs * multiplier : averageIntervalMs;

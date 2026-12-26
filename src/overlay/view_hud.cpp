@@ -17,6 +17,16 @@ namespace vkBasalt
         return settingsManager.getHud() && hudItemsFrom(settingsManager.getHudItems()).has_value();
     }
 
+    bool ImGuiOverlay::showsRoundTrip() const
+    {
+        if (visible)
+            return showsCard(OverlaySection::Performance) || showsCard(OverlaySection::Gpus);
+        if (!hudShowing())
+            return false;
+        const std::vector<HudItem> items = *hudItemsFrom(settingsManager.getHudItems());
+        return std::find(items.begin(), items.end(), HudItem::EffectsTime) != items.end();
+    }
+
     void ImGuiOverlay::renderHud()
     {
         ImGuiIO&          io     = ImGui::GetIO();
@@ -29,9 +39,10 @@ namespace vkBasalt
         const std::optional<uint32_t>       multiplier = fps ? frameGenerationMultiplierHere() : std::nullopt;
         const std::optional<AdaptiveTarget> adaptive   = fps ? frameGenerationAdaptiveHere() : std::nullopt;
         const bool                          after      = (multiplier || adaptive) && effectsRunAfterFrameGeneration(pLogicalDevice->frameGenerationPlace);
-        const std::optional<double>   effects    = latency.effectTimingOn && latency.effectsOn && latency.effectsSpanMilliseconds
-                                                       ? std::optional<double>(*latency.effectsSpanMilliseconds)
-                                                       : std::nullopt;
+        const EffectsSpanState              onGameGpu  =
+            effectsSpanState(latency.effectsOn, latency.effectTimingSetting, latency.effectTimingOn, latency.effectsSpanMilliseconds.has_value());
+        const std::optional<double> effects =
+            effectsOnEveryGpuMs(onGameGpu, latency.effectsSpanMilliseconds, latency.handsOff, latency.roundTripMilliseconds, latency.rowsAfterReturn);
         const FrameStats               counted = latency.shownLastSecondMs ? frameStats(*latency.shownLastSecondMs) : FrameStats{};
         const std::vector<std::string> lines   = hudLines(items, frameStats(latency.lastSecondMs), frameStats(latency.lastTenSecondsMs), multiplier, adaptive, after,
                                                           counted.count > 0 ? std::optional<double>(counted.fps) : std::nullopt, effects);

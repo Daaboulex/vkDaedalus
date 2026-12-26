@@ -119,7 +119,9 @@ older than 15 frames: 8.74%
   written before the effect ahead of it ends, so their sum is no bound.
 - Effects on other GPUs and the hand-offs to and from them, measured: from the game's GPU
   finishing its copy out to the same GPU starting its copy back, both stamps on the same queue,
-  read back only while the Performance or GPUs page shows them.
+  read back only while the Performance page, the GPUs page or the HUD's effects time shows them.
+- The HUD's effects time is the two above added up. It is left out while one of them is not
+  measured yet, and while effects run after the frame comes back from another GPU.
 - The round trip's parts, with Per-effect GPU timing on, measured: on each other GPU the upload,
   its effects and the download, each between two timestamps on that GPU. Waiting is worked out,
   not measured: the round trip less those parts, the hand-offs between the GPUs and their queues.
