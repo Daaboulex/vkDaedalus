@@ -73,17 +73,17 @@ namespace vkBasalt
             return at;
         };
         const float countBadge = ui::badgeWidth(Badge{Tone::Muted, std::nullopt, "+99"}, true);
-        const auto  rowText    = [&](const ImVec2& at, float limit, const std::string& number, const std::string& name, const std::string& note, bool dim, bool badgeLine) {
+        const auto  rowText    = [&](const ImVec2& at, float limit, const std::string& number, const std::string& name, const std::string& note, bool dim, std::optional<float> badgesEnd) {
             const float gap   = ui::px(ui::Size::gap);
             const float big   = FontSize::body * scale;
             const float small = FontSize::caption * scale;
-            const float line  = badgeLine ? ui::rowBadgeHeight() : small;
+            const float line  = badgesEnd ? ui::rowBadgeHeight() : small;
             const float left  = at.x + 24.0f * scale;
             const float top   = at.y + (rowH - big - line - 2.0f * scale) * 0.5f;
             const float noteY = top + big + 2.0f * scale;
             ui::textWithin(ImVec2(at.x + 2.0f * scale, at.y + (rowH - FontSize::label * scale) * 0.5f), left, number, dim ? palette.disabled : palette.muted, FontSize::label);
             ui::textWithin(ImVec2(left, top), limit, name, dim ? palette.secondary : palette.text, FontSize::body, fonts.bold);
-            const float noteEnd = ui::textWithin(ImVec2(left, noteY + (line - small) * 0.5f), badgeLine ? limit - gap - countBadge : limit, note, palette.muted, FontSize::caption);
+            const float noteEnd = ui::textWithin(ImVec2(left, noteY + (line - small) * 0.5f), badgesEnd ? *badgesEnd - gap - countBadge : limit, note, palette.muted, FontSize::caption);
             return ImVec2(noteEnd > left ? noteEnd + gap : left, noteY);
         };
         const auto nextRow = [&](const ImVec2& at) {
@@ -217,9 +217,11 @@ namespace vkBasalt
             const float       width  = ui::buttonWidth(up.c_str(), ui::Kind::Secondary, true) + ui::buttonWidth(down.c_str(), ui::Kind::Secondary, true)
                                 + inRowH + 2.0f * gap;
             const float  limit = listed ? right - width - ui::px(ui::Size::gap) : right;
+            const float  badgesEnd = listed ? limit - ui::px(ui::Size::groupGap) : limit;
             const bool   busy  = hasWork(gpu.number);
             const ImVec2 line  = rowText(at, limit, number, gpu.name.empty() ? gpu.id : shortGpuName(gpu.name),
-                                        gpu.number == gameGpu ? "the game draws here" : gpu.status.substr(0, gpu.status.find(':')), false, busy);
+                                        gpu.number == gameGpu ? "the game draws here" : gpu.status.substr(0, gpu.status.find(':')), false,
+                                        busy ? std::optional(badgesEnd) : std::nullopt);
             ImGui::SetCursorScreenPos(at);
             ImGui::SetNextItemAllowOverlap();
             ImGui::InvisibleButton("##gpuname", ImVec2(limit - at.x, rowH));
@@ -255,7 +257,7 @@ namespace vkBasalt
                 }
             }
             if (busy)
-                work(gpu.number, line, limit);
+                work(gpu.number, line, badgesEnd);
             nextRow(at);
             ImGui::PopID();
         }
@@ -267,7 +269,8 @@ namespace vkBasalt
             const std::string add   = "Add##" + addable.id;
             const float       addX  = at.x + ImGui::GetContentRegionAvail().x - ui::buttonWidth(add.c_str(), ui::Kind::Secondary, true);
             const float       limit = addX - ui::px(ui::Size::gap);
-            const ImVec2      line  = rowText(at, limit, "", addable.name.empty() ? addable.id : shortGpuName(addable.name), busy ? "" : "not in use", true, busy);
+            const ImVec2      line  = rowText(at, limit, "", addable.name.empty() ? addable.id : shortGpuName(addable.name), busy ? "" : "not in use", true,
+                                            busy ? std::optional(limit) : std::nullopt);
             ImGui::SetCursorScreenPos(at);
             ImGui::SetNextItemAllowOverlap();
             ImGui::InvisibleButton("##gpuname", ImVec2(limit - at.x, rowH));

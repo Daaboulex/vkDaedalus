@@ -184,7 +184,7 @@ namespace vkBasalt
                 const std::string n = std::to_string(gpu);
                 parts.push_back({"Upload to GPU " + n, copies.inMs, palette.info, "The frame copied from system memory into this GPU: two timestamps on it."});
                 parts.push_back({"Effects on GPU " + n, copies.effectsMs, palette.accent, "This GPU's effects: the timestamps around its rows."});
-                parts.push_back({"Download from GPU " + n, copies.outMs, palette.ok, "The frame copied from this GPU back to system memory: two timestamps on it."});
+                parts.push_back({"Back from GPU " + n, copies.outMs, palette.ok, "The frame copied from this GPU back to system memory: two timestamps on it."});
                 inside += copies.inMs + copies.effectsMs + copies.outMs;
             }
         const double trip = *latency.roundTripMilliseconds;
