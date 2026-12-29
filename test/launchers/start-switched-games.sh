@@ -16,9 +16,19 @@ fail() {
   exit 1
 }
 
-quit() {
-  kill "$1" 2>/dev/null || true
-  wait "$1" || true
+closed() {
+  kill "$2" 2>/dev/null || true
+  for _ in $(seq 30); do
+    if ! kill -0 "$2" 2>/dev/null; then
+      wait "$2" || true
+      return
+    fi
+    sleep 0.5
+  done
+  echo "NOTE $1 was asked to close and still ran 15 s later, so it was killed. Its last lines:"
+  tail -n 20 "$logs/$3.log"
+  kill -KILL "$2"
+  wait "$2" || true
 }
 
 if [ -z "${LAUNCHERS_SESSION-}" ]; then
@@ -33,7 +43,7 @@ if [ -z "${LAUNCHERS_SESSION-}" ]; then
   for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/launchers" ] && break || sleep 0.2; done
   status=0
   dbus-run-session -- "$0" || status=$?
-  quit "$weston"
+  closed Weston "$weston" weston
   exit "$status"
 fi
 
@@ -95,20 +105,20 @@ vkdaedalus-games off lutris:1 >"$logs/off.log" 2>&1 || fail "with Lutris open: $
 printf 'game:\n  exe: %s\nsystem:\n  prefix_command: env LAUNCHER_KEPT=1\n' "$game" | sed "s/env LAUNCHER_KEPT=1/'env LAUNCHER_KEPT=1'/" | cmp - "$lutris/games/aurora-drift-1.yml" \
   || fail "switched off, Lutris's file is: $(cat "$lutris/games/aurora-drift-1.yml")"
 pass "with Lutris open its game is switched off and keeps its own prefix"
-quit "$window"
+closed Lutris "$window" lutris-window
 
 heroic --no-sandbox --ozone-platform=wayland "heroic://launch?appName=aurora01&runner=sideload" >"$logs/heroic.log" 2>&1 &
 window=$!
 started_with_the_layer Heroic heroic:aurora01
 refused_while_open Heroic heroic:aurora01
-quit "$window"
+closed Heroic "$window" heroic
 
 faugus-launcher --game aurora-drift >"$logs/faugus.log" 2>&1 &
 started_with_the_layer Faugus faugus:aurora-drift
 faugus-launcher >"$logs/faugus-window.log" 2>&1 &
 window=$!
 refused_while_open "Faugus Launcher" faugus:aurora-drift
-quit "$window"
+closed "Faugus Launcher" "$window" faugus-window
 
 vkdaedalus-games off heroic:aurora01 faugus:aurora-drift >"$logs/off.log" 2>&1 || fail "with both closed: $(cat "$logs/off.log")"
 [ "$(vkdaedalus-games | grep -c "$(printf '\toff\t')")" = 3 ] || fail "the list is: $(vkdaedalus-games)"
