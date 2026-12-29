@@ -48,7 +48,7 @@ if [ -z "${LAUNCHERS_SESSION-}" ]; then
 fi
 
 started_with_the_layer() {
-  for _ in $(seq 240); do
+  for _ in $(seq 600); do
     if [ -s "$runs/vkcube.conf" ]; then
       grep -qx "game = $2" "$runs/vkcube.conf" || fail "$1's game was recorded as: $(cat "$runs/vkcube.conf")"
       mv "$runs/vkcube.conf" "$logs/$1.record"

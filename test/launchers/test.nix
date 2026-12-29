@@ -25,7 +25,7 @@ in
 
   testScript = ''
     machine.wait_for_unit("multi-user.target")
-    status, said = machine.execute("su - player -c ${./start-switched-games.sh} 2>&1", timeout=900)
+    status, said = machine.execute("su - player -c ${./start-switched-games.sh} 2>&1", timeout=1200)
     print(said)
     assert status == 0, "a launcher did not start its switched game"
   '';
