@@ -151,6 +151,23 @@ while [ "$#" -gt 0 ]; do
 done
 steam_run=""
 if command -v steam-run >/dev/null; then steam_run=$(command -v steam-run); fi
+steam_overlay_of() {
+    local root="$1" machine="$2" wanted library
+    case "$machine" in
+        x86_64) wanted="3e 00" ;;
+        aarch64) wanted="b7 00" ;;
+        *) return 1 ;;
+    esac
+    while IFS= read -r library; do
+        if [ "$(od -An -tx1 -j18 -N2 "$library" | tr -s ' ' | sed 's/^ //')" = "$wanted" ]; then
+            echo "$library"
+            return 0
+        fi
+    done < <(find "$root" -mindepth 2 -maxdepth 2 -name gameoverlayrenderer.so | sort)
+    return 1
+}
+steam_overlay=""
+if [ -n "$steam_root" ]; then steam_overlay=$(steam_overlay_of "$steam_root" "$(uname -m)") || steam_overlay=""; fi
 GALLERY_PARTIAL=""
 GALLERY_LAST=""
 GALLERY_SEEN=0
@@ -5495,10 +5512,15 @@ drive_x11_hook() {
 }
 
 dlsym_table_of() {
-    local preloaded="$1" out="$2"
+    local preloaded="$1" out="$2" refusal
     shift 2
     if ! "$@" env LD_PRELOAD="$preloaded:$VKB_MOCK/lib/libvkdaedalus-test-dlsym-table.so" true >"$out" 2>"$out.stderr"; then
         echo "the table run with ${preloaded##*/} preloaded failed: $(tail -1 "$out.stderr")"
+        return 1
+    fi
+    refusal=$(sed -n '/from LD_PRELOAD cannot be preloaded/{s/^ERROR: ld.so: //p;q}' "$out.stderr")
+    if [ -n "$refusal" ]; then
+        echo "the loader left a preloaded library out, so the table is the table of no library: $refusal"
         return 1
     fi
     sed -n "s/^dlsym-table: //p" "$out" | sed "s/ ${preloaded##*/}\$/ preloaded/" >"$out.table"
@@ -5514,12 +5536,12 @@ overlay_stand_in_case() {
     if [ -z "$steam_root" ]; then
         record SKIP "$name" "no Steam named: --steam <Steam's folder> runs it"
         return 0
-    elif [ ! -f "$steam_root/ubuntu12_64/gameoverlayrenderer.so" ]; then
-        record FAIL "$name" "$steam_root holds no ubuntu12_64/gameoverlayrenderer.so, the overlay library Steam preloads into its games"
+    elif [ -z "$steam_overlay" ]; then
+        record FAIL "$name" "$steam_root holds no gameoverlayrenderer.so built for $(uname -m), the overlay library Steam preloads into its games"
         return 0
     fi
-    if [ -n "$steam_run" ]; then in_steam=("$steam_run"); fi
-    if ! why=$(dlsym_table_of "$steam_root/ubuntu12_64/gameoverlayrenderer.so" "$dir/dlsym-table-steam" "${in_steam[@]}"); then
+    if [ -n "$steam_run" ]; then in_steam=("$steam_run"); else in_steam=(env LD_LIBRARY_PATH="$VKB_OVERLAY_LIBRARIES"); fi
+    if ! why=$(dlsym_table_of "$steam_overlay" "$dir/dlsym-table-steam" "${in_steam[@]}"); then
         record FAIL "$name" "$why"
     elif ! why=$(dlsym_table_of "$VKB_MOCK/lib/libvkdaedalus-test-overlay-interposer.so" "$dir/dlsym-table-stand-in"); then
         record FAIL "$name" "$why"
@@ -5944,7 +5966,7 @@ probe_command() {
     probe=()
     if [ "$wine" = proton ]; then
         if [ -n "$steam_run" ]; then probe=("$steam_run"); fi
-        probe+=(env LD_PRELOAD="$steam_root/ubuntu12_64/gameoverlayrenderer.so")
+        probe+=(env LD_PRELOAD="$steam_overlay")
         if [ -n "$launcher" ]; then probe+=("$launcher"); fi
         probe+=("$proton_runtime/_v2-entry-point" --verb=waitforexitandrun -- "$proton_tool/proton" waitforexitandrun "$VKB_WINE_PROBE" "$@")
         probe_env=(STEAM_COMPAT_DATA_PATH="$prefix" STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam_root" XDG_RUNTIME_DIR="$SESSION_RUNTIME")
@@ -6012,8 +6034,8 @@ wine_hook_cases() {
         record SKIP "$name, Proton in Steam's runtime" "no Proton and Steam named: --proton <tool folder> --steam <Steam's folder> run it"
     elif ! proton_runtime=$(steam_runtime_of "$proton_tool"); then
         record FAIL "$name, Proton in Steam's runtime" "the Steam runtime $proton_tool/toolmanifest.vdf asks for is in none of the libraries $steam_root/steamapps/libraryfolders.vdf lists"
-    elif [ ! -f "$steam_root/ubuntu12_64/gameoverlayrenderer.so" ]; then
-        record FAIL "$name, Proton in Steam's runtime" "$steam_root holds no ubuntu12_64/gameoverlayrenderer.so, the overlay library Steam preloads into its games"
+    elif [ -z "$steam_overlay" ]; then
+        record FAIL "$name, Proton in Steam's runtime" "$steam_root holds no gameoverlayrenderer.so built for $(uname -m), the overlay library Steam preloads into its games"
     elif [ ! -d "${SESSION_RUNTIME:-}" ]; then
         record FAIL "$name, Proton in Steam's runtime" "the session that started the run has no XDG_RUNTIME_DIR folder ('${SESSION_RUNTIME:-}'), and Steam's runtime makes the game's own only from that session's sockets"
     else

@@ -513,6 +513,54 @@
             touch $out
           '';
 
+          checks.live-finds-steams-overlay-for-the-machine =
+            pkgs.runCommand "live-finds-steams-overlay-for-the-machine" { }
+              ''
+                {
+                  sed -n '/^steam_overlay_of() {/,/^}/p' ${./scripts/live.sh}
+                  echo 'steam_overlay_of "$1" "$2"'
+                } > find.sh
+                grep -q '^steam_overlay_of() {' find.sh || { echo "the live script has no steam_overlay_of, so this check reads nothing"; exit 1; }
+                library_for() {
+                  mkdir -p "$(dirname "$1")"
+                  printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\003\000'"$2"'\000' > "$1"
+                }
+                library_for arm/steamrtarm64/gameoverlayrenderer.so '\267'
+                library_for x86/ubuntu12_32/gameoverlayrenderer.so '\003'
+                library_for x86/ubuntu12_64/gameoverlayrenderer.so '\076'
+                found=$(bash find.sh arm aarch64) || found=""
+                [ "$found" = arm/steamrtarm64/gameoverlayrenderer.so ] \
+                  || { echo "for aarch64 the live script named '$found' in a Steam folder whose overlay library is steamrtarm64/gameoverlayrenderer.so, so the Steam and Proton lanes cannot run beside an ARM Steam"; exit 1; }
+                found=$(bash find.sh x86 x86_64) || found=""
+                [ "$found" = x86/ubuntu12_64/gameoverlayrenderer.so ] \
+                  || { echo "for x86_64 the live script named '$found' in a Steam folder holding a 32-bit and a 64-bit overlay library: the lanes preload it into 64-bit programs"; exit 1; }
+                rc=0
+                bash find.sh arm x86_64 > none.txt || rc=$?
+                [ "$rc" -eq 1 ] && [ ! -s none.txt ] \
+                  || { echo "the live script named '$(cat none.txt)' for x86_64 in a Steam folder that holds an aarch64 overlay library only: preloaded, the loader refuses it and the lane fails for another reason"; exit 1; }
+                touch $out
+              '';
+
+          checks.live-table-notices-a-refused-preload =
+            pkgs.runCommand "live-table-notices-a-refused-preload" { }
+              ''
+                {
+                  sed -n '/^dlsym_table_of() {/,/^}/p' ${./scripts/live.sh}
+                  echo 'VKB_MOCK=${self'.packages.vkdaedalus-live.helpers}; dlsym_table_of "$1" "$2"'
+                } > table.sh
+                grep -q '^dlsym_table_of() {' table.sh || { echo "the live script has no dlsym_table_of, so this check reads nothing"; exit 1; }
+                echo "not a library" > refused.so
+                rc=0
+                why=$(bash table.sh "$PWD/refused.so" refused) || rc=$?
+                [ "$rc" -eq 1 ] \
+                  || { echo "dlsym_table_of ended with $rc for a library the loader refuses to preload: the table it leaves is the table of no library, and the case reading it blames the stand-in"; exit 1; }
+                grep -q 'refused\.so' <<<"$why" \
+                  || { echo "dlsym_table_of gave a reason that names no library for a refused preload: $why"; exit 1; }
+                bash table.sh ${self'.packages.vkdaedalus-live.helpers}/lib/libvkdaedalus-test-overlay-interposer.so loaded \
+                  || { echo "dlsym_table_of failed for a library the loader takes"; exit 1; }
+                touch $out
+              '';
+
           checks.compiler-fails-cleanly =
             pkgs.runCommand "compiler-fails-cleanly"
               {
@@ -2192,6 +2240,7 @@
                     pkgs.libxcb
                     pkgs.libx11
                   ];
+                  VKB_OVERLAY_LIBRARIES = pkgs.lib.makeLibraryPath [ pkgs.libglvnd ];
                 }
                 // pkgs.lib.optionalAttrs (pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.gamescope) {
                   VKB_GAMESCOPE_WSI = "${pkgs.gamescope-wsi}";
