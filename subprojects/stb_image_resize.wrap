@@ -1,8 +1,8 @@
 [wrap-file]
-directory = stb_image_resize-a4f303e34a92d1410d510cbe85a1781ce4b8c9fd
-source_url = https://github.com/nothings/stb_image_resize/archive/a4f303e34a92d1410d510cbe85a1781ce4b8c9fd.tar.gz
-source_filename = stb_image_resize-a4f303e34a92d1410d510cbe85a1781ce4b8c9fd.tar.gz
-source_hash = 4dbb10deec4551c1fba0e3f88eed4b215de746e0c66b600324da08090f365d2a
+directory = stb_image_resize-72be8edf031995a812fb4779a64abd2421190c2c
+source_url = https://github.com/nothings/stb_image_resize/archive/72be8edf031995a812fb4779a64abd2421190c2c.tar.gz
+source_filename = stb_image_resize-72be8edf031995a812fb4779a64abd2421190c2c.tar.gz
+source_hash = 235a8ad93e48d538080c5bad33696eeae66c10d5bbf0a3901df92af93ff224e1
 patch_directory = stb_image_resize
 
 [provide]

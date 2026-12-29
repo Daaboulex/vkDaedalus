@@ -14,7 +14,7 @@ in
       pkgs.vulkan-tools
       pkgs.weston
       (pkgs.faugus-launcher.override { umu-launcher = notNeeded; })
-      (pkgs.lutris-unwrapped.override { libstrangle = notNeeded; })
+      pkgs.lutris-unwrapped
     ];
     virtualisation = {
       cores = 4;

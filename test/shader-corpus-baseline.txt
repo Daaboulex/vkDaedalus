@@ -458,7 +458,8 @@ PASS lumenite_Kernel
 PASS lumenite_LSAO
 PASS lumenite_LSGI
 PASS lumenite_PocketAO
-PASS lumenite_PocketMV
+PASS lumenite_PocketMotion
+PASS lumenite_PocketRT
 PASS lumenite_SSSR
 PASS lumenite_TRAA
 PASS ntsc
