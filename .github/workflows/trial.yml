@@ -16,8 +16,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04-arm, ubuntu-latest]
         commit:
-          - f747f65ac57e88b99524bba3ac4d86043e356c5f
-          - 04a0763a4cea6089eaecaf82be555452fb525f05
+          - 686f4ad8d1a6b9f64ee8ccfe1fcf7bf48746c366
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
