@@ -216,6 +216,15 @@ check's message or a test already says is not repeated here.
 - An accent is lightened or darkened until it reads, so any colour can be picked.
 - The scheme that follows the desktop keeps a dark panel when the desktop is light, or so grey that text
   cannot read on it, and takes only the accent: a light panel beside a dark game glares.
+- A label is one or two words, in the wrapped tool's own terms, and right for its count: 1 GPU, 2 GPUs.
+- Nobody types a path. The overlay finds what it can itself and offers one action, and it logs by
+  default, with an Export button.
+- A problem is shown and fixed on the control that causes it.
+- Every setting of a feature is on that feature's own card, and a page controls only its own subject.
+- The GPUs page is the one overview of what runs on each GPU, and effects are moved there. Frame
+  generation and scaling show locked on it: each is moved on its own page.
+- A game needs at most one or two variables. Everything else is a control of the overlay, saved in a
+  profile.
 
 ## Overlay status
 
@@ -345,6 +354,8 @@ check's message or a test already says is not repeated here.
   run, as a game by its launcher, drops the `DISABLE_` variables and the `ENABLE_MAKO=1` the outer run
   set and did not record: they chose the layer of the launcher's profile, not of the game's. An
   `ENABLE_MAKO=1` the outer run's caller set is recorded too and counts for the game.
+- What a frame generation layer did is judged from its own log, its live status and how busy every GPU
+  is, beside the layer's own measurement. Present counts alone mislead.
 - `mako-launch` is not used: it replaces `VK_IMPLICIT_LAYER_PATH`, which drops vkDaedalus.
   `vkdaedalus-run` sets the one variable of it MAKO needs, `ENABLE_MAKO=1`.
 - MAKO's Ultra performance holds for a whole process: it locks the flow scale, turns performance mode

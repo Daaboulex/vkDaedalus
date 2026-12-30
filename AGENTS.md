@@ -35,7 +35,8 @@ in [docs/development.md](docs/development.md) and [TESTING.md](TESTING.md).
 
 ### Commits and pushes
 
-- Do not push until the whole piece of work is done and fully tested.
+- Do not push until the whole piece of work is done and fully tested: every planned part, the docs and
+  the issue replies.
 - Every commit of a stack passes `nix flake check --no-eval-cache` on its own, and every fix has a
   check or test that failed before it.
 - The full suite, `nix run .#live -- --all`, runs once, on the last commit of a stack before a push,
@@ -56,6 +57,9 @@ in [docs/development.md](docs/development.md) and [TESTING.md](TESTING.md).
 - Run `nix run .#live` and `scripts/live-host.sh` with `--parallel`. Planted breaks that trip
   different cases share one run.
 - A check that passed on the identical tree is not run again.
+- A bug seen in a real game gets a test that fails first and runs as the game runs, through Steam and
+  Proton with real input, beside the headless lanes, and a line in TESTING.md.
+- A live run does not wait for a build beside it. A measurement compared across runs does.
 - Run a `test/multi-gpu-probe` pair by hand one pair at a time, and read the kernel log after each.
 
 ### Code
