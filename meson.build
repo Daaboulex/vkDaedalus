@@ -1,4 +1,4 @@
-project('vkdaedalus', ['c', 'cpp'], version : '0.1.0', default_options: ['c_std=c11', 'cpp_std=c++20'])
+project('vkdaedalus', ['c', 'cpp'], version : '0.1.0', default_options: ['c_std=c2x', 'cpp_std=c++20', 'warning_level=3'])
 if host_machine.cpu_family() == 'x86'
     add_global_arguments('-msse2', '-mfpmath=sse', language: ['c', 'cpp'])
 endif
@@ -45,12 +45,12 @@ if get_option('with_so') or get_option('with_app')
 endif
 
 if get_option('with_so')
-    stb_dep = subproject('stb').get_variable('stb_dep')
-    stb_image_resize_dep = subproject('stb_image_resize').get_variable('stb_image_resize_dep')
-    imgui_dep = subproject('imgui').get_variable('imgui_dep')
-    reshade_dep = subproject('reshade').get_variable('reshade_dep')
+    stb_dep = subproject('stb').get_variable('stb_dep').as_system()
+    stb_image_resize_dep = subproject('stb_image_resize').get_variable('stb_image_resize_dep').as_system()
+    imgui_dep = subproject('imgui').get_variable('imgui_dep').as_system()
+    reshade_dep = subproject('reshade').get_variable('reshade_dep').as_system()
     anticheat_rules_ini = subproject('filedetectionrulesets').get_variable('anticheat_rules_ini')
-    tomlplusplus_dep = subproject('tomlplusplus').get_variable('tomlplusplus_dep')
+    tomlplusplus_dep = subproject('tomlplusplus').get_variable('tomlplusplus_dep').as_system()
     reshade_fxh = subproject('reshade-shaders').get_variable('reshade_fxh')
 
     subdir('src')

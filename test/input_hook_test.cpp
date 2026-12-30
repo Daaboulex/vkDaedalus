@@ -37,17 +37,19 @@ struct OwnCounts
     int motion = 0;
 };
 
-static const wl_pointer_listener ownListener = {
-    .enter         = [](void*, wl_pointer*, uint32_t, wl_surface*, wl_fixed_t, wl_fixed_t) {},
-    .leave         = [](void*, wl_pointer*, uint32_t, wl_surface*) {},
-    .motion        = [](void* data, wl_pointer*, uint32_t, wl_fixed_t, wl_fixed_t) { static_cast<OwnCounts*>(data)->motion++; },
-    .button        = [](void*, wl_pointer*, uint32_t, uint32_t, uint32_t, uint32_t) {},
-    .axis          = [](void*, wl_pointer*, uint32_t, uint32_t, wl_fixed_t) {},
-    .frame         = [](void*, wl_pointer*) {},
-    .axis_source   = [](void*, wl_pointer*, uint32_t) {},
-    .axis_stop     = [](void*, wl_pointer*, uint32_t, uint32_t) {},
-    .axis_discrete = [](void*, wl_pointer*, uint32_t, int32_t) {},
-};
+static const wl_pointer_listener ownListener = [] {
+    wl_pointer_listener listener{};
+    listener.enter         = [](void*, wl_pointer*, uint32_t, wl_surface*, wl_fixed_t, wl_fixed_t) {};
+    listener.leave         = [](void*, wl_pointer*, uint32_t, wl_surface*) {};
+    listener.motion        = [](void* data, wl_pointer*, uint32_t, wl_fixed_t, wl_fixed_t) { static_cast<OwnCounts*>(data)->motion++; };
+    listener.button        = [](void*, wl_pointer*, uint32_t, uint32_t, uint32_t, uint32_t) {};
+    listener.axis          = [](void*, wl_pointer*, uint32_t, uint32_t, wl_fixed_t) {};
+    listener.frame         = [](void*, wl_pointer*) {};
+    listener.axis_source   = [](void*, wl_pointer*, uint32_t) {};
+    listener.axis_stop     = [](void*, wl_pointer*, uint32_t, uint32_t) {};
+    listener.axis_discrete = [](void*, wl_pointer*, uint32_t, int32_t) {};
+    return listener;
+}();
 
 int main(int argc, char** argv)
 {

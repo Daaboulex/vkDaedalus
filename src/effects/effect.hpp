@@ -17,8 +17,8 @@ namespace vkBasalt
     {
     public:
         void virtual applyEffect(uint32_t imageIndex, VkCommandBuffer commandBuffer) = 0;
-        virtual void updateEffect(uint32_t imageIndex, const ReshadeFrame& frame) {}
-        void virtual useDepthImage(VkImageView depthImageView){};
+        virtual void updateEffect(uint32_t, const ReshadeFrame&) {}
+        void virtual useDepthImage(VkImageView) {}
         virtual ~Effect(){};
 
     private:

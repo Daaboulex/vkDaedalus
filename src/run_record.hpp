@@ -20,7 +20,7 @@ namespace vkBasalt
         std::string                 program;
         std::optional<WindowSystem> window;
         std::string                 game;
-        std::string                 files;
+        std::string                 files   = {};
         bool                        leftOut = false;
     };
 

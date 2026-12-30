@@ -8,8 +8,8 @@ namespace vkBasalt
     struct TechniqueInfo
     {
         std::string name;
-        std::string label;
-        std::string tooltip;
+        std::string label         = {};
+        std::string tooltip       = {};
         bool        hidden        = false;
         bool        enabledAlways = false;
         uint32_t    timeoutMs     = 0;

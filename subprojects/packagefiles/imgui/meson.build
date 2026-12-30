@@ -1,5 +1,8 @@
 project('imgui', 'cpp', default_options : ['cpp_std=c++20'])
 
+add_project_arguments('-w', language : 'cpp', native : false)
+add_project_arguments('-w', language : 'cpp', native : true)
+
 imgui_args = [
     '-DIMGUI_DISABLE_DEMO_WINDOWS',
     '-DIMGUI_DISABLE_DEBUG_TOOLS',

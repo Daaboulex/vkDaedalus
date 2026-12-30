@@ -456,7 +456,15 @@
             touch $out
           '';
 
-          checks.builds-with-clang = mkVkbasaltOverlayWith pkgs pkgs.clangStdenv;
+          checks.builds-with-clang = (mkVkbasaltOverlayWith pkgs pkgs.clangStdenv).overrideAttrs (old: {
+            mesonFlags = old.mesonFlags ++ [ "-Dwerror=true" ];
+          });
+
+          checks.builds-without-warnings = self'.packages.vkdaedalus.overrideAttrs (old: {
+            pname = "vkdaedalus-without-warnings";
+            mesonFlags = old.mesonFlags ++ [ "-Dwerror=true" ];
+            doCheck = false;
+          });
 
           checks.package-builds-from-its-own-files =
             pkgs.runCommand "package-builds-from-its-own-files" { }
@@ -703,6 +711,7 @@
 
           checks.unit-tests-under-sanitizers = self'.packages.vkdaedalus.overrideAttrs (old: {
             pname = "vkdaedalus-sanitized";
+            hardeningDisable = [ "fortify" ];
             mesonBuildType = "debug";
             mesonFlags = old.mesonFlags ++ [
               "-Db_sanitize=address,undefined"
@@ -2158,6 +2167,7 @@
             vkdaedalus = mkVkbasaltOverlay pkgs;
 
             vkdaedalus-debug = self'.packages.vkdaedalus.overrideAttrs {
+              hardeningDisable = [ "fortify" ];
               mesonBuildType = "debug";
             };
 

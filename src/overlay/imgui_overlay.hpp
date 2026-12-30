@@ -231,11 +231,11 @@ namespace vkBasalt
             std::string                             title;
             std::string                             fileEnding;
             std::function<void(const std::string&)> chosen;
-            std::vector<std::string>                startAt;
-            FolderListing                           here;
-            std::string                             problem;
-            std::string                             asked;
-            std::chrono::steady_clock::time_point   askedAt;
+            std::vector<std::string>                startAt = {};
+            FolderListing                           here    = {};
+            std::string                             problem = {};
+            std::string                             asked   = {};
+            std::chrono::steady_clock::time_point   askedAt = {};
         };
         void pickPath(PathPicker wanted, const std::string& from);
         void openPickerFolder(const std::string& folder);

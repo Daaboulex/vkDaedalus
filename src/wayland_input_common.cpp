@@ -86,12 +86,15 @@ namespace vkBasalt
         static_cast<OutputRecord*>(data)->facts.integerScale = factor;
     }
 
-    static const wl_output_listener outputListener = {
-        .geometry = outputGeometry,
-        .mode     = outputMode,
-        .done     = outputDone,
-        .scale    = outputScale,
-    };
+    // why: naming the newer members would not build against older Wayland headers, which lack them
+    static constexpr wl_output_listener outputListener = [] {
+        wl_output_listener listener{};
+        listener.geometry = outputGeometry;
+        listener.mode     = outputMode;
+        listener.done     = outputDone;
+        listener.scale    = outputScale;
+        return listener;
+    }();
 
     static void xdgOutputPosition(void*, zxdg_output_v1*, int32_t, int32_t) {}
 
@@ -104,11 +107,13 @@ namespace vkBasalt
 
     static void xdgOutputDone(void*, zxdg_output_v1*) {}
 
-    static const zxdg_output_v1_listener xdgOutputListener = {
-        .logical_position = xdgOutputPosition,
-        .logical_size     = xdgOutputSize,
-        .done             = xdgOutputDone,
-    };
+    static constexpr zxdg_output_v1_listener xdgOutputListener = [] {
+        zxdg_output_v1_listener listener{};
+        listener.logical_position = xdgOutputPosition;
+        listener.logical_size     = xdgOutputSize;
+        listener.done             = xdgOutputDone;
+        return listener;
+    }();
 
     static void watchLogicalSize(OutputRecord& record)
     {

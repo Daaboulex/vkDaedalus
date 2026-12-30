@@ -1,41 +1,41 @@
 #include "driver.h"
 
-static void pointer_enter(void* data, struct wl_pointer* pointer, uint32_t serial, struct wl_surface* surface, wl_fixed_t x, wl_fixed_t y)
+static void pointer_enter(void*, struct wl_pointer*, uint32_t, struct wl_surface*, wl_fixed_t, wl_fixed_t)
 {
 }
 
-static void pointer_leave(void* data, struct wl_pointer* pointer, uint32_t serial, struct wl_surface* surface)
+static void pointer_leave(void*, struct wl_pointer*, uint32_t, struct wl_surface*)
 {
 }
 
-static void pointer_motion(void* data, struct wl_pointer* pointer, uint32_t time, wl_fixed_t x, wl_fixed_t y)
+static void pointer_motion(void* data, struct wl_pointer*, uint32_t, wl_fixed_t, wl_fixed_t)
 {
     ((struct driver_counts*)data)->motion++;
 }
 
-static void pointer_button(void* data, struct wl_pointer* pointer, uint32_t serial, uint32_t time, uint32_t button, uint32_t state)
+static void pointer_button(void* data, struct wl_pointer*, uint32_t, uint32_t, uint32_t, uint32_t)
 {
     ((struct driver_counts*)data)->button++;
 }
 
-static void pointer_axis(void* data, struct wl_pointer* pointer, uint32_t time, uint32_t axis, wl_fixed_t value)
+static void pointer_axis(void*, struct wl_pointer*, uint32_t, uint32_t, wl_fixed_t)
 {
 }
 
-static void pointer_frame(void* data, struct wl_pointer* pointer)
+static void pointer_frame(void* data, struct wl_pointer*)
 {
     ((struct driver_counts*)data)->frame++;
 }
 
-static void pointer_axis_source(void* data, struct wl_pointer* pointer, uint32_t source)
+static void pointer_axis_source(void*, struct wl_pointer*, uint32_t)
 {
 }
 
-static void pointer_axis_stop(void* data, struct wl_pointer* pointer, uint32_t time, uint32_t axis)
+static void pointer_axis_stop(void*, struct wl_pointer*, uint32_t, uint32_t)
 {
 }
 
-static void pointer_axis_discrete(void* data, struct wl_pointer* pointer, uint32_t axis, int32_t discrete)
+static void pointer_axis_discrete(void*, struct wl_pointer*, uint32_t, int32_t)
 {
 }
 
@@ -51,30 +51,30 @@ static const struct wl_pointer_listener pointer_listener = {
     .axis_discrete = pointer_axis_discrete,
 };
 
-static void keyboard_keymap(void* data, struct wl_keyboard* keyboard, uint32_t format, int32_t fd, uint32_t size)
+static void keyboard_keymap(void*, struct wl_keyboard*, uint32_t, int32_t, uint32_t)
 {
 }
 
-static void keyboard_enter(void* data, struct wl_keyboard* keyboard, uint32_t serial, struct wl_surface* surface, struct wl_array* keys)
+static void keyboard_enter(void*, struct wl_keyboard*, uint32_t, struct wl_surface*, struct wl_array*)
 {
 }
 
-static void keyboard_leave(void* data, struct wl_keyboard* keyboard, uint32_t serial, struct wl_surface* surface)
+static void keyboard_leave(void*, struct wl_keyboard*, uint32_t, struct wl_surface*)
 {
 }
 
-static void keyboard_key(void* data, struct wl_keyboard* keyboard, uint32_t serial, uint32_t time, uint32_t key, uint32_t state)
+static void keyboard_key(void* data, struct wl_keyboard*, uint32_t, uint32_t, uint32_t, uint32_t)
 {
     ((struct driver_counts*)data)->key++;
 }
 
-static void keyboard_modifiers(void* data, struct wl_keyboard* keyboard, uint32_t serial, uint32_t depressed, uint32_t latched, uint32_t locked,
-                               uint32_t group)
+static void keyboard_modifiers(void* data, struct wl_keyboard*, uint32_t, uint32_t, uint32_t, uint32_t,
+                               uint32_t)
 {
     ((struct driver_counts*)data)->modifiers++;
 }
 
-static void keyboard_repeat_info(void* data, struct wl_keyboard* keyboard, int32_t rate, int32_t delay)
+static void keyboard_repeat_info(void*, struct wl_keyboard*, int32_t, int32_t)
 {
 }
 
@@ -95,18 +95,18 @@ __attribute__((visibility("default"))) void driver_listen(struct wl_pointer* poi
 
 #define COUNT(field) ((struct driver_counts*)data)->field++
 
-static void touch_down(void* data, struct wl_touch* touch, uint32_t serial, uint32_t time, struct wl_surface* surface, int32_t id, wl_fixed_t x,
-                       wl_fixed_t y)
+static void touch_down(void* data, struct wl_touch*, uint32_t, uint32_t, struct wl_surface*, int32_t, wl_fixed_t,
+                       wl_fixed_t)
 {
     COUNT(touch_down);
 }
 
-static void touch_up(void* data, struct wl_touch* touch, uint32_t serial, uint32_t time, int32_t id)
+static void touch_up(void* data, struct wl_touch*, uint32_t, uint32_t, int32_t)
 {
     COUNT(touch_up);
 }
 
-static void touch_frame(void* data, struct wl_touch* touch)
+static void touch_frame(void* data, struct wl_touch*)
 {
     COUNT(touch_frame);
 }
@@ -117,8 +117,8 @@ static const struct wl_touch_listener touch_listener = {
     .frame = touch_frame,
 };
 
-static void relative_motion(void* data, struct zwp_relative_pointer_v1* relative, uint32_t hi, uint32_t lo, wl_fixed_t dx, wl_fixed_t dy,
-                            wl_fixed_t dx_unaccel, wl_fixed_t dy_unaccel)
+static void relative_motion(void* data, struct zwp_relative_pointer_v1*, uint32_t, uint32_t, wl_fixed_t, wl_fixed_t,
+                            wl_fixed_t, wl_fixed_t)
 {
     COUNT(relative_motion);
 }
@@ -127,13 +127,13 @@ static const struct zwp_relative_pointer_v1_listener relative_listener = {
     .relative_motion = relative_motion,
 };
 
-static void swipe_begin(void* data, struct zwp_pointer_gesture_swipe_v1* swipe, uint32_t serial, uint32_t time, struct wl_surface* surface,
-                        uint32_t fingers)
+static void swipe_begin(void* data, struct zwp_pointer_gesture_swipe_v1*, uint32_t, uint32_t, struct wl_surface*,
+                        uint32_t)
 {
     COUNT(swipe_begin);
 }
 
-static void swipe_end(void* data, struct zwp_pointer_gesture_swipe_v1* swipe, uint32_t serial, uint32_t time, int32_t cancelled)
+static void swipe_end(void* data, struct zwp_pointer_gesture_swipe_v1*, uint32_t, uint32_t, int32_t)
 {
     COUNT(swipe_end);
 }
@@ -143,13 +143,13 @@ static const struct zwp_pointer_gesture_swipe_v1_listener swipe_listener = {
     .end   = swipe_end,
 };
 
-static void pinch_update(void* data, struct zwp_pointer_gesture_pinch_v1* pinch, uint32_t time, wl_fixed_t dx, wl_fixed_t dy, wl_fixed_t scale,
-                         wl_fixed_t rotation)
+static void pinch_update(void* data, struct zwp_pointer_gesture_pinch_v1*, uint32_t, wl_fixed_t, wl_fixed_t, wl_fixed_t,
+                         wl_fixed_t)
 {
     COUNT(pinch_update);
 }
 
-static void pinch_end(void* data, struct zwp_pointer_gesture_pinch_v1* pinch, uint32_t serial, uint32_t time, int32_t cancelled)
+static void pinch_end(void* data, struct zwp_pointer_gesture_pinch_v1*, uint32_t, uint32_t, int32_t)
 {
     COUNT(pinch_end);
 }
@@ -159,13 +159,13 @@ static const struct zwp_pointer_gesture_pinch_v1_listener pinch_listener = {
     .end    = pinch_end,
 };
 
-static void hold_begin(void* data, struct zwp_pointer_gesture_hold_v1* hold, uint32_t serial, uint32_t time, struct wl_surface* surface,
-                       uint32_t fingers)
+static void hold_begin(void* data, struct zwp_pointer_gesture_hold_v1*, uint32_t, uint32_t, struct wl_surface*,
+                       uint32_t)
 {
     COUNT(hold_begin);
 }
 
-static void hold_end(void* data, struct zwp_pointer_gesture_hold_v1* hold, uint32_t serial, uint32_t time, int32_t cancelled)
+static void hold_end(void* data, struct zwp_pointer_gesture_hold_v1*, uint32_t, uint32_t, int32_t)
 {
     COUNT(hold_end);
 }
@@ -175,32 +175,32 @@ static const struct zwp_pointer_gesture_hold_v1_listener hold_listener = {
     .end   = hold_end,
 };
 
-static void tool_proximity_in(void* data, struct zwp_tablet_tool_v2* tool, uint32_t serial, struct zwp_tablet_v2* tablet, struct wl_surface* surface)
+static void tool_proximity_in(void* data, struct zwp_tablet_tool_v2*, uint32_t, struct zwp_tablet_v2*, struct wl_surface*)
 {
     COUNT(tool_proximity_in);
 }
 
-static void tool_down(void* data, struct zwp_tablet_tool_v2* tool, uint32_t serial)
+static void tool_down(void* data, struct zwp_tablet_tool_v2*, uint32_t)
 {
     COUNT(tool_down);
 }
 
-static void tool_up(void* data, struct zwp_tablet_tool_v2* tool)
+static void tool_up(void* data, struct zwp_tablet_tool_v2*)
 {
     COUNT(tool_up);
 }
 
-static void tool_motion(void* data, struct zwp_tablet_tool_v2* tool, wl_fixed_t x, wl_fixed_t y)
+static void tool_motion(void* data, struct zwp_tablet_tool_v2*, wl_fixed_t, wl_fixed_t)
 {
     COUNT(tool_motion);
 }
 
-static void tool_button(void* data, struct zwp_tablet_tool_v2* tool, uint32_t serial, uint32_t button, uint32_t state)
+static void tool_button(void* data, struct zwp_tablet_tool_v2*, uint32_t, uint32_t, uint32_t)
 {
     COUNT(tool_button);
 }
 
-static void tool_frame(void* data, struct zwp_tablet_tool_v2* tool, uint32_t time)
+static void tool_frame(void* data, struct zwp_tablet_tool_v2*, uint32_t)
 {
     COUNT(tool_frame);
 }
@@ -214,7 +214,7 @@ static const struct zwp_tablet_tool_v2_listener tool_listener = {
     .frame        = tool_frame,
 };
 
-static void pad_button(void* data, struct zwp_tablet_pad_v2* pad, uint32_t time, uint32_t button, uint32_t state)
+static void pad_button(void* data, struct zwp_tablet_pad_v2*, uint32_t, uint32_t, uint32_t)
 {
     COUNT(pad_button);
 }
@@ -223,12 +223,12 @@ static const struct zwp_tablet_pad_v2_listener pad_listener = {
     .button = pad_button,
 };
 
-static void ring_angle(void* data, struct zwp_tablet_pad_ring_v2* ring, wl_fixed_t degrees)
+static void ring_angle(void* data, struct zwp_tablet_pad_ring_v2*, wl_fixed_t)
 {
     COUNT(ring_angle);
 }
 
-static void ring_stop(void* data, struct zwp_tablet_pad_ring_v2* ring)
+static void ring_stop(void* data, struct zwp_tablet_pad_ring_v2*)
 {
     COUNT(ring_stop);
 }
@@ -238,7 +238,7 @@ static const struct zwp_tablet_pad_ring_v2_listener ring_listener = {
     .stop  = ring_stop,
 };
 
-static void strip_position(void* data, struct zwp_tablet_pad_strip_v2* strip, uint32_t position)
+static void strip_position(void* data, struct zwp_tablet_pad_strip_v2*, uint32_t)
 {
     COUNT(strip_position);
 }
@@ -248,7 +248,7 @@ static const struct zwp_tablet_pad_strip_v2_listener strip_listener = {
 };
 
 #ifdef ZWP_TABLET_PAD_DIAL_V2_DELTA_SINCE_VERSION
-static void dial_delta(void* data, struct zwp_tablet_pad_dial_v2* dial, int32_t value120)
+static void dial_delta(void* data, struct zwp_tablet_pad_dial_v2*, int32_t)
 {
     COUNT(dial_delta);
 }
@@ -258,12 +258,12 @@ static const struct zwp_tablet_pad_dial_v2_listener dial_listener = {
 };
 #endif
 
-static void text_commit(void* data, struct zwp_text_input_v3* text, const char* committed)
+static void text_commit(void* data, struct zwp_text_input_v3*, const char*)
 {
     COUNT(text_commit);
 }
 
-static void text_done(void* data, struct zwp_text_input_v3* text, uint32_t serial)
+static void text_done(void* data, struct zwp_text_input_v3*, uint32_t)
 {
     COUNT(text_done);
 }

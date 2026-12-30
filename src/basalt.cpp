@@ -3161,7 +3161,7 @@ namespace vkBasalt
         return VK_SUCCESS;
     }
 
-    VkResult VKAPI_CALL vkBasalt_EnumerateDeviceLayerProperties(VkPhysicalDevice   physicalDevice,
+    VkResult VKAPI_CALL vkBasalt_EnumerateDeviceLayerProperties(VkPhysicalDevice,
                                                                 uint32_t*          pPropertyCount,
                                                                 VkLayerProperties* pProperties)
     {
@@ -3170,7 +3170,7 @@ namespace vkBasalt
 
     VkResult VKAPI_CALL vkBasalt_EnumerateInstanceExtensionProperties(const char*            pLayerName,
                                                                       uint32_t*              pPropertyCount,
-                                                                      VkExtensionProperties* pProperties)
+                                                                      VkExtensionProperties*)
     {
         if (pLayerName == NULL || std::strcmp(pLayerName, VKBASALT_NAME))
         {

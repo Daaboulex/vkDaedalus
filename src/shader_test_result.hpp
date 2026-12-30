@@ -15,7 +15,7 @@ namespace vkBasalt
         bool        usesDepth        = false;
         bool        usesMinPrecision = false;
         std::string errorMessage;
-        std::vector<TechniqueInfo> techniques;
+        std::vector<TechniqueInfo> techniques = {};
     };
 
     inline bool shaderTestAllowed(const ShaderTestResult& result, bool safeAntiCheat)

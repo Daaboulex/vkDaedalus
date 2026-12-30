@@ -245,10 +245,11 @@ namespace vkBasalt
 
     std::string vdfBlockOf(std::string_view key, const std::vector<std::string>& lines, std::string_view lineEnd)
     {
-        std::string block = vdfQuoted(key) + std::string(lineEnd) + "{";
+        std::string block = vdfQuoted(key);
+        block.append(lineEnd).append("{");
         for (const std::string& line : lines)
-            block += std::string(lineEnd) + "\t" + line;
-        return block + std::string(lineEnd) + "}";
+            block.append(lineEnd).append("\t").append(line);
+        return block.append(lineEnd).append("}");
     }
 
     std::string vdfLineEnd(std::string_view text)

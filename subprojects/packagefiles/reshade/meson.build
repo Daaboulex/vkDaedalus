@@ -1,5 +1,8 @@
 project('reshade-fx', 'cpp', default_options : ['cpp_std=c++20'])
 
+add_project_arguments('-w', language : 'cpp', native : false)
+add_project_arguments('-w', language : 'cpp', native : true)
+
 spirv_headers_dep = dependency('SPIRV-Headers')
 spirv_inc = include_directories(spirv_headers_dep.get_variable(pkgconfig : 'includedir') / 'spirv' / 'unified1')
 
