@@ -6928,7 +6928,8 @@ lane_faults() {
     fi
 
     fail_once "$icd" "$dir" "$control" vkQueueSubmit 1 acquire 'effect submission failed' "the first frame's effect submit"
-    fail_once "$icd" "$dir" "$control" vkQueueSubmit 2 overlay 'overlay submission failed' "the overlay's submit"
+    fail_once "$icd" "$dir" "$control" vkQueueSubmit 2 overlay 'overlay submission failed|overlay off: Vulkan call failed in [^ ]*image[.]cpp' \
+        "the overlay's submit, of its frame or of the font texture it updates first"
     fail_once "$icd" "$dir" "$control" vkWaitForFences 1 start 'a fence wait failed' "the first texture upload's wait"
     fail_once "$icd" "$dir" "$control" vkWaitForFences 1 acquire 'a fence wait failed' "the first frame's wait on the frame before"
     fail_once "$icd" "$dir" "$control" vkAllocateCommandBuffers 1 reload 'recording the effect command buffers failed' \
