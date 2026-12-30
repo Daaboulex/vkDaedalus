@@ -12,7 +12,7 @@ pass() { echo "PASS $1"; }
 
 fail() {
   echo "FAIL $1"
-  tail -n 30 "$logs"/*.log
+  tail -n +1 "$logs"/*.log
   exit 1
 }
 
@@ -48,16 +48,13 @@ if [ -z "${LAUNCHERS_SESSION-}" ]; then
 fi
 
 started_with_the_layer() {
-  for _ in $(seq 600); do
-    if [ -s "$runs/vkcube.conf" ]; then
-      grep -qx "game = $2" "$runs/vkcube.conf" || fail "$1's game was recorded as: $(cat "$runs/vkcube.conf")"
-      mv "$runs/vkcube.conf" "$logs/$1.record"
-      pass "$1 started its game with the layer, which recorded it as $2"
-      return
-    fi
+  until [ -s "$runs/vkcube.conf" ]; do
+    [ "$SECONDS" -lt 1000 ] || fail "$1 had started no game with the layer when the time for the whole test ran out"
     sleep 0.5
   done
-  fail "$1 started no game with the layer"
+  grep -qx "game = $2" "$runs/vkcube.conf" || fail "$1's game was recorded as: $(cat "$runs/vkcube.conf")"
+  mv "$runs/vkcube.conf" "$logs/$1.record"
+  pass "$1 started its game with the layer, which recorded it as $2"
 }
 
 refused_while_open() {
@@ -107,7 +104,7 @@ printf 'game:\n  exe: %s\nsystem:\n  prefix_command: env LAUNCHER_KEPT=1\n' "$ga
 pass "with Lutris open its game is switched off and keeps its own prefix"
 closed Lutris "$window" lutris-window
 
-heroic --no-sandbox --ozone-platform=wayland "heroic://launch?appName=aurora01&runner=sideload" >"$logs/heroic.log" 2>&1 &
+heroic --no-sandbox --ozone-platform=wayland --use-angle=swiftshader "heroic://launch?appName=aurora01&runner=sideload" >"$logs/heroic.log" 2>&1 &
 window=$!
 started_with_the_layer Heroic heroic:aurora01
 refused_while_open Heroic heroic:aurora01
