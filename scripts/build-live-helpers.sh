@@ -14,6 +14,7 @@ mkdir -p "$out/bin" "$out/lib" "$out/share/vulkan/implicit_layer.d" "$out/share/
 "$cc" -O2 -Wall -Werror -o "$out/bin/x11-input-probe" "$test/x11-input-probe/x11_input_probe.c" -lvulkan -lX11 -lXi
 "$cc" -O2 -Wall -Werror -pthread -o "$out/bin/exit-probe" "$test/exit-probe/exit_probe.c" -lvulkan -lX11
 "$cc" -O2 -Wall -Werror -o "$out/bin/swapchain-probe" "$test/swapchain-probe/swapchain_probe.c" -lvulkan -lxcb
+"$cc" -O2 -Wall -Werror -o "$out/bin/headless-probe" "$test/headless-probe/headless_probe.c" -lvulkan
 "$cc" -O2 -Wall -Werror -o "$out/bin/pixel-probe" "$test/pixel-probe/pixel_probe.c"
 "$cc" -O2 -Wall -Werror -o "$out/bin/grab-probe" "$test/focus-loss/grab_probe.c" -lX11
 "$cc" -O2 -Wall -Werror -o "$out/bin/close-window" "$test/close-window/close_window.c" -lX11
