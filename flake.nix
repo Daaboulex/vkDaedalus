@@ -578,7 +578,7 @@
                 software=$(echo ${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.*.json)
                 bash ${./scripts/amd-corpus-without-a-card.sh} ${self'.packages.vkdaedalus} ${self'.packages.vkdaedalus-live.helpers} \
                   ${self'.packages.vkdaedalus-live.amdCardStandIn}/lib/libamdgpu_noop_drm_shim.so "$amd" "$software" \
-                  ${./test/shader-corpus-baseline.txt} ${lib.escapeShellArgs self'.packages.shader-corpus-verdicts.packs}
+                  ${lib.escapeShellArgs self'.packages.shader-corpus-verdicts.packs}
                 touch $out
               '';
 

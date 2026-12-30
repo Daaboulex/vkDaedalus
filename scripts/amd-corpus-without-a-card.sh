@@ -2,19 +2,19 @@
 set -euo pipefail
 export LC_ALL=C
 
-if [ "$#" -lt 7 ]; then
-    echo "usage: amd-corpus-without-a-card.sh <the layer> <the live helpers> <Mesa's amdgpu drm-shim library> <RADV's manifest> <a software driver's manifest> <the corpus baseline> <shader pack directory>..." >&2
+if [ "$#" -lt 6 ]; then
+    echo "usage: amd-corpus-without-a-card.sh <the layer> <the live helpers> <Mesa's amdgpu drm-shim library> <RADV's manifest> <a software driver's manifest> <shader pack directory>..." >&2
     exit 2
 fi
-layer=$1 helpers=$2 shim=$3 radv=$4 software=$5 baseline=$6
-shift 6
+layer=$1 helpers=$2 shim=$3 radv=$4 software=$5
+shift 5
 
 frames=3
 batch_size=10
 families=(polaris10 gfx1201)
 work=$PWD
 
-for file in "$layer/share/vulkan/implicit_layer.d/vkdaedalus.json" "$helpers/bin/headless-probe" "$shim" "$radv" "$software" "$baseline"; do
+for file in "$layer/share/vulkan/implicit_layer.d/vkdaedalus.json" "$helpers/bin/headless-probe" "$shim" "$radv" "$software"; do
     [ -e "$file" ] || { echo "$file does not exist, so no shader runs on AMD's driver" >&2; exit 1; }
 done
 
@@ -31,7 +31,7 @@ run_layer() {
 home_for() {
     local home=$1 effects=$2
     mkdir -p "$home/.config/vkdaedalus/configs"
-    printf 'effects = %s\nenableOnLaunch = True\n' "$effects" >"$home/.config/vkdaedalus/vkdaedalus.conf"
+    printf 'effects = "%s"\nenableOnLaunch = True\n' "$effects" >"$home/.config/vkdaedalus/vkdaedalus.conf"
     printf 'safeAntiCheat = false\n' >"$home/.config/vkdaedalus/configs/headless-probe.conf"
 }
 
@@ -43,8 +43,9 @@ for pack in "$@"; do
 done
 chmod -R u+w "$work/scan"
 
-sed -n -E 's/^(PASS|WARN) //p' "$baseline" >"$work/names.txt"
-[ -s "$work/names.txt" ] || { echo "$baseline names no shader that compiles, so nothing runs on AMD's driver" >&2; exit 1; }
+packs=$work/scan/.config/vkdaedalus/reshade
+find "$packs" -type f -name '*.fx' -printf '%f\n' | sed 's/\.fx$//' | sort -u >"$work/names.txt"
+[ -s "$work/names.txt" ] || { echo "no .fx file in the $# pack(s) given, so nothing runs on AMD's driver" >&2; exit 1; }
 split -l "$batch_size" -d -a 3 "$work/names.txt" "$work/batch-"
 
 home_for "$work/scan" "$(sed -n 1p "$work/names.txt")"
@@ -59,47 +60,74 @@ if [ ! -f "$folders" ] || ! grep -q '^shaderPath = ' "$folders"; then
     exit 1
 fi
 
-pass() {
-    local tag=$1 driver=$2 family=$3 gpu=$4 batch name home status
-    : >"$work/outcome-$tag.unsorted"
-    for batch in "$work"/batch-???; do
-        name=$(basename "$batch")
-        home=$work/$tag/$name
-        home_for "$home" "$(paste -sd: "$batch")"
-        cp "$folders" "$home/.config/vkdaedalus/shader_manager.conf"
-        status=0
-        run_layer "$home" "$driver" "$family" "$work/$tag-$name.log" || status=$?
-        if [ "$status" -ne 0 ]; then
-            sed 's/^/    /' "$work/$tag-$name.log" >&2
-            echo "$tag: the test program ended with $status on the shaders $(paste -sd' ' "$batch")" >&2
-            return 1
-        fi
-        if ! grep -q "^headless-probe: GPU .*$gpu" "$work/$tag-$name.log"; then
-            echo "$tag: the GPU the test program got is not $gpu: $(grep -m1 '^headless-probe: GPU' "$work/$tag-$name.log")" >&2
-            return 1
-        fi
+{
+    grep -v '^shaderPath = ' "$folders"
+    {
+        grep '^shaderPath = ' "$folders"
+        find "$packs" -type f -name '*.fx' -printf 'shaderPath = %h\n'
+    } | sort -u
+} >"$work/folders.conf"
+
+run_batch() {
+    local tag=$1 driver=$2 family=$3 gpu=$4 batch=$5 name home log status=0
+    name=$(basename "$batch")
+    home=$work/$tag/$name
+    log=$work/$tag-$name.log
+    home_for "$home" "$(paste -sd: "$batch")"
+    cp "$work/folders.conf" "$home/.config/vkdaedalus/shader_manager.conf"
+    run_layer "$home" "$driver" "$family" "$log" || status=$?
+    if [ "$status" -ne 0 ]; then
         {
-            grep -E '^vkDaedalus (err|warn):' "$work/$tag-$name.log" || true
-            sed -n 's/^vkDaedalus info:  left out of the chain, as they failed or were refused: //p' "$work/$tag-$name.log" \
-                | tr ',' '\n' | sed -n 's/^ *\(.\+\)$/left out: \1/p'
-            sed -n -E 's/^vkDaedalus debug: creating effect [0-9]+: (.*)$/built: \1/p' "$work/$tag-$name.log"
-        } | sed "s|$home/|<home>/|g" >>"$work/outcome-$tag.unsorted"
-    done
-    sort -u "$work/outcome-$tag.unsorted" >"$work/outcome-$tag.txt"
+            sed 's/^/    /' "$log"
+            echo "$tag: the test program ended with $status on the shaders $(paste -sd' ' "$batch")"
+        } >"$work/$tag-$name.failed"
+        return
+    fi
+    if ! grep -q "^headless-probe: GPU .*$gpu" "$log"; then
+        echo "$tag: the GPU the test program got is not $gpu: $(grep -m1 '^headless-probe: GPU' "$log")" >"$work/$tag-$name.failed"
+        return
+    fi
+    {
+        grep -E '^vkDaedalus (err|warn):' "$log" || true
+        sed -n 's/^vkDaedalus info:  left out of the chain, as they failed or were refused: //p' "$log" \
+            | tr ',' '\n' | sed -n 's/^ *\(.\+\)$/left out: \1/p'
+        sed -n -E 's/^vkDaedalus debug: creating effect [0-9]+: (.*)$/built: \1/p' "$log"
+    } | sed "s|$home/|<home>/|g" >"$work/$tag-$name.unfinished"
+    mv "$work/$tag-$name.unfinished" "$work/$tag-$name.outcome"
 }
 
-declare -A running
-pass software "$software" "" llvmpipe &
-running[software]=$!
-for family in "${families[@]}"; do
-    pass "$family" "$radv" "$family" "(RADV ${family^^})" &
-    running[$family]=$!
+workers=${NIX_BUILD_CORES:-0}
+[ "$workers" -gt 0 ] || workers=$(nproc)
+start_batch() {
+    while [ "$(jobs -rp | wc -l)" -ge "$workers" ]; do wait -n || true; done
+    run_batch "$@" &
+}
+for batch in "$work"/batch-???; do
+    start_batch software "$software" "" llvmpipe "$batch"
+    for family in "${families[@]}"; do
+        start_batch "$family" "$radv" "$family" "(RADV ${family^^})" "$batch"
+    done
 done
-failed=0
-for tag in "${!running[@]}"; do
-    wait "${running[$tag]}" || failed=1
+wait
+
+for tag in software "${families[@]}"; do
+    for batch in "$work"/batch-???; do
+        name=$(basename "$batch")
+        if [ -e "$work/$tag-$name.failed" ]; then
+            cat "$work/$tag-$name.failed" >&2
+            exit 1
+        fi
+        [ -e "$work/$tag-$name.outcome" ] || { echo "$tag: the run of the shaders $(paste -sd' ' "$batch") left no outcome" >&2; exit 1; }
+    done
+    sort -u "$work/$tag"-batch-???.outcome >"$work/outcome-$tag.txt"
 done
-[ "$failed" -eq 0 ] || exit 1
+
+never_loaded=$(sed -n -E 's/^vkDaedalus warn:  (.*) stays out of the chain until its effects reload: no file is saved for it.*/\1/p' "$work/outcome-software.txt")
+if [ -n "$never_loaded" ]; then
+    echo "    ${never_loaded//$'\n'/$'\n'    }" >&2
+    echo "the layer found no file for the shaders above, so they never ran on any driver" >&2
+    exit 1
+fi
 
 built_on_software=$(grep -c '^built: ' "$work/outcome-software.txt" || true)
 [ "$built_on_software" -gt 0 ] || { echo "the software driver built no shader of the corpus, so there is nothing to compare AMD's driver with" >&2; exit 1; }
