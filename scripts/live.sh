@@ -739,7 +739,9 @@ control_ran() {
 }
 
 record_ui() {
-    local step name detail at before="$case_started"
+    local step name detail at before
+    before=$(stat -c %.6Y "${1%.ui}.env")
+    before=${before//[!0-9]/}
     while IFS=$'\t' read -r step name detail at; do
         record "$step" "${2:-}$name" "$detail" "$((at - before))"
         before=$at

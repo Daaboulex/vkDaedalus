@@ -623,6 +623,23 @@
                 touch $out
               '';
 
+          checks.live-times-a-driver-from-its-game =
+            pkgs.runCommand "live-times-a-driver-from-its-game" { }
+              ''
+                sed -n '/^record() {/,/^}/p; /^record_ui() {/,/^}/p' ${./scripts/live.sh} > times.sh
+                . ./times.sh
+                declare -F record record_ui > /dev/null \
+                  || { echo "the live script lacks record or record_ui, so this check reads nothing"; exit 1; }
+                touch -d @1000 game.log.env
+                printf 'PASS\tfirst\topened\t1003000000\nPASS\tsecond\tclosed\t1004500000\n' > game.log.ui
+                results=()
+                case_started=1090000000
+                record_ui game.log.ui
+                [[ "''${results[0]}" == *"[3.0s]" && "''${results[1]}" == *"[1.5s]" ]] \
+                  || { printf '%s\n' "''${results[@]}"; echo "a driver's first step came 3 s after its game started and the second 1.5 s later, and the results above say otherwise"; exit 1; }
+                touch $out
+              '';
+
           checks.live-finds-steams-overlay-for-the-machine =
             pkgs.runCommand "live-finds-steams-overlay-for-the-machine" { }
               ''
