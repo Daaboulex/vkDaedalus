@@ -72,10 +72,10 @@ The screenshots are real frames from the live test's gallery.
   counted below lsfg-vk or MAKO in a game started with `vkdaedalus-run`, and
   marks a figure it can only estimate with a ~. The Debug page's Frame path tab
   lists which figures this run measures and which it estimates.
-- **HUD**: FPS and, by choice, frame time, slowest 1% and effects time at the top
-  left while the overlay is closed, in Steam's levels (Settings, Interface), and
-  under frame generation the frames shown, with a ~ where estimated; off, it
-  draws nothing.
+- **HUD**: FPS and, by choice, frame time, slowest 1%, effects time and GPU usage
+  at the top left while the overlay is closed, in Steam's levels or any mix of
+  them (Settings, Interface), and under frame generation the frames shown, with a
+  ~ where estimated; off, it draws nothing.
 - **Settings say what you changed**: an arrow behind a name, in Settings and on
   every effect parameter, marks a value changed from its default, which its
   tooltip names, and a click sets it back.

@@ -1,6 +1,5 @@
 #include "imgui_overlay.hpp"
-#include "background_work.hpp"
-#include "gpu_probe.hpp"
+#include "overlay/gpu_readings.hpp"
 #include "gpu_assignment.hpp"
 #include "config_serializer.hpp"
 #include "logger.hpp"
@@ -11,7 +10,6 @@
 #include <chrono>
 #include <cstdio>
 #include <map>
-#include <future>
 #include <algorithm>
 
 #include "imgui.h"
@@ -22,8 +20,6 @@ namespace vkBasalt
     {
         constexpr std::chrono::milliseconds sampleInterval{200};
 
-        static std::vector<GpuEntry> gpuInventory;
-
         std::string gpuKey(const GpuEntry& entry)
         {
             return entry.pciAddress.empty() ? entry.name : entry.pciAddress;
@@ -31,43 +27,18 @@ namespace vkBasalt
 
     }
 
+    const GpuReadings& ImGuiOverlay::freshGpuReadings(std::chrono::milliseconds interval, bool usersAsked)
+    {
+        if (!gpuReadings)
+            gpuReadings = std::make_unique<GpuReadings>(pLogicalDevice);
+        gpuReadings->refresh(interval, usersAsked);
+        return *gpuReadings;
+    }
+
     void ImGuiOverlay::renderGpuReadings()
     {
-        static bool initialized = false;
-        if (!initialized)
-        {
-            gpuInventory = buildGpuInventory(pLogicalDevice);
-            initialized = true;
-        }
-
-        const auto now = std::chrono::steady_clock::now();
-
-        static std::future<std::vector<GpuEntry>> sample;
-        if (sample.valid() && sample.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-        {
-            gpuInventory = sample.get();
-        }
-
-        static auto lastGpuSampleTime = std::chrono::steady_clock::now();
-        static auto lastUsersSampleTime = std::chrono::steady_clock::now() - std::chrono::seconds(10);
-        static bool usersAsked          = false;
-        if (!sample.valid() && now - lastGpuSampleTime >= sampleInterval)
-        {
-            lastGpuSampleTime = now;
-            const bool withUsers = usersAsked && now - lastUsersSampleTime >= std::chrono::seconds(3);
-            if (withUsers)
-                lastUsersSampleTime = now;
-            sample = std::async(std::launch::async, [inventory = gpuInventory, withUsers, &work = BackgroundWork::instance()]() mutable {
-                const BackgroundWork::Running running(work);
-                if (running.stopped())
-                    return inventory;
-                for (GpuEntry& entry : inventory)
-                    sampleGpuStats(entry);
-                if (withUsers)
-                    sampleDrmUsers(inventory);
-                return inventory;
-            });
-        }
+        static bool                  usersAsked   = false;
+        const std::vector<GpuEntry>& gpuInventory = freshGpuReadings(sampleInterval, usersAsked).gpus();
 
         usersAsked                    = false;
         const OverlayPalette& palette = activePalette();
@@ -122,9 +93,9 @@ namespace vkBasalt
                 const float half = (ImGui::GetContentRegionAvail().x - ui::px(ui::Size::groupGap)) * 0.5f;
                 char        busy[16];
                 std::snprintf(busy, sizeof(busy), entry.busyPercent >= 0 ? "%.0f%%" : "none", entry.busyPercent);
-                ui::meter(("##gpuusage-" + gpuKey(entry)).c_str(), entry.vendor == GpuVendor::Intel ? "Clock" : "Busy", entry.busyPercent / 100.0f, busy, half);
-                ImGui::SetItemTooltip(entry.vendor == GpuVendor::Intel ? "GPU clock as a share of its highest, from the %s driver, every %.1f s while this card is open"
-                                                                       : "How busy the GPU is, from the %s driver, every %.1f s while this card is open",
+                ui::meter(("##gpuusage-" + gpuKey(entry)).c_str(), entry.busyIsGameOnly ? "This game" : "Busy", entry.busyPercent / 100.0f, busy, half);
+                ImGui::SetItemTooltip(entry.busyIsGameOnly ? "How busy this game keeps the GPU, from the %s driver, every %.1f s while this card is open.\nThis driver does not say how busy the whole GPU is."
+                                                           : "How busy the GPU is, from the %s driver, every %.1f s while this card is open",
                                       source, sampleInterval.count() / 1000.0);
                 ImGui::SameLine(0.0f, ui::px(ui::Size::groupGap));
                 char vram[32];

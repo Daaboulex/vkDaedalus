@@ -1,6 +1,8 @@
 #ifndef INSTANCE_GPUS_HPP_INCLUDED
 #define INSTANCE_GPUS_HPP_INCLUDED
 
+#include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "vulkan_include.hpp"
@@ -15,6 +17,7 @@ namespace vkBasalt
         VkPhysicalDevice           physical = VK_NULL_HANDLE;
         VkPhysicalDeviceProperties properties{};
         GpuCandidate               id;
+        std::optional<uint32_t>    renderMinor;
     };
 
     std::vector<VkExtensionProperties> deviceExtensions(const InstanceDispatch& vki, VkPhysicalDevice physical);

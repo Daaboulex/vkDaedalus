@@ -25,6 +25,7 @@ overlay_src = [
     'overlay/frame_draw.cpp',
     'overlay/widgets.cpp',
     'overlay/view_frame.cpp',
+    'overlay/gpu_readings.cpp',
     'overlay/ui_map.cpp',
     'overlay/params/field_editor.cpp',
     'overlay/params/fields/field_bool.cpp',

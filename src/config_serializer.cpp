@@ -371,7 +371,7 @@ namespace vkBasalt
                 if (const std::optional<std::vector<HudItem>> items = hudItemsFrom(value))
                     settings.hudItems = hudItemsWord(*items);
                 else
-                    Logger::warn("setting hudItems = " + std::string(value) + " is not a list of fps, frametime, slowest and effects, so it stays " + settings.hudItems);
+                    Logger::warn("setting hudItems = " + std::string(value) + " is not a list of fps, frametime, slowest, effects and gpu, so it stays " + settings.hudItems);
             }
             else if (key == "liveReshadeUniforms")
                 readSettingBool(settings.liveReshadeUniforms, key, value);

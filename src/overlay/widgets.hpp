@@ -88,6 +88,7 @@ namespace vkBasalt::ui
     bool      disclosureOpen(const char* id);
     bool      tab(const char* label, bool selected, float width = 0.0f);
     bool      checkbox(const char* label, bool* value);
+    bool      menuCheckbox(const char* label, bool* value);
     bool      toggle(const char* label, bool* value);
     bool      toggle(const char* label, const char* shown, bool* value);
     float     switchLeft();

@@ -24,18 +24,19 @@ namespace vkBasalt
 
     namespace
     {
-        std::optional<PciAddress> pciAddress(const InstanceDispatch& vki, VkPhysicalDevice physical, const VkPhysicalDeviceProperties& properties)
+        template<typename Properties>
+        std::optional<Properties> extensionProperties(const InstanceDispatch& vki, const InstanceGpu& gpu, const std::vector<VkExtensionProperties>& offered,
+                                                      const char* extension, VkStructureType type)
         {
-            if (properties.apiVersion < VK_API_VERSION_1_1 || !vki.GetPhysicalDeviceProperties2
-                || !offersExtension(deviceExtensions(vki, physical), VK_EXT_PCI_BUS_INFO_EXTENSION_NAME))
+            if (gpu.properties.apiVersion < VK_API_VERSION_1_1 || !vki.GetPhysicalDeviceProperties2 || !offersExtension(offered, extension))
                 return std::nullopt;
-            VkPhysicalDevicePCIBusInfoPropertiesEXT pci{};
-            pci.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PCI_BUS_INFO_PROPERTIES_EXT;
+            Properties properties{};
+            properties.sType = type;
             VkPhysicalDeviceProperties2 properties2{};
             properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
-            properties2.pNext = &pci;
-            vki.GetPhysicalDeviceProperties2(physical, &properties2);
-            return PciAddress{pci.pciDomain, pci.pciBus, pci.pciDevice, pci.pciFunction};
+            properties2.pNext = &properties;
+            vki.GetPhysicalDeviceProperties2(gpu.physical, &properties2);
+            return properties;
         }
     }
 
@@ -55,7 +56,15 @@ namespace vkBasalt
             InstanceGpu gpu;
             gpu.physical = physical;
             vki.GetPhysicalDeviceProperties(physical, &gpu.properties);
-            gpu.id = {gpu.properties.vendorID, gpu.properties.deviceID, pciAddress(vki, physical, gpu.properties)};
+            gpu.id = {gpu.properties.vendorID, gpu.properties.deviceID, std::nullopt};
+            const std::vector<VkExtensionProperties> offered = deviceExtensions(vki, physical);
+            if (const auto pci = extensionProperties<VkPhysicalDevicePCIBusInfoPropertiesEXT>(vki, gpu, offered, VK_EXT_PCI_BUS_INFO_EXTENSION_NAME,
+                                                                                              VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PCI_BUS_INFO_PROPERTIES_EXT))
+                gpu.id.pci = PciAddress{pci->pciDomain, pci->pciBus, pci->pciDevice, pci->pciFunction};
+            if (const auto drm = extensionProperties<VkPhysicalDeviceDrmPropertiesEXT>(vki, gpu, offered, VK_EXT_PHYSICAL_DEVICE_DRM_EXTENSION_NAME,
+                                                                                       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT))
+                if (drm->hasRender)
+                    gpu.renderMinor = static_cast<uint32_t>(drm->renderMinor);
             gpus.push_back(gpu);
         }
         return gpus;

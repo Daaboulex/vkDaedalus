@@ -20,7 +20,7 @@ int main()
 {
     expect(hudItemsFrom("effects,fps") == std::vector<HudItem>{HudItem::Fps, HudItem::EffectsTime} && hudItemsWord({HudItem::EffectsTime, HudItem::Fps}) == "fps,effects",
            "items are read in any order and written in one, so a file reads back as it was saved");
-    expect(!hudItemsFrom("fps,gpu") && !hudItemsFrom("") && !hudItemsFrom("fps,"), "an unknown item, an empty list or a trailing comma is refused, so the default stays");
+    expect(!hudItemsFrom("fps,cpu") && !hudItemsFrom("") && !hudItemsFrom("fps,"), "an unknown item, an empty list or a trailing comma is refused, so the default stays");
     expect(hudPresets().front().items == std::vector<HudItem>{HudItem::Fps}, "the first preset, the default, shows FPS only");
     const HudWindows fpsOnly  = hudWindowsFor({HudItem::Fps});
     const HudWindows detailed = hudWindowsFor({HudItem::Fps, HudItem::FrameTime, HudItem::SlowestOnePercent, HudItem::EffectsTime});
@@ -57,5 +57,17 @@ int main()
            "with the presents counted below MAKO, the HUD shows that count as the frames shown, unmarked, instead of the estimate");
     expect(hudLines({HudItem::Fps}, second, ten, 3u, std::nullopt, false, 171.0, std::nullopt) == std::vector<std::string>{"60 FPS", "171 shown"},
            "a fixed multiplier falling short, counted below frame generation, shows what reached the display");
+    expect(hudItemsFrom("gpu") == std::vector<HudItem>{HudItem::GpuUsage} && hudItemsWord({HudItem::GpuUsage, HudItem::Fps}) == "fps,gpu",
+           "GPU usage can be picked alone or beside any other item");
+    const std::vector<HudGpu> gameOnly = {{1, 86.6f}};
+    const std::vector<HudGpu> several  = {{1, 97.0f}, {3, std::nullopt}, {2, 12.0f}};
+    expect(hudLines({HudItem::Fps, HudItem::GpuUsage}, second, ten, std::nullopt, std::nullopt, false, std::nullopt, std::nullopt, gameOnly)
+               == std::vector<std::string>{"60 FPS", "GPU 87%"},
+           "FPS and GPU usage show without a frame time, and one GPU needs no number");
+    expect(hudLines({HudItem::GpuUsage}, second, ten, std::nullopt, std::nullopt, false, std::nullopt, std::nullopt, several)
+               == std::vector<std::string>{"GPU 1 97%", "GPU 3 no reading", "GPU 2 12%"},
+           "with effects on other GPUs each has its number, and a GPU without a reading says so");
+    expect(hudLines({HudItem::GpuUsage}, second, ten, std::nullopt, std::nullopt, false, std::nullopt, std::nullopt).empty(),
+           "before the first sample there is no GPU line");
     return failures ? 1 : 0;
 }

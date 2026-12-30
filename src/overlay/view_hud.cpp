@@ -5,6 +5,7 @@
 #include "logger.hpp"
 #include "logical_device.hpp"
 #include "overlay/frame_layout.hpp"
+#include "overlay/gpu_readings.hpp"
 #include "overlay/hud.hpp"
 #include "overlay/widgets.hpp"
 
@@ -15,6 +16,24 @@ namespace vkBasalt
     bool ImGuiOverlay::hudShowing() const
     {
         return settingsManager.getHud() && hudItemsFrom(settingsManager.getHudItems()).has_value();
+    }
+
+    std::vector<HudGpu> ImGuiOverlay::hudGpus()
+    {
+        constexpr std::chrono::seconds interval{1};
+        const GpuReadings&             readings = freshGpuReadings(interval);
+        std::vector<HudGpu>            shown;
+        if (!readings.settled())
+            return shown;
+        const auto add = [&](uint32_t number, VkPhysicalDevice physical) {
+            const auto entry = std::find_if(readings.gpus().begin(), readings.gpus().end(), [&](const GpuEntry& gpu) { return gpu.physical == physical; });
+            const bool reads = entry != readings.gpus().end() && entry->busyPercent >= 0.0f;
+            shown.push_back({number, reads ? std::optional<float>(entry->busyPercent) : std::nullopt});
+        };
+        add(gameGpu, pLogicalDevice->physicalDevice);
+        for (const auto& [number, physical] : latency.chainGpus)
+            add(number, physical);
+        return shown;
     }
 
     bool ImGuiOverlay::showsRoundTrip() const
@@ -43,9 +62,10 @@ namespace vkBasalt
             effectsSpanState(latency.effectsOn, latency.effectTimingSetting, latency.effectTimingOn, latency.effectsSpanMilliseconds.has_value());
         const std::optional<double> effects =
             effectsOnEveryGpuMs(onGameGpu, latency.effectsSpanMilliseconds, latency.handsOff, latency.roundTripMilliseconds, latency.rowsAfterReturn);
+        const std::vector<HudGpu>      gpus    = std::find(items.begin(), items.end(), HudItem::GpuUsage) != items.end() ? hudGpus() : std::vector<HudGpu>{};
         const FrameStats               counted = latency.shownLastSecondMs ? frameStats(*latency.shownLastSecondMs) : FrameStats{};
         const std::vector<std::string> lines   = hudLines(items, frameStats(latency.lastSecondMs), frameStats(latency.lastTenSecondsMs), multiplier, adaptive, after,
-                                                          counted.count > 0 ? std::optional<double>(counted.fps) : std::nullopt, effects);
+                                                          counted.count > 0 ? std::optional<double>(counted.fps) : std::nullopt, effects, gpus);
         if (lines.empty())
             return;
         if (!hudLogged)
@@ -53,6 +73,12 @@ namespace vkBasalt
             hudLogged = true;
             Logger::info("HUD shown while the overlay is closed: " + std::to_string(lines.size()) + (lines.size() == 1 ? " line (" : " lines (") +
                          settingsManager.getHudItems() + ")");
+        }
+        if (!hudGpuLogged && !gpus.empty())
+        {
+            hudGpuLogged = true;
+            for (const HudGpu& gpu : gpus)
+                Logger::info("HUD GPU line: " + hudGpuLine(gpu, gpus.size() > 1));
         }
         const float margin = ui::Size::groupGap * s;
         ImGui::SetNextWindowPos(ImVec2(margin, margin), ImGuiCond_Always);

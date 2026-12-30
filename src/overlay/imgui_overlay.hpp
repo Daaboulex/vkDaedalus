@@ -35,6 +35,8 @@
 #include "overlay/overlay_renderer.hpp"
 #include "overlay/overlay_style.hpp"
 #include "overlay/frame_layout.hpp"
+#include "overlay/gpu_readings.hpp"
+#include "overlay/hud.hpp"
 #include "overlay/desktop_scale.hpp"
 
 struct ImGuiContext;
@@ -89,6 +91,7 @@ namespace vkBasalt
         bool                 handsOff = false;
         std::optional<float> roundTripMilliseconds;
         std::vector<uint32_t> tripGpus;
+        std::vector<std::pair<uint32_t, VkPhysicalDevice>> chainGpus;
         std::vector<HelperCopies> helperCopies;
         bool                 rowsAfterReturn = false;
     };
@@ -344,6 +347,8 @@ namespace vkBasalt
         bool cardsDrawn() const { return visible && !isPreviewing(); }
         std::optional<std::string> fixedConfigFile() const;
         void renderHud();
+        std::vector<HudGpu> hudGpus();
+        const GpuReadings&  freshGpuReadings(std::chrono::milliseconds interval, bool usersAsked = false);
         bool shortNoticeShowing(std::chrono::steady_clock::time_point now);
         void renderShortNotice(std::chrono::steady_clock::time_point now);
         void renderNotice(const char* title, const std::string& line, bool problem, const char* mapName, std::chrono::steady_clock::time_point start,
@@ -461,6 +466,8 @@ namespace vkBasalt
         bool toggleEffectsRequested = false;
         bool closeRequested         = false;
         bool        hudLogged             = false;
+        bool        hudGpuLogged          = false;
+        std::unique_ptr<GpuReadings> gpuReadings;
         std::string exportedReport;
         bool        offInThisRunRequested = false;
         bool        comeBackSwitchPending = false;

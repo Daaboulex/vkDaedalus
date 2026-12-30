@@ -149,6 +149,7 @@
               ./test/language
               ./test/live_uniforms
               ./test/lut
+              ./test/nvml-stand-in
               ./test/textures
               ./tools
               ./vkdaedalus-run.sh

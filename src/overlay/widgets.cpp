@@ -658,7 +658,7 @@ namespace vkBasalt::ui
         return ImGui::GetStateStorage()->GetInt(ImGui::GetID(id), 0) != 0;
     }
 
-    bool checkbox(const char* label, bool* value)
+    static bool checkboxOn(const char* label, bool* value, float lineH, ImVec2 reach)
     {
         ImGuiWindow* window = ImGui::GetCurrentWindow();
         if (window->SkipItems)
@@ -667,20 +667,20 @@ namespace vkBasalt::ui
         const ImGuiID     id       = window->GetID(label);
         const char*       labelEnd = ImGui::FindRenderedTextEnd(label);
         const ImVec2      textSize = ImGui::CalcTextSize(label, labelEnd, false);
-        const float       lineH    = px(Size::control);
         const float       side     = px(Size::box);
         const float       gap      = px(Size::gap);
         const ImVec2      pos      = window->DC.CursorPos;
         const ImRect      total(pos, ImVec2(pos.x + side + (textSize.x > 0.0f ? gap + textSize.x : 0.0f), pos.y + lineH));
+        const ImRect      hit(ImVec2(total.Min.x, total.Min.y - reach.y), ImVec2(std::max(total.Max.x, pos.x + reach.x), total.Max.y + reach.y));
         ImGui::ItemSize(total, (lineH - g.FontSize) * 0.5f);
-        if (!ImGui::ItemAdd(total, id))
+        if (!ImGui::ItemAdd(hit, id))
         {
             IMGUI_TEST_ENGINE_ITEM_INFO(id, label, g.LastItemData.StatusFlags | ImGuiItemStatusFlags_Checkable | (*value ? ImGuiItemStatusFlags_Checked : 0));
             return false;
         }
         bool       hovered = false;
         bool       held    = false;
-        const bool pressed = ImGui::ButtonBehavior(total, id, &hovered, &held);
+        const bool pressed = ImGui::ButtonBehavior(hit, id, &hovered, &held);
         if (pressed)
         {
             *value = !*value;
@@ -709,6 +709,16 @@ namespace vkBasalt::ui
         pointAt(hovered);
         IMGUI_TEST_ENGINE_ITEM_INFO(id, label, g.LastItemData.StatusFlags | ImGuiItemStatusFlags_Checkable | (*value ? ImGuiItemStatusFlags_Checked : 0));
         return pressed;
+    }
+
+    bool checkbox(const char* label, bool* value)
+    {
+        return checkboxOn(label, value, px(Size::control), ImVec2(0.0f, 0.0f));
+    }
+
+    bool menuCheckbox(const char* label, bool* value)
+    {
+        return checkboxOn(label, value, ImGui::GetFontSize(), ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetStyle().ItemSpacing.y * 0.5f));
     }
 
     bool slider(const char* label, ImGuiDataType type, void* value, const void* lowest, const void* highest, const char* format, ImGuiSliderFlags flags,

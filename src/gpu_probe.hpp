@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "drm_usage.hpp"
+#include "vulkan_include.hpp"
+
 namespace vkBasalt
 {
     struct LogicalDevice;
@@ -23,9 +26,12 @@ namespace vkBasalt
         bool         software     = false;
         bool         isRenderer   = false;
         uint32_t     apiVersion   = 0;
+        VkPhysicalDevice physical = VK_NULL_HANDLE;
         void*        nvmlDevice   = nullptr;
         std::string  note;
         float        busyPercent = -1.0f;
+        bool         busyIsGameOnly = false;
+        DrmUsage     gameUsage;
         float        vramUsedMB  = -1.0f;
         float        vramTotalMB = -1.0f;
         float        gttUsedMB   = -1.0f;
@@ -35,6 +41,7 @@ namespace vkBasalt
 
     std::vector<GpuEntry> buildGpuInventory(LogicalDevice* device);
     void sampleGpuStats(GpuEntry& entry);
+    void attachNvml(std::vector<GpuEntry>& inventory);
     void sampleDrmUsers(std::vector<GpuEntry>& inventory);
 
     inline std::string readableProgramName(const std::string& argv0, const std::string& comm)

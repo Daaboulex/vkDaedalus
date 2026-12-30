@@ -178,7 +178,7 @@ GALLERY_STATES=(ui-00-launch-notice ui-01-effects ui-13-fixed-file ui-04a-move-u
     ui-08a-failed-list ui-08b-blocked-list ui-08c-allowed-list ui-08d-no-technique ui-08e-depth-greyed
     ui-09-settings ui-10-performance ui-11-gpus keys-02-listening ui-12-page-at-1024x768 set-01-gpu-timing
     set-02-effect-limit set-03-size-menu set-04-auto-apply keys-01-card keys-03-rebound keys-04-key-taken
-    dbg-01-window dbg-06-frame-path dbg-07-paths set-05-hud-menu set-06-colours-menu set-07-steel set-08-accent dbg-02-effects-tab dbg-03-log-filters dbg-04-log-search dbg-05-log-cleared sh-01-folder-browser
+    dbg-01-window dbg-06-frame-path dbg-07-paths set-05-hud-menu set-05b-hud-gpu set-06-colours-menu set-07-steel set-08-accent dbg-02-effects-tab dbg-03-log-filters dbg-04-log-search dbg-05-log-cleared sh-01-folder-browser
     sh-02-rescanned sh-03-folders-open sh-04-folders-removed sh-05-pack-removed sh-06-pack-picked fx-21-definitions
     fx-22-definition-reset fx-23-definition-refused fx-24-definition-added fx-25-definition-removed sh-11-cache-cleared
     fx-01-rows-moved fx-02-effects-off fx-03-parameter-set fx-04-reset fx-05-half-precision
@@ -2879,16 +2879,13 @@ drive_ui() {
     for reading in /sys/class/drm/card[0-9]*/device/gpu_busy_percent; do
         if [ -r "$reading" ]; then busy=$((busy + 1)); fi
     done
-    if [ "$busy" -eq 0 ]; then
-        ui_result "$ui_log" SKIP "GPU readings for every GPU" "no GPU here reports gpu_busy_percent"
+    if [ "$busy" -eq 0 ]; then busy=1; fi
+    sleep 1
+    graphs=$(awk -F'\t' 'NR > 1 && index($2, "##gpuusage-") == 1 { print $2 }' "$map" | sort -u | wc -l)
+    if [ "$graphs" -ge "$busy" ]; then
+        ui_result "$ui_log" PASS "GPU readings for every GPU" "$graphs usage meter(s), for the game's GPU and each whose driver says how busy it is"
     else
-        sleep 1
-        graphs=$(awk -F'\t' 'NR > 1 && index($2, "##gpuusage-") == 1 { print $2 }' "$map" | sort -u | wc -l)
-        if [ "$graphs" -ge "$busy" ]; then
-            ui_result "$ui_log" PASS "GPU readings for every GPU" "$graphs usage meters for the $busy GPUs whose driver reports how busy they are"
-        else
-            ui_result "$ui_log" FAIL "GPU readings for every GPU" "$graphs usage meters, though $busy GPUs report how busy they are"
-        fi
+        ui_result "$ui_log" FAIL "GPU readings for every GPU" "$graphs usage meter(s), want $busy: one for the game's GPU and one for each whose driver says how busy it is"
     fi
     local memory=0 memoryGraphs
     for reading in /sys/class/drm/card[0-9]*/device/mem_info_vram_total; do
@@ -3200,6 +3197,19 @@ drive_settings() {
         else
             ui_result "$ui_log" PASS "Settings: the HUD" "FPS only saved hud = true with hudItems = fps, and the HUD drew once the overlay closed"
         fi
+    fi
+    hold_key_until F12 'overlay opened' 1 "$log" || true
+    ui_click "$map" "##hud" 1 "$log" || true
+    ui_click "$map" "GPU usage##hudItem" 1 "$log" || true
+    ui_click "$map" "##hud" 1 "$log" || true
+    if ! file_says "$settings" '^hudItems = fps,gpu$'; then
+        ui_result "$ui_log" FAIL "the HUD shows GPU usage without a frame time" "picking GPU usage beside FPS never saved hudItems = fps,gpu: $(grep -m1 '^hudItems' "$settings")"
+    elif ! hold_key_until F12 'overlay closed' 1 "$log" || ! wait_for_line 'HUD GPU line: GPU( 1)? [0-9]+%$' 1 "$log"; then
+        ui_result "$ui_log" FAIL "the HUD shows GPU usage without a frame time" "no usage figure for the GPU the game draws on: $(grep -m1 'HUD GPU line' "$log" || echo 'no GPU line at all')"
+    else
+        ui_result "$ui_log" PASS "the HUD shows GPU usage without a frame time" "$(grep -m1 -o 'HUD GPU line: .*' "$log") beside the FPS"
+        if ! gallery_shot "$map" set-05b-hud-gpu; then ui_result "$ui_log" FAIL "the gallery shows each state" "set-05b-hud-gpu came out as the same picture as the state before it"; fi
+        gallery_index "$map" set-05b-hud-gpu "$ui_log" "the HUD with FPS and GPU usage picked, the overlay closed"
     fi
     hold_key_until F12 'overlay opened' 1 "$log" || true
     ui_click "$map" "##palette" 1 "$log" || true

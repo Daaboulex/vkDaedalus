@@ -568,6 +568,12 @@ namespace vkBasalt
         latency.handsOff                = chain != nullptr && state.effectsEnabled;
         latency.roundTripMilliseconds   = chain && chain->roundTripMilliseconds >= 0.0f ? std::optional<float>(chain->roundTripMilliseconds) : std::nullopt;
         latency.tripGpus = chain && (showsCard(OverlaySection::Performance) || showsCard(OverlaySection::Gpus)) ? chain->tripGpus() : std::vector<uint32_t>{};
+        latency.chainGpus.clear();
+        if (chain && !visible && hudShowing())
+            for (const ChainSegment& segment : chain->segments)
+                if (segment.helper && segment.device
+                    && std::none_of(latency.chainGpus.begin(), latency.chainGpus.end(), [&](const auto& gpu) { return gpu.first == segment.gpu; }))
+                    latency.chainGpus.emplace_back(segment.gpu, segment.device->physicalDevice);
         latency.rowsAfterReturn         = chain && !chain->segments.empty() && chain->segments.back().rows > 0;
         latency.helperCopies.clear();
         if (chain && showsCard(OverlaySection::Gpus))

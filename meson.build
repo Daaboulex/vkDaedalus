@@ -278,6 +278,21 @@ if get_option('with_so')
         include_directories : include_directories('src'))
     test('gpu-probe-names', gpu_probe_names_test)
 
+    drm_usage_test = executable('drm-usage-test',
+        'test/drm_usage_test.cpp',
+        include_directories : include_directories('src'))
+    test('drm-usage', drm_usage_test)
+
+    nvml_stand_in = shared_library('nvidia-ml', 'test/nvml-stand-in/nvml_stand_in.c', soversion : '1')
+    gpu_readings_test = executable('gpu-readings-test',
+        'test/gpu_readings_test.cpp', 'src/gpu_probe.cpp', 'src/instance_gpus.cpp', 'src/logger.cpp',
+        include_directories : include_directories('src'),
+        dependencies : [dl_dep])
+    test('gpu-readings', gpu_readings_test,
+        args : [meson.current_build_dir() / 'test-gpu-readings'],
+        depends : nvml_stand_in,
+        env : {'LD_LIBRARY_PATH' : meson.current_build_dir()})
+
     effect_compile_jobs_test = executable('effect-compile-jobs-test',
         'test/effect_compile_jobs_test.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),

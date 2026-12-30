@@ -302,7 +302,7 @@ namespace vkBasalt
             for (const HudItemName& name : hudItemNames)
             {
                 bool on = hud && std::find(items.begin(), items.end(), name.item) != items.end();
-                if (ui::checkbox((std::string(name.shown) + "##hudItem").c_str(), &on))
+                if (ui::menuCheckbox((std::string(name.shown) + "##hudItem").c_str(), &on))
                 {
                     std::vector<HudItem> next = hud ? items : std::vector<HudItem>{};
                     if (on)
@@ -320,6 +320,8 @@ namespace vkBasalt
                     ImGui::SetItemTooltip("The game's frames over the last second, and the shown frames while frame generation runs");
                 if (name.item == HudItem::EffectsTime)
                     ImGui::SetItemTooltip("The effects on every GPU with the trip there and back.\nNeeds Per-effect GPU timing on the Performance page, and no effect after the trip.");
+                if (name.item == HudItem::GpuUsage)
+                    ImGui::SetItemTooltip("How busy the game's GPU is, and each GPU your effects run on, read once a second.\nWhere the driver has no figure for the whole GPU, as on Intel and Apple, it is this game's own use.");
             }
             ui::endCombo();
         }

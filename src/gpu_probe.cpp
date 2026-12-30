@@ -38,7 +38,6 @@ namespace vkBasalt
         struct NvmlState
         {
             void* lib = nullptr;
-            bool initialized = false;
 
             nvmlReturn_t (*Init)() = nullptr;
             nvmlReturn_t (*Shutdown)() = nullptr;
@@ -53,10 +52,6 @@ namespace vkBasalt
 
         static bool initNvml()
         {
-            if (nvml.initialized)
-                return nvml.lib != nullptr;
-            nvml.initialized = true;
-
             nvml.lib = dlopen("libnvidia-ml.so.1", RTLD_LAZY);
             if (!nvml.lib)
                 nvml.lib = dlopen("libnvidia-ml.so", RTLD_LAZY);
@@ -226,6 +221,13 @@ namespace vkBasalt
                 match->apiVersion = props.apiVersion;
                 match->software = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
                 match->isRenderer = (pd == device->physicalDevice);
+                match->physical = pd;
+                if (gpu.renderMinor)
+                {
+                    const std::string node = "/dev/dri/renderD" + std::to_string(*gpu.renderMinor);
+                    if (std::find(match->drmNodes.begin(), match->drmNodes.end(), node) == match->drmNodes.end())
+                        match->drmNodes.push_back(node);
+                }
                 match->note = match->software ? "software rasterizer" : "";
                 if (match->vendor == GpuVendor::Unknown)
                 {
@@ -240,44 +242,63 @@ namespace vkBasalt
             }
         }
 
-        static void attachNvmlDevices(std::vector<GpuEntry>& inventory)
+        DrmUsage gameUsageOf(const std::vector<std::string>& nodes)
         {
-            bool anyNvidia = false;
-            for (const auto& e : inventory)
-                anyNvidia = anyNvidia || e.vendor == GpuVendor::NVIDIA;
-            if (!anyNvidia || !initNvml())
-                return;
-
-            unsigned int count = 0;
-            if (nvml.DeviceGetCount && nvml.DeviceGetCount(&count) == NVML_SUCCESS && nvml.DeviceGetPciInfo)
+            DrmUsage usage;
+            if (nodes.empty())
+                return usage;
+            std::error_code ec;
+            for (const auto& fd : std::filesystem::directory_iterator("/proc/self/fd", ec))
             {
-                for (unsigned int i = 0; i < count; i++)
-                {
-                    nvmlDevice_t handle = nullptr;
-                    if (nvml.DeviceGetHandleByIndex(i, &handle) != NVML_SUCCESS)
-                        continue;
-                    nvmlPciInfo_t info = {};
-                    if (nvml.DeviceGetPciInfo(handle, &info) != NVML_SUCCESS)
-                        continue;
-                    char buf[24];
-                    snprintf(buf, sizeof(buf), "%04x:%02x:%02x.0", info.domain & 0xFFFF, info.bus, info.device);
-                    for (auto& e : inventory)
-                        if (e.pciAddress == buf)
-                            e.nvmlDevice = handle;
-                }
-                return;
+                std::error_code                 gone;
+                const std::filesystem::path target = std::filesystem::read_symlink(fd.path(), gone);
+                if (gone || std::find(nodes.begin(), nodes.end(), target.string()) == nodes.end())
+                    continue;
+                std::ifstream fdinfo("/proc/self/fdinfo/" + fd.path().filename().string());
+                if (const auto client = readDrmClient(fdinfo))
+                    usage.clients.insert(*client);
             }
+            usage.at = std::chrono::steady_clock::now();
+            return usage;
+        }
+    }
 
-            nvmlDevice_t handle = nullptr;
-            if (nvml.DeviceGetHandleByIndex(0, &handle) == NVML_SUCCESS)
+    void attachNvml(std::vector<GpuEntry>& inventory)
+    {
+        if (std::none_of(inventory.begin(), inventory.end(), [](const GpuEntry& e) { return e.vendor == GpuVendor::NVIDIA; }))
+            return;
+        static const bool nvmlReady = initNvml();
+        if (!nvmlReady)
+            return;
+
+        unsigned int count = 0;
+        if (nvml.DeviceGetCount && nvml.DeviceGetCount(&count) == NVML_SUCCESS && nvml.DeviceGetPciInfo)
+        {
+            for (unsigned int i = 0; i < count; i++)
+            {
+                nvmlDevice_t handle = nullptr;
+                if (nvml.DeviceGetHandleByIndex(i, &handle) != NVML_SUCCESS)
+                    continue;
+                nvmlPciInfo_t info = {};
+                if (nvml.DeviceGetPciInfo(handle, &info) != NVML_SUCCESS)
+                    continue;
+                char buf[24];
+                snprintf(buf, sizeof(buf), "%04x:%02x:%02x.0", info.domain & 0xFFFF, info.bus, info.device);
                 for (auto& e : inventory)
-                    if (e.vendor == GpuVendor::NVIDIA && !e.nvmlDevice)
-                    {
+                    if (e.pciAddress == buf)
                         e.nvmlDevice = handle;
-                        break;
-                    }
+            }
+            return;
         }
 
+        nvmlDevice_t handle = nullptr;
+        if (nvml.DeviceGetHandleByIndex(0, &handle) == NVML_SUCCESS)
+            for (auto& e : inventory)
+                if (e.vendor == GpuVendor::NVIDIA && !e.nvmlDevice)
+                {
+                    e.nvmlDevice = handle;
+                    break;
+                }
     }
 
     void sampleDrmUsers(std::vector<GpuEntry>& inventory)
@@ -342,25 +363,17 @@ namespace vkBasalt
 
     void sampleGpuStats(GpuEntry& e)
     {
-        e.busyPercent = -1.0f;
+        e.busyPercent    = -1.0f;
+        e.busyIsGameOnly = false;
         e.vramUsedMB = e.vramTotalMB = -1.0f;
         e.gttUsedMB = e.gttTotalMB = -1.0f;
 
-        if (!e.drmCardPath.empty() && (e.vendor == GpuVendor::AMD || e.vendor == GpuVendor::Intel))
+        if (!e.drmCardPath.empty() && e.vendor == GpuVendor::AMD)
         {
             const std::string dev = e.drmCardPath + "/device";
-            if (e.vendor == GpuVendor::AMD)
-            {
-                int busy = 0;
-                if (readSysfs(dev + "/gpu_busy_percent", busy))
-                    e.busyPercent = static_cast<float>(busy);
-            }
-            else
-            {
-                int actFreq = 0, maxFreq = 0;
-                if (readSysfs(dev + "/gt_act_freq_mhz", actFreq) && readSysfs(dev + "/gt_max_freq_mhz", maxFreq) && maxFreq > 0)
-                    e.busyPercent = std::min(100.0f, (static_cast<float>(actFreq) / static_cast<float>(maxFreq)) * 100.0f);
-            }
+            int               busy = 0;
+            if (readSysfs(dev + "/gpu_busy_percent", busy))
+                e.busyPercent = static_cast<float>(busy);
 
             uint64_t used = 0, total = 0;
             if (readSysfs(dev + "/mem_info_vram_used", used) && readSysfs(dev + "/mem_info_vram_total", total) && total > 0)
@@ -373,7 +386,6 @@ namespace vkBasalt
                 e.gttUsedMB = static_cast<float>(used) / (1024.0f * 1024.0f);
                 e.gttTotalMB = static_cast<float>(total) / (1024.0f * 1024.0f);
             }
-            return;
         }
 
         if (e.nvmlDevice && nvml.lib)
@@ -388,15 +400,23 @@ namespace vkBasalt
                 e.vramTotalMB = static_cast<float>(mem.total) / (1024.0f * 1024.0f);
             }
         }
-    }
 
+        if (e.busyPercent >= 0.0f)
+            return;
+        DrmUsage now = gameUsageOf(e.drmNodes);
+        if (const std::optional<float> share = drmBusyPercent(e.gameUsage, now))
+        {
+            e.busyPercent    = *share;
+            e.busyIsGameOnly = true;
+        }
+        e.gameUsage = std::move(now);
+    }
 
     std::vector<GpuEntry> buildGpuInventory(LogicalDevice* device)
     {
         std::vector<GpuEntry> inventory;
         enumerateDrmCards(inventory);
         attachVulkanDevices(device, inventory);
-        attachNvmlDevices(inventory);
 
         std::stable_sort(inventory.begin(), inventory.end(), [](const GpuEntry& a, const GpuEntry& b) {
             if (a.isRenderer != b.isRenderer)

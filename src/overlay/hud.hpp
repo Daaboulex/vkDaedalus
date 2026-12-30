@@ -19,6 +19,7 @@ namespace vkBasalt
         FrameTime,
         SlowestOnePercent,
         EffectsTime,
+        GpuUsage,
     };
 
     struct HudItemName
@@ -28,11 +29,12 @@ namespace vkBasalt
         std::string_view shown;
     };
 
-    inline constexpr std::array<HudItemName, 4> hudItemNames = {{
+    inline constexpr std::array<HudItemName, 5> hudItemNames = {{
         {HudItem::Fps, "fps", "FPS"},
         {HudItem::FrameTime, "frametime", "Frame time"},
         {HudItem::SlowestOnePercent, "slowest", "Slowest 1%"},
         {HudItem::EffectsTime, "effects", "Effects time"},
+        {HudItem::GpuUsage, "gpu", "GPU usage"},
     }};
 
     struct HudPreset
@@ -92,9 +94,26 @@ namespace vkBasalt
         return {has(HudItem::Fps) || has(HudItem::FrameTime), has(HudItem::SlowestOnePercent)};
     }
 
+    struct HudGpu
+    {
+        uint32_t             number = 1;
+        std::optional<float> percent;
+    };
+
+    inline std::string hudGpuLine(const HudGpu& gpu, bool severalGpus)
+    {
+        const std::string name = severalGpus ? "GPU " + std::to_string(gpu.number) : "GPU";
+        if (!gpu.percent)
+            return name + " no reading";
+        char text[48];
+        std::snprintf(text, sizeof(text), "%s %.0f%%", name.c_str(), *gpu.percent);
+        return text;
+    }
+
     inline std::vector<std::string> hudLines(const std::vector<HudItem>& items, const FrameStats& lastSecond, const FrameStats& lastTenSeconds,
                                              std::optional<uint32_t> multiplier, const std::optional<AdaptiveTarget>& adaptive, bool effectsAfterFrameGeneration,
-                                             std::optional<double> countedBelowFps, std::optional<double> effectsMs)
+                                             std::optional<double> countedBelowFps, std::optional<double> effectsMs,
+                                             const std::vector<HudGpu>& gpus = {})
     {
         const auto has = [&](HudItem item) { return std::find(items.begin(), items.end(), item) != items.end(); };
         std::vector<std::string> lines;
@@ -123,6 +142,9 @@ namespace vkBasalt
             std::snprintf(text, sizeof(text), "effects %.2f ms", *effectsMs);
             lines.push_back(text);
         }
+        if (has(HudItem::GpuUsage))
+            for (const HudGpu& gpu : gpus)
+                lines.push_back(hudGpuLine(gpu, gpus.size() > 1));
         return lines;
     }
 }

@@ -20,7 +20,8 @@
 - An X11 game started without `vkdaedalus-run` that holds the pointer, as a Proton game does while it
   captures the mouse, refuses the overlay's grab. It keeps getting the input while the overlay is open,
   and the top bar says so.
-- Intel GPU usage is estimated from the clock ratio.
+- Where a driver gives no figure for how busy the whole GPU is, GPU usage is the game's own share of
+  the GPU's time.
 - NVIDIA usage needs `libnvidia-ml.so.1` (`nvidia-utils`).
 - Upscaling is absent from the layer on purpose: it receives a frame already drawn at full size, so
   there is nothing to upscale from. Use MAKO's Scaling in a profile that runs MAKO, gamescope's
