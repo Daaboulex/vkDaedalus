@@ -42,6 +42,10 @@ check's message or a test already says is not repeated here.
 
 - The Nix package builds from the files its build reads, and its version names no revision. A change
   to a doc, a workflow or a check then rebuilds neither the package nor a check built from it.
+- Link-time optimisation was declined. It took 1.4 percent off the user instructions the layer adds to a
+  frame with two effects, and it needs the compiler's own archive tool, which a plain meson build does
+  not pick. A fifth of those instructions are the layer's own code, and two thirds are the driver
+  recording the effects.
 
 ## Third-party sources
 
