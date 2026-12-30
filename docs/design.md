@@ -265,6 +265,9 @@ check's message or a test already says is not repeated here.
 - X11 support is always compiled in. X11 is not going away, and the layer supports old games.
 - The mouse is read once per frame, in the present path. A read drains the wheel, so two readers in
   one frame split its scrolling. On X11 it also halves the round trips to the server.
+- The overlay binds its own pointer when it opens. Hyprland tells a new pointer nothing until the mouse
+  moves, so there the overlay's pointer starts in the top left corner. sway and GNOME say where it is
+  at once.
 
 ## Input hook
 

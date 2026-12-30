@@ -98,6 +98,7 @@ static void keyboardEnter(void* data, struct wl_keyboard* keyboard, uint32_t ser
 
 static void keyboardLeave(void* data, struct wl_keyboard* keyboard, uint32_t serial, struct wl_surface* surface)
 {
+    fprintf(stderr, "wayland-input-probe: keyboard left\n");
 }
 
 static void keyboardKey(void* data, struct wl_keyboard* keyboard, uint32_t serial, uint32_t time, uint32_t key, uint32_t state)
