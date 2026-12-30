@@ -151,6 +151,14 @@ if get_option('with_so')
         dependencies : [reshade_dep, dl_dep])
     test('shader-cache-bounds', shader_cache_bounds_test)
 
+    include_lookup_test = executable('include-lookup-test',
+        'test/include_lookup_test.cpp', 'src/shader_cache.cpp', 'src/logger.cpp',
+        include_directories : include_directories('src'),
+        dependencies : [reshade_dep, dl_dep])
+    test('include-lookup-lists-a-folder-once', include_lookup_test,
+        args : [meson.current_build_dir() / 'test-include-lookup'],
+        env : {'XDG_CACHE_HOME' : meson.current_build_dir() / 'test-include-lookup-cache'})
+
     shader_cache_disk_test = executable('shader-cache-disk-test',
         'test/shader_cache_disk_test.cpp', 'src/shader_cache.cpp', 'src/logger.cpp',
         include_directories : include_directories('src'),

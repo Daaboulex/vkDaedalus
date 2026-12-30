@@ -1,0 +1,99 @@
+diff --git a/source/effect_preprocessor.cpp b/source/effect_preprocessor.cpp
+index 13fbf858..9f643c25 100644
+--- a/source/effect_preprocessor.cpp
++++ b/source/effect_preprocessor.cpp
+@@ -769,7 +769,7 @@ bool reshadefx::preprocessor::parse_pragma()
+ 	return true;
+ }
+ 
+-std::filesystem::path reshadefx::preprocessor::resolve_include(const std::filesystem::path &source, const std::string &name, const std::vector<std::filesystem::path> &include_paths)
++std::filesystem::path reshadefx::preprocessor::resolve_include(const std::filesystem::path &source, const std::string &name, const std::vector<std::filesystem::path> &include_paths, directory_listings &listings)
+ {
+ 	// Shader packs are authored on Windows: their includes use backslashes, sometimes a leading
+ 	// ./, and casing that does not match the file on a case-sensitive filesystem.
+@@ -829,21 +829,29 @@ std::filesystem::path reshadefx::preprocessor::resolve_include(const std::filesy
+ 		std::transform(target_lower.begin(), target_lower.end(), target_lower.begin(), ::tolower);
+ 
+ 		const auto try_case_insensitive = [&](const std::filesystem::path &search_dir) -> bool {
+-			if (!std::filesystem::is_directory(search_dir, ec))
++			// Listing a directory costs as much as it holds, and a name that climbs out of a pack ("../../game") is
++			// tried against the same few directories from every search path, so each is read once and kept.
++			const std::filesystem::path listed_dir = std::filesystem::canonical(search_dir, ec);
++			if (ec)
+ 				return false;
+-			for (const auto &entry : std::filesystem::directory_iterator(search_dir, ec))
++			const auto [listing, first_lookup] = listings.try_emplace(listed_dir.string());
++			if (first_lookup)
+ 			{
+-				if (!entry.is_regular_file(ec))
+-					continue;
+-				std::string candidate_lower = entry.path().filename().string();
+-				std::transform(candidate_lower.begin(), candidate_lower.end(), candidate_lower.begin(), ::tolower);
+-				if (candidate_lower == target_lower)
++				for (const auto &entry : std::filesystem::directory_iterator(listed_dir, ec))
+ 				{
+-					file_path = entry.path();
+-					return true;
++					if (!entry.is_regular_file(ec))
++						continue;
++					std::string entry_name = entry.path().filename().string();
++					std::string entry_lower = entry_name;
++					std::transform(entry_lower.begin(), entry_lower.end(), entry_lower.begin(), ::tolower);
++					listing->second.try_emplace(std::move(entry_lower), std::move(entry_name));
+ 				}
+ 			}
+-			return false;
++			const auto match = listing->second.find(target_lower);
++			if (match == listing->second.end())
++				return false;
++			file_path = search_dir / match->second;
++			return true;
+ 		};
+ 
+ 		std::filesystem::path expected_dir = source;
+@@ -897,7 +905,7 @@ void reshadefx::preprocessor::parse_include()
+ 	}
+ 
+ 	const std::string include_name = _token.literal_as_string;
+-	const std::filesystem::path file_path = resolve_include(std::filesystem::u8path(_output_location.source), include_name, _include_paths);
++	const std::filesystem::path file_path = resolve_include(std::filesystem::u8path(_output_location.source), include_name, _include_paths, _directory_listings);
+ 	_include_resolutions.push_back({ _output_location.source, include_name, file_path.u8string() });
+ 
+ 	const std::string file_path_string = file_path.u8string();
+@@ -1104,7 +1112,7 @@ bool reshadefx::preprocessor::evaluate_expression()
+ 				if (has_parentheses && !expect(tokenid::parenthesis_close))
+ 					return false;
+ 
+-				const std::filesystem::path file_path = resolve_include(std::filesystem::u8path(_output_location.source), exists_name, _include_paths);
++				const std::filesystem::path file_path = resolve_include(std::filesystem::u8path(_output_location.source), exists_name, _include_paths, _directory_listings);
+ 				_include_resolutions.push_back({ _output_location.source, exists_name, file_path.u8string() });
+ 
+ 				std::error_code ec;
+diff --git a/source/effect_preprocessor.hpp b/source/effect_preprocessor.hpp
+index 56efb7a7..eb814670 100644
+--- a/source/effect_preprocessor.hpp
++++ b/source/effect_preprocessor.hpp
+@@ -94,10 +94,15 @@ namespace reshadefx
+ 			std::string path;
+ 		};
+ 
++		/// <summary>
++		/// The regular files of each directory a lookup had to list, by lowercased name. One compile, or one check of a cache entry, lists a directory once.
++		/// </summary>
++		using directory_listings = std::unordered_map<std::string, std::unordered_map<std::string, std::string>>;
++
+ 		/// <summary>
+ 		/// Resolves an #include name written in the file at source against a list of search paths, exactly as #include does.
+ 		/// </summary>
+-		static std::filesystem::path resolve_include(const std::filesystem::path &source, const std::string &name, const std::vector<std::filesystem::path> &include_paths);
++		static std::filesystem::path resolve_include(const std::filesystem::path &source, const std::string &name, const std::vector<std::filesystem::path> &include_paths, directory_listings &listings);
+ 
+ 		/// <summary>
+ 		/// Gets every #include this preprocessor resolved, in the order it met them.
+@@ -175,5 +180,6 @@ namespace reshadefx
+ 		std::vector<std::filesystem::path> _include_paths;
+ 		std::unordered_map<std::string, std::string> _file_cache;
+ 		std::vector<include_resolution> _include_resolutions;
++		directory_listings _directory_listings;
+ 	};
+ }

@@ -752,10 +752,11 @@ namespace vkBasalt
             }
 
             const std::vector<std::filesystem::path> searchPaths(includePaths.begin(), includePaths.end());
+            reshadefx::preprocessor::directory_listings listings;
             for (const IncludeResolution& resolution : e.includeResolutions)
             {
                 const std::filesystem::path now =
-                    reshadefx::preprocessor::resolve_include(std::filesystem::path(resolution.source), resolution.name, searchPaths);
+                    reshadefx::preprocessor::resolve_include(std::filesystem::path(resolution.source), resolution.name, searchPaths, listings);
                 std::error_code ec;
                 if (now.string() != resolution.path || std::filesystem::exists(now, ec) != resolution.found)
                     return false;
