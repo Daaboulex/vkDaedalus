@@ -8429,11 +8429,41 @@ lane_in_a_session_of_its_own() {
     if [ "${#results[@]}" -gt 0 ]; then printf '%s\n' "${results[@]}" >"$lane_dir/results"; fi
 }
 
+free_memory_mb() {
+    local meminfo="$1" own_group="$2" groups="$3" free group used limit room
+    free=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' "$meminfo")
+    group=$(sed -n 's/^0:://p' "$own_group")
+    group="$groups${group%/}"
+    while [ "${group#"$groups"}" != "$group" ]; do
+        if [ -r "$group/memory.current" ]; then
+            used=$(($(<"$group/memory.current") - $(awk '$1 == "inactive_file" { cache = $2 } END { print cache + 0 }' "$group/memory.stat")))
+            for limit in "$(<"$group/memory.max")" "$(<"$group/memory.high")"; do
+                if [ "$limit" = max ]; then continue; fi
+                room=$(((limit - used) / 1048576))
+                if [ "$room" -lt "$free" ]; then free=$room; fi
+            done
+        fi
+        group=${group%/*}
+    done
+    echo "$free"
+}
+
+wait_for_room() {
+    local running
+    while running=$(jobs -rp | wc -l) && [ "$running" -gt 0 ]; do
+        if [ "$running" -lt "$LANES_AT_ONCE" ] \
+            && [ "$(free_memory_mb /proc/meminfo /proc/self/cgroup /sys/fs/cgroup)" -ge "$((MB_A_LANE * (running + 1) * ${#runs[@]}))" ]; then
+            return 0
+        fi
+        wait -n || true
+    done
+}
+
 lanes_side_by_side() {
     local icd="$1" device="$2" driver="$3" dir="$4" lane lane_dir line lines
     for lane in "${LANES[@]}"; do
         if [ -z "$(why_lane_runs "$lane" "$icd" "$device" "$driver")" ]; then continue; fi
-        while [ "$(jobs -rp | wc -l)" -ge "$LANES_AT_ONCE" ]; do wait -n || true; done
+        wait_for_room
         lane_dir="$dir/${lane#lane_}"
         mkdir -p "$lane_dir"
         lane_in_a_session_of_its_own "$lane" "$icd" "$device" "$driver" "$lane_dir" >"$lane_dir/report.txt" 2>&1 &
@@ -8685,8 +8715,6 @@ work_stray=""
 if [ "$parallel" -eq 1 ]; then
     phases=(lanes measure)
     LANES_AT_ONCE=$(($(nproc) / (CORES_A_LANE * ${#runs[@]})))
-    lanes_memory_allows=$(($(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo) / (MB_A_LANE * ${#runs[@]})))
-    if [ "$lanes_memory_allows" -lt "$LANES_AT_ONCE" ]; then LANES_AT_ONCE=$lanes_memory_allows; fi
     if [ "$LANES_AT_ONCE" -lt 1 ]; then LANES_AT_ONCE=1; fi
     lane_pids=()
     for run_entry in "${runs[@]}"; do

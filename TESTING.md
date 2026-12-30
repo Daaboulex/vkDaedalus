@@ -60,17 +60,17 @@ measures the crossing's cost is skipped, as its speed says nothing about a GPU's
 `nix run .#live -- --parallel` runs the lanes side by side: every driver and
 GPU it would test at the same time (two drivers for one GPU, like two Mesa
 installs, share that GPU), and the lanes of one GPU beside each other, as many
-at a time as the cores and the free memory allow. The measurement lane runs
-after them, alone and one GPU at a time, so its figures are not shared with
-another run's load. Each lane keeps its own compositor, runtime folder, X
-display (picked by Xwayland itself, so two sessions cannot take the same one),
-work folder and processes: a lane reads only the game process carrying its own
-HOME. The run fails if a file appears at the top of the work folder outside the
-runs' own folders, and a lane that ends before it kept a result fails by name.
-The default stays one lane after another. In either mode, a failing command
-that ends the run, one GPU's lanes, one lane or a step running beside the game
-names itself and its status, so the cases it cut short are not mistaken for
-passes.
+at a time as the cores and the memory still free when each one starts allow.
+The measurement lane runs after them, alone and one GPU at a time, so its
+figures are not shared with another run's load. Each lane keeps its own
+compositor, runtime folder, X display (picked by Xwayland itself, so two
+sessions cannot take the same one), work folder and processes: a lane reads
+only the game process carrying its own HOME. The run fails if a file appears at
+the top of the work folder outside the runs' own folders, and a lane that ends
+before it kept a result fails by name. The default stays one lane after
+another. In either mode, a failing command that ends the run, one GPU's lanes,
+one lane or a step running beside the game names itself and its status, so the
+cases it cut short are not mistaken for passes.
 
 A game a driver clicks through runs until that driver has made its last step.
 The suite then asks the game's window to close and reads the game's own exit,

@@ -558,6 +558,71 @@
             touch $out
           '';
 
+          checks.live-starts-a-lane-only-with-room =
+            pkgs.runCommand "live-starts-a-lane-only-with-room" { }
+              ''
+                sed -n '/^free_memory_mb() {/,/^}/p; /^wait_for_room() {/,/^}/p' ${./scripts/live.sh} > room.sh
+                . ./room.sh
+                declare -F free_memory_mb wait_for_room > /dev/null \
+                  || { echo "the live script lacks free_memory_mb or wait_for_room, so this check reads nothing"; exit 1; }
+
+                mb=1048576
+                echo "MemAvailable: $((8000 * 1024)) kB" > meminfo
+                echo "0::/session/run" > own-group
+                mkdir -p groups/session/run
+                group_holds() {
+                  echo "$(($2 * mb))" > "$1/memory.current"
+                  printf 'anon 1\ninactive_file %s\n' "$(($3 * mb))" > "$1/memory.stat"
+                  echo "$4" > "$1/memory.max"
+                  echo "$5" > "$1/memory.high"
+                }
+                expect_free() {
+                  local found
+                  found=$(free_memory_mb meminfo "$2" "$PWD/groups")
+                  [ "$found" = "$1" ] || { echo "free_memory_mb found $found MB instead of $1 $3"; exit 1; }
+                }
+                group_holds groups/session/run 900 0 max max
+                group_holds groups/session 1000 0 max max
+                expect_free 8000 own-group "where no group has a limit"
+                group_holds groups/session 1000 400 "$((2000 * mb))" max
+                expect_free 1400 own-group "where the group above holds 1000 of its 2000 MB, 400 of them cache the kernel gives back"
+                group_holds groups/session/run 900 0 max "$((1500 * mb))"
+                expect_free 600 own-group "where the run's own group slows down past 1500 MB and holds 900"
+                echo "4:memory:/session/run" > old-group
+                expect_free 8000 old-group "on a kernel with the old control groups, which hold no limit in one tree"
+
+                LANES_AT_ONCE=3 MB_A_LANE=500 runs=(one)
+                free_memory_mb() { cat free; }
+                running() { jobs -rp | wc -l; }
+                lane() { until [ -e end ]; do sleep 0.1; done; }
+                expect_running() {
+                  [ "$(running)" = "$1" ] || { echo "wait_for_room let a lane start beside $(running) others instead of $1 $2"; touch end; exit 1; }
+                }
+                echo 100 > free
+                wait_for_room
+                lane &
+                echo 1000 > free
+                wait_for_room
+                expect_running 1 "with room for two"
+                lane &
+                echo 900 > free
+                touch end
+                wait_for_room
+                expect_running 0 "after another program left memory for one lane"
+                rm end
+                echo 9000 > free
+                for started in 0 1 2; do
+                  wait_for_room
+                  expect_running "$started" "with memory for all"
+                  lane &
+                done
+                touch end
+                wait_for_room
+                [ "$(running)" -lt 3 ] || { echo "wait_for_room let more lanes start than the cores carry"; exit 1; }
+                wait
+                touch $out
+              '';
+
           checks.live-finds-steams-overlay-for-the-machine =
             pkgs.runCommand "live-finds-steams-overlay-for-the-machine" { }
               ''
