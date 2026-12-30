@@ -17,6 +17,7 @@
 #include "latency_stats.hpp"
 #include "mako_status.hpp"
 #include "present_counter.hpp"
+#include "wayland_refresh.hpp"
 
 namespace vkBasalt
 {
@@ -27,6 +28,7 @@ namespace vkBasalt
         LogicalDevice*                       pLogicalDevice;
         VkSwapchainCreateInfoKHR             swapchainCreateInfo;
         VkImageUsageFlags                    appImageUsage = 0;
+        WaylandWindow                        waylandWindow;
         std::vector<uint32_t>                queueFamilyIndices;
         VkExtent2D                           imageExtent;
         VkFormat                             format;

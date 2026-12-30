@@ -553,6 +553,8 @@ namespace vkBasalt
         currentImageCount     = static_cast<uint32_t>(overlay.draws.size());
 
         const GpuChain* chain           = swapchain.chain && !swapchain.chain->failed ? swapchain.chain.get() : nullptr;
+        if (visible)
+            askRefreshRate(swapchain.waylandWindow);
         swapchainColorSpace             = swapchain.swapchainCreateInfo.imageColorSpace;
         swapchainPresentMode            = swapchain.swapchainCreateInfo.presentMode;
         swapchainAppUsage               = swapchain.appImageUsage;

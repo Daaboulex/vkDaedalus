@@ -235,6 +235,12 @@ check's message or a test already says is not repeated here.
 - A setting read only when a game starts says so in its tooltip, and its row shows an amber Next
   launch badge only while the saved value differs from the one the run started with. A row keeps no
   empty room for it.
+- Whether the display refreshes at a fixed or a variable rate comes from Wayland's presentation-time
+  protocol, for the frame shown last. It is bound at version 1 on purpose: only that version makes the
+  compositor send a refresh of 0 for a display with no constant rate. An X11 window has no such report,
+  and a fixed rate does not say whether the display could vary it.
+- The kernel's `VRR_ENABLED` property was declined for this: the first program to open the display's
+  device while no compositor holds it becomes its master, which a game must never be.
 
 ## Colour spaces
 

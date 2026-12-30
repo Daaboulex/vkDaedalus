@@ -7,7 +7,6 @@
 namespace vkBasalt
 {
     static wl_display* waylandDisplay = nullptr;
-    static wl_surface* waylandSurface = nullptr;
     static bool        x11Surface     = false;
     static bool        x11Instance    = false;
 
@@ -24,20 +23,6 @@ namespace vkBasalt
     wl_display* getWaylandDisplay()
     {
         return waylandDisplay;
-    }
-
-    void setWaylandSurface(wl_surface* surface)
-    {
-        if (!surface)
-            return;
-
-        waylandSurface = surface;
-        Logger::info("captured Wayland surface from vkCreateWaylandSurfaceKHR");
-    }
-
-    wl_surface* getWaylandSurface()
-    {
-        return waylandSurface;
     }
 
     void noteX11Instance()

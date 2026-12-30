@@ -11,6 +11,7 @@
 #include "logical_device.hpp"
 #include "latency_stats.hpp"
 #include "settings_manager.hpp"
+#include "wayland_refresh.hpp"
 #include "overlay/widgets.hpp"
 
 #include "imgui.h"
@@ -235,12 +236,10 @@ namespace vkBasalt
             outputs.waylandOutputs  = desktopOutputs;
             outputs.swapchainWidth  = currentWidth;
             outputs.swapchainHeight = currentHeight;
-            if (const std::optional<double> refresh = gameOutputRefreshHz(outputs))
-            {
-                char hz[32];
-                std::snprintf(hz, sizeof(hz), "%.2f Hz", *refresh);
-                fact("Refresh", hz, "The current mode of the display this swapchain fills, as the compositor reports it");
-            }
+            if (const std::string refresh = refreshWords(gameOutputRefreshHz(outputs), refreshRateReported()); !refresh.empty())
+                fact("Refresh", refresh,
+                     "The current mode of the display this swapchain fills. Variable means the display waits for\n"
+                     "each frame (VRR, FreeSync, G-Sync). Both are what the compositor reports for this window.");
             fact("Order", place == FrameGenerationPlace::NotLoaded ? "no frame generation" : lsfgFirst ? layer + ", then effects" : "effects, then " + layer,
                  "Read from the Vulkan layers below vkDaedalus in this game, not from the profile");
         }

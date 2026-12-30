@@ -109,6 +109,7 @@ namespace vkBasalt
     std::unordered_map<void*, LayerInstance>                              instanceMap;
     std::unordered_map<void*, std::shared_ptr<LogicalDevice>>             deviceMap;
     std::unordered_map<VkSwapchainKHR, std::shared_ptr<LogicalSwapchain>> swapchainMap;
+    static std::unordered_map<VkSurfaceKHR, WaylandWindow>                waylandWindows;
 
     LayerInstance* findInstance(void* key)
     {
@@ -1750,6 +1751,8 @@ namespace vkBasalt
         pLogicalSwapchain->pLogicalDevice      = pLogicalDevice;
         pLogicalSwapchain->appImageUsage       = pCreateInfo->imageUsage;
         pLogicalSwapchain->keepCreateInfo(*pCreateInfo);
+        if (const auto window = waylandWindows.find(pCreateInfo->surface); window != waylandWindows.end())
+            pLogicalSwapchain->waylandWindow = window->second;
         if (const LogicalSwapchain* old = findSwapchain(pCreateInfo->oldSwapchain))
         {
             pLogicalSwapchain->presentClock.continueFrom(old->presentClock);
@@ -3093,14 +3096,33 @@ namespace vkBasalt
 
         if (pCreateInfo && pCreateInfo->display)
             setWaylandDisplay(pCreateInfo->display);
-        if (pCreateInfo && pCreateInfo->surface)
-            setWaylandSurface(pCreateInfo->surface);
 
         auto nextFunc = (PFN_vkCreateWaylandSurfaceKHR) pInstance->vki.GetInstanceProcAddr(instance, "vkCreateWaylandSurfaceKHR");
         if (!nextFunc)
             return VK_ERROR_EXTENSION_NOT_PRESENT;
 
-        return nextFunc(instance, pCreateInfo, pAllocator, pSurface);
+        const VkResult result = nextFunc(instance, pCreateInfo, pAllocator, pSurface);
+        if (result == VK_SUCCESS)
+            waylandWindows[*pSurface] = {pCreateInfo->display, pCreateInfo->surface};
+        return result;
+    }
+
+    VKAPI_ATTR void VKAPI_CALL vkBasalt_DestroySurfaceKHR(VkInstance instance, VkSurfaceKHR surface, const VkAllocationCallbacks* pAllocator)
+    {
+        scoped_lock l(globalLock);
+
+        Logger::trace("vkDestroySurfaceKHR");
+
+        const LayerInstance* pInstance = findInstance(GetKey(instance));
+        if (!pInstance)
+        {
+            Logger::err("vkDestroySurfaceKHR was given an instance the layer never created, so the surface is left alone");
+            return;
+        }
+
+        waylandWindows.erase(surface);
+        if (auto nextFunc = (PFN_vkDestroySurfaceKHR) pInstance->vki.GetInstanceProcAddr(instance, "vkDestroySurfaceKHR"))
+            nextFunc(instance, surface, pAllocator);
     }
 
     typedef VkResult(VKAPI_PTR* PFN_vkCreateOpaqueSurfaceKHR)(VkInstance, const void*, const VkAllocationCallbacks*, VkSurfaceKHR*);
@@ -3243,6 +3265,7 @@ extern "C"
         GETPROCADDR(CreateWaylandSurfaceKHR); \
         GETPROCADDR(CreateXlibSurfaceKHR); \
         GETPROCADDR(CreateXcbSurfaceKHR); \
+        GETPROCADDR(DestroySurfaceKHR); \
         GETPROCADDR(CreateSwapchainKHR); \
         GETPROCADDR(GetSwapchainImagesKHR); \
         GETPROCADDR(QueuePresentKHR); \

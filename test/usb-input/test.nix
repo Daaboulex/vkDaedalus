@@ -227,6 +227,8 @@ in
         send(machine, *move(10, 10))
         hold_until(machine, "f9", "overlay opened")
         overlay_finds_the_pointer(machine)
+        if window == "wayland":
+            lines(machine, "the display refreshes at a fixed rate", 1)
         overlay_draws(machine, 2)
         machine.succeed(f"head -1 {MAP} >{LOG}.mouse-before")
         send(machine, *move(30, 30))

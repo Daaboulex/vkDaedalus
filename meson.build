@@ -514,6 +514,13 @@ if get_option('with_so')
         include_directories : include_directories('src'))
     test('wayland-pointer-state', wayland_pointer_state_test)
 
+    wayland_refresh_test = executable('wayland-refresh-test',
+        'test/wayland_refresh_test.cpp', 'src/wayland_refresh.cpp', 'src/logger.cpp',
+        presentation_client_h, presentation_server_h, presentation_code,
+        include_directories : include_directories('src'),
+        dependencies : [wayland_client_dep, dependency('wayland-server')])
+    test('wayland-refresh', wayland_refresh_test)
+
     frame_layout_test = executable('frame-layout-test',
         'test/frame_layout_test.cpp',
         include_directories : include_directories('src'))

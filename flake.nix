@@ -418,6 +418,9 @@
                   ${pkgs.wayland-protocols}/share/wayland-protocols/unstable/xdg-output/xdg-output-unstable-v1.xml \
                   gen/xdg-output-unstable-v1-client-protocol.h
                 wayland-scanner client-header \
+                  ${pkgs.wayland-protocols}/share/wayland-protocols/stable/presentation-time/presentation-time.xml \
+                  gen/presentation-time-client-protocol.h
+                wayland-scanner client-header \
                   ${pkgs.wayland-protocols}/share/wayland-protocols/unstable/pointer-gestures/pointer-gestures-unstable-v1.xml \
                   gen/pointer-gestures-unstable-v1-client-protocol.h
                 wayland-scanner client-header \
@@ -436,7 +439,7 @@
                 cp -r ${./src} src
                 $CXX -fsyntax-only -std=c++20 -Isrc -Iold -Igen -I${pkgs.lib.getDev pkgs.libxcb}/include \
                   -I${pkgs.lib.getDev pkgs.libx11}/include -I${pkgs.xorgproto}/include \
-                  src/mouse_input_wayland.cpp src/input_hook.cpp src/wayland_input_common.cpp \
+                  src/mouse_input_wayland.cpp src/input_hook.cpp src/wayland_input_common.cpp src/wayland_refresh.cpp \
                   || { echo "a Wayland protocol member newer than wayland 1.20, the oldest supported floor (Ubuntu 22.04), is used without its SINCE_VERSION guard"; exit 1; }
                 touch $out
               '';

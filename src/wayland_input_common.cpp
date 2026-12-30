@@ -1,7 +1,9 @@
 #include "wayland_input_common.hpp"
 #include "wayland_display.hpp"
+#include "wayland_refresh.hpp"
 #include "logger.hpp"
 
+#include "presentation-time-client-protocol.h"
 #include "relative-pointer-unstable-v1-client-protocol.h"
 #include "xdg-output-unstable-v1-client-protocol.h"
 
@@ -141,6 +143,12 @@ namespace vkBasalt
             record.output        = (wl_output*)wl_registry_bind(reg, name, &wl_output_interface, version < 2 ? version : 2);
             wl_output_add_listener(record.output, &outputListener, &record);
             watchLogicalSize(record);
+            return;
+        }
+
+        if (std::strcmp(interface, wp_presentation_interface.name) == 0)
+        {
+            bindPresentation(getWaylandDisplay(), reg, name);
             return;
         }
 
@@ -318,6 +326,7 @@ namespace vkBasalt
         for (OutputRecord& record : outputs)
             forgetOutput(record);
         outputs.clear();
+        releasePresentation();
         if (xdgOutputManager)
         {
             zxdg_output_manager_v1_destroy(xdgOutputManager);

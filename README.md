@@ -67,8 +67,8 @@ The screenshots are real frames from the live test's gallery.
   GPU's usage and memory.
 - **Performance page**: frame statistics and what vkDaedalus adds to a frame,
   every formula in [LATENCY.md](LATENCY.md): FPS over the last second, the rest
-  over the last 10 seconds, the display's refresh where the compositor reports
-  it. Under frame generation it gives the game's rate and the frames shown,
+  over the last 10 seconds, the display's refresh and whether it is fixed or
+  variable, where the compositor reports them. Under frame generation it gives the game's rate and the frames shown,
   counted below lsfg-vk or MAKO in a game started with `vkdaedalus-run`, and
   marks a figure it can only estimate with a ~. The Debug page's Frame path tab
   lists which figures this run measures and which it estimates.

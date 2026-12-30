@@ -152,6 +152,20 @@ xdg_output_code = custom_target('xdg-output-code',
     output: 'xdg-output-unstable-v1-protocol.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 
+presentation_time_xml = wayland_protocols_dir / 'stable' / 'presentation-time' / 'presentation-time.xml'
+presentation_client_h = custom_target('presentation-time-client-header',
+    input : presentation_time_xml,
+    output : 'presentation-time-client-protocol.h',
+    command : [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+presentation_server_h = custom_target('presentation-time-server-header',
+    input : presentation_time_xml,
+    output : 'presentation-time-server-protocol.h',
+    command : [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
+presentation_code = custom_target('presentation-time-code',
+    input : presentation_time_xml,
+    output : 'presentation-time-protocol.c',
+    command : [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
 configure_file(output: 'config_paths.hpp',
                configuration : conf_paths)
 
@@ -169,8 +183,9 @@ input_blocker_lib = static_library('input_blocker', 'input_blocker.cpp',
     dependencies: [dl_dep])
 
 wayland_input_common_lib = static_library('wayland_input_common',
-    'wayland_input_common.cpp', 'wayland_display.cpp',
+    'wayland_input_common.cpp', 'wayland_display.cpp', 'wayland_refresh.cpp',
     relative_pointer_code, relative_pointer_client_h, xdg_output_code, xdg_output_client_h,
+    presentation_code, presentation_client_h,
     dependencies: [wayland_client_dep])
 keyboard_input_wayland_lib = static_library('keyboard_input_wayland',
     'keyboard_input_wayland.cpp', relative_pointer_client_h,
