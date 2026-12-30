@@ -313,6 +313,39 @@
 
       perSystem =
         { pkgs, self', ... }:
+        let
+          onStandInCards =
+            maker:
+            lib.escapeShellArgs [
+              maker
+              self'.packages.vkdaedalus-live.standInCards
+              "${pkgs.mesa}/share/vulkan/icd.d"
+              self'.packages.vkdaedalus
+              self'.packages.vkdaedalus-live.helpers
+            ];
+          withoutACard = lib.fileset.toSource {
+            root = ./scripts;
+            fileset = lib.fileset.unions [
+              ./scripts/corpus-without-a-card.sh
+              ./scripts/effects-without-a-card.sh
+              ./scripts/stand-in-cards.sh
+            ];
+          };
+          effectsWithoutACard =
+            maker:
+            pkgs.runCommand "${maker}-driver-runs-the-effects-without-a-card" { } ''
+              bash ${withoutACard}/effects-without-a-card.sh ${onStandInCards maker} \
+                ${self'.packages.vkdaedalus-live.fixtures} ${pkgs.vulkan-validation-layers}
+              touch $out
+            '';
+          corpusWithoutACard =
+            maker:
+            pkgs.runCommand "${maker}-driver-builds-the-corpus-without-a-card" { } ''
+              bash ${withoutACard}/corpus-without-a-card.sh ${onStandInCards maker} \
+                ${lib.escapeShellArgs self'.packages.shader-corpus-verdicts.packs}
+              touch $out
+            '';
+        in
         {
           pre-commit.settings.hooks.rumdl = {
             excludes = [ "^src/" ];
@@ -562,26 +595,13 @@
                 touch $out
               '';
 
-          checks.amd-driver-runs-the-effects-without-a-card =
-            pkgs.runCommand "amd-driver-runs-the-effects-without-a-card" { }
-              ''
-                driver=$(echo ${pkgs.mesa}/share/vulkan/icd.d/radeon_icd.*.json)
-                bash ${./scripts/amd-without-a-card.sh} ${self'.packages.vkdaedalus} ${self'.packages.vkdaedalus-live.helpers} \
-                  ${self'.packages.vkdaedalus-live.fixtures} ${self'.packages.vkdaedalus-live.amdCardStandIn}/lib/libamdgpu_noop_drm_shim.so "$driver" \
-                  ${pkgs.vulkan-validation-layers}
-                touch $out
-              '';
+          checks.amd-driver-runs-the-effects-without-a-card = effectsWithoutACard "amd";
+          checks.intel-driver-runs-the-effects-without-a-card = effectsWithoutACard "intel";
+          checks.nvidia-driver-runs-the-effects-without-a-card = effectsWithoutACard "nvidia";
 
-          checks.amd-driver-builds-the-corpus-without-a-card =
-            pkgs.runCommand "amd-driver-builds-the-corpus-without-a-card" { }
-              ''
-                amd=$(echo ${pkgs.mesa}/share/vulkan/icd.d/radeon_icd.*.json)
-                software=$(echo ${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.*.json)
-                bash ${./scripts/amd-corpus-without-a-card.sh} ${self'.packages.vkdaedalus} ${self'.packages.vkdaedalus-live.helpers} \
-                  ${self'.packages.vkdaedalus-live.amdCardStandIn}/lib/libamdgpu_noop_drm_shim.so "$amd" "$software" \
-                  ${lib.escapeShellArgs self'.packages.shader-corpus-verdicts.packs}
-                touch $out
-              '';
+          checks.amd-driver-builds-the-corpus-without-a-card = corpusWithoutACard "amd";
+          checks.intel-driver-builds-the-corpus-without-a-card = corpusWithoutACard "intel";
+          checks.nvidia-driver-builds-the-corpus-without-a-card = corpusWithoutACard "nvidia";
 
           checks.compiler-fails-cleanly =
             pkgs.runCommand "compiler-fails-cleanly"
@@ -2185,21 +2205,25 @@
                     ./test/textures
                   ];
                 };
-                amdCardStandIn = pkgs.stdenv.mkDerivation {
-                  pname = "mesa-amdgpu-drm-shim";
+                standInCards = pkgs.stdenv.mkDerivation {
+                  pname = "mesa-drm-shims";
                   inherit (pkgs.mesa) version src;
                   patches = [ ./test/drm-shim/exports-a-buffer.patch ];
                   postPatch = ''
                     patchShebangs .
                   '';
-                  inherit (pkgs.mesa) nativeBuildInputs buildInputs;
+                  nativeBuildInputs = pkgs.mesa.nativeBuildInputs ++ [ pkgs.mesa.cross_tools ];
+                  inherit (pkgs.mesa) buildInputs;
+                  env.MESON_PACKAGE_CACHE_DIR = pkgs.mesa.MESON_PACKAGE_CACHE_DIR;
                   mesonAutoFeatures = "auto";
                   mesonFlags = [
-                    (lib.mesonOption "tools" "drm-shim")
-                    (lib.mesonOption "vulkan-drivers" "amd")
+                    (lib.mesonOption "tools" "drm-shim,intel")
+                    (lib.mesonOption "vulkan-drivers" "amd,intel,nouveau")
                     (lib.mesonOption "gallium-drivers" "")
                     (lib.mesonOption "platforms" "")
                     (lib.mesonOption "video-codecs" "")
+                    (lib.mesonOption "mesa-clc" "system")
+                    (lib.mesonOption "precomp-compiler" "system")
                     (lib.mesonEnable "llvm" false)
                     (lib.mesonEnable "glx" false)
                     (lib.mesonEnable "egl" false)
@@ -2211,10 +2235,15 @@
                     (lib.mesonEnable "libunwind" false)
                     (lib.mesonBool "build-tests" false)
                   ];
-                  ninjaFlags = [ "src/amd/drm-shim/libamdgpu_noop_drm_shim.so" ];
+                  ninjaFlags = [
+                    "src/amd/drm-shim/libamdgpu_noop_drm_shim.so"
+                    "src/intel/tools/libintel_noop_drm_shim.so"
+                    "src/nouveau/drm-shim/libnouveau_noop_drm_shim.so"
+                  ];
                   doCheck = false;
                   installPhase = ''
-                    install -Dm755 src/amd/drm-shim/libamdgpu_noop_drm_shim.so -t "$out/lib"
+                    install -Dm755 -t "$out/lib" src/amd/drm-shim/libamdgpu_noop_drm_shim.so \
+                      src/intel/tools/libintel_noop_drm_shim.so src/nouveau/drm-shim/libnouveau_noop_drm_shim.so
                   '';
                 };
                 liveHelpers = pkgs.stdenv.mkDerivation {
@@ -2322,7 +2351,7 @@
                 passthru = {
                   fixtures = liveFixtures;
                   helpers = liveHelpers;
-                  inherit amdCardStandIn;
+                  inherit standInCards;
                 };
               };
           }

@@ -34,9 +34,14 @@ int main(int argc, char** argv)
         fprintf(stderr, "headless-probe: no GPU\n");
         return 1;
     }
-    VkPhysicalDeviceProperties properties;
-    vkGetPhysicalDeviceProperties(gpu, &properties);
-    printf("headless-probe: GPU %s\n", properties.deviceName);
+    VkPhysicalDeviceIDProperties id         = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
+    VkPhysicalDeviceProperties2  properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &id};
+    vkGetPhysicalDeviceProperties2(gpu, &properties);
+    printf("headless-probe: GPU %s\n", properties.properties.deviceName);
+    printf("headless-probe: device ");
+    for (size_t i = 0; i < VK_UUID_SIZE; i++)
+        printf("%02x", id.deviceUUID[i]);
+    printf("\n");
 
     VkHeadlessSurfaceCreateInfoEXT surfaceInfo = {.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
     VkSurfaceKHR                   surface;
