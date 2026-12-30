@@ -1432,7 +1432,7 @@ namespace vkBasalt
 
             if (!(supportedFeatures.*field))
             {
-                Logger::warn(std::string("device does not support ") + name + " -- " + consequence);
+                Logger::info(std::string("this GPU lacks ") + name + ", so " + consequence);
                 return false;
             }
 
@@ -1456,14 +1456,14 @@ namespace vkBasalt
 
         requestFeature(&VkPhysicalDeviceFeatures::shaderImageGatherExtended,
                        "shaderImageGatherExtended",
-                       "ReShade effects that gather with offsets will fail to compile");
+                       "a ReShade effect that gathers with offsets fails to build");
 
-        const bool storageWrite = requestFeature(&VkPhysicalDeviceFeatures::shaderStorageImageWriteWithoutFormat,
-                                                 "shaderStorageImageWriteWithoutFormat",
-                                                 "ReShade compute effects will be refused");
-        const bool storageRead  = requestFeature(&VkPhysicalDeviceFeatures::shaderStorageImageReadWithoutFormat,
-                                                "shaderStorageImageReadWithoutFormat",
-                                                "ReShade compute effects will be refused");
+        const bool writesWithoutFormat = requestFeature(&VkPhysicalDeviceFeatures::shaderStorageImageWriteWithoutFormat,
+                                                        "shaderStorageImageWriteWithoutFormat",
+                                                        "a ReShade effect that writes an image without naming its format is left out");
+        const bool readsWithoutFormat  = requestFeature(&VkPhysicalDeviceFeatures::shaderStorageImageReadWithoutFormat,
+                                                       "shaderStorageImageReadWithoutFormat",
+                                                       "a ReShade effect that reads an image without naming its format is left out");
         const bool independentBlend = requestFeature(&VkPhysicalDeviceFeatures::independentBlend,
                                                      "independentBlend",
                                                      "a ReShade pass blends every render target as its first one");
@@ -1497,7 +1497,8 @@ namespace vkBasalt
             return ret;
 
         std::shared_ptr<LogicalDevice> pLogicalDevice = newLogicalDevice();
-        pLogicalDevice->supportsStorageImageWithoutFormat = storageWrite && storageRead;
+        pLogicalDevice->readsStorageWithoutFormat         = readsWithoutFormat;
+        pLogicalDevice->writesStorageWithoutFormat        = writesWithoutFormat;
         pLogicalDevice->supportsIndependentBlend          = independentBlend;
         pLogicalDevice->supportsMutableFormat             = supportsMutableFormat;
         pLogicalDevice->sharingEnabled                    = sharingEnabled;

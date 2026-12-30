@@ -41,6 +41,29 @@ namespace vkBasalt
         return written;
     }
 
+    constexpr uint32_t capabilityReadWithoutFormat  = 55;
+    constexpr uint32_t capabilityWriteWithoutFormat = 56;
+
+    inline bool spirvDeclaresCapability(const std::vector<uint32_t>& words, uint32_t capability)
+    {
+        constexpr uint32_t opCapability = 17;
+        for (std::size_t at = 5; at + 1 < words.size() && words[at] == (2u << 16 | opCapability); at += 2)
+        {
+            if (words[at + 1] == capability)
+                return true;
+        }
+        return false;
+    }
+
+    inline std::string formatLessAccessProblem(const std::vector<uint32_t>& words, bool canRead, bool canWrite)
+    {
+        if (!canRead && spirvDeclaresCapability(words, capabilityReadWithoutFormat))
+            return "reads an image whose format it does not name, which this GPU lacks (shaderStorageImageReadWithoutFormat)";
+        if (!canWrite && spirvDeclaresCapability(words, capabilityWriteWithoutFormat))
+            return "writes an image whose format it does not name, which this GPU lacks (shaderStorageImageWriteWithoutFormat)";
+        return {};
+    }
+
     inline std::optional<std::vector<uint32_t>> spirvExecutionMode(const std::vector<uint32_t>& words, uint32_t mode)
     {
         constexpr uint32_t opExecutionMode = 16;

@@ -146,6 +146,36 @@ int main()
         }
     }
 
+    const std::vector<uint32_t> head{0x07230203, 0x10300, 0, 9, 0, 2u << 16 | 17, 1};
+    std::vector<uint32_t>       reads = head, writes = head, readsLate = head;
+    reads.insert(reads.end(), {2u << 16 | 17, 55});
+    writes.insert(writes.end(), {2u << 16 | 17, 56});
+    readsLate.insert(readsLate.end(), {3u << 16 | 14, 0, 1, 2u << 16 | 17, 55});
+    const struct
+    {
+        const char*                  name;
+        const std::vector<uint32_t>& words;
+        bool                         canRead;
+        bool                         canWrite;
+        const char*                  want;
+    } accesses[] = {
+        {"a shader that names every format", head, false, false, ""},
+        {"a read on a GPU that only writes", reads, false, true, "shaderStorageImageReadWithoutFormat"},
+        {"a read on a GPU that reads", reads, true, false, ""},
+        {"a write on a GPU that only writes", writes, false, true, ""},
+        {"a write on a GPU that only reads", writes, true, false, "shaderStorageImageWriteWithoutFormat"},
+        {"words after the capability list", readsLate, false, false, ""},
+    };
+    for (const auto& [name, words, canRead, canWrite, want] : accesses)
+    {
+        const std::string got = formatLessAccessProblem(words, canRead, canWrite);
+        if (*want == '\0' ? !got.empty() : got.find(want) == std::string::npos)
+        {
+            std::printf("%s: got \"%s\", want \"%s\"\n", name, got.c_str(), want);
+            return 1;
+        }
+    }
+
     std::puts("ReShade pass accounting: all assertions passed");
     return 0;
 }

@@ -1,0 +1,91 @@
+diff --git a/source/effect_codegen_spirv.cpp b/source/effect_codegen_spirv.cpp
+index 27e4010..e7a8182 100644
+--- a/source/effect_codegen_spirv.cpp
++++ b/source/effect_codegen_spirv.cpp
+@@ -334,7 +334,7 @@ private:
+ 		return block.instructions.emplace_back(op);
+ 	}
+ 
+-	void finalize_header_section(std::basic_string<char> &spirv) const
++	void finalize_header_section(std::basic_string<char> &spirv, const std::unordered_set<spv::Capability> &entry_point_capabilities) const
+ 	{
+ 		// Write SPIRV header info
+ 		spirv_instruction::write_word(spirv, spv::MagicNumber);
+@@ -348,10 +348,11 @@ private:
+ 			.add(spv::CapabilityShader) // Implicitly declares the Matrix capability too
+ 			.write(spirv);
+ 
+-		for (const spv::Capability capability : _capabilities)
+-			spirv_instruction(spv::OpCapability)
+-				.add(capability)
+-				.write(spirv);
++		for (const std::unordered_set<spv::Capability> *const capabilities : { &_capabilities, &entry_point_capabilities })
++			for (const spv::Capability capability : *capabilities)
++				spirv_instruction(spv::OpCapability)
++					.add(capability)
++					.write(spirv);
+ 
+ 		// Optional extension instructions
+ 		spirv_instruction(spv::OpExtInstImport, _glsl_ext)
+@@ -364,6 +365,39 @@ private:
+ 			.add(spv::MemoryModelGLSL450)
+ 			.write(spirv);
+ 	}
++	// Only an access to a storage image without a format needs a capability, declaring such an image does not
++	std::unordered_set<spv::Capability> find_format_less_accesses(spv::Id entry_point) const
++	{
++		std::unordered_set<spv::Id> format_less;
++		for (const spirv_instruction &inst : _types_and_constants.instructions)
++			if (inst.op == spv::OpTypeImage && inst.operands[5] == 2 && inst.operands[6] == spv::ImageFormatUnknown)
++				format_less.insert(inst.result);
++
++		std::unordered_set<spv::Id> other_entry_points;
++		for (const spirv_instruction &inst : _entries.instructions)
++			if (inst.operands[1] != entry_point)
++				other_entry_points.insert(inst.operands[1]);
++
++		std::unordered_set<spv::Capability> capabilities;
++		for (const function_blocks &function : _functions_blocks)
++		{
++			if (other_entry_points.count(function) != 0)
++				continue;
++
++			std::unordered_set<spv::Id> images;
++			for (const spirv_instruction &inst : function.definition.instructions)
++			{
++				if (inst.op == spv::OpLoad && format_less.count(inst.type) != 0)
++					images.insert(inst.result);
++				else if (inst.op == spv::OpImageRead && images.count(inst.operands[0]) != 0)
++					capabilities.insert(spv::CapabilityStorageImageReadWithoutFormat);
++				else if (inst.op == spv::OpImageWrite && images.count(inst.operands[0]) != 0)
++					capabilities.insert(spv::CapabilityStorageImageWriteWithoutFormat);
++			}
++		}
++		return capabilities;
++	}
++
+ 	void finalize_debug_info_section(std::basic_string<char> &spirv) const
+ 	{
+ 		spirv_instruction(spv::OpSource)
+@@ -416,7 +450,7 @@ private:
+ 
+ 		spirv.clear();
+ 
+-		finalize_header_section(spirv);
++		finalize_header_section(spirv, find_format_less_accesses(entry_point->id));
+ 
+ 		// Build list of IDs to remove
+ 		std::unordered_set<spv::Id> ids_to_remove;
+@@ -709,12 +743,6 @@ private:
+ 			case type::t_storage3d_int:
+ 			case type::t_storage3d_uint:
+ 			case type::t_storage3d_float:
+-				if (format == spv::ImageFormatUnknown)
+-				{
+-					// No format specified for the storage image
+-					add_capability(spv::CapabilityStorageImageReadWithoutFormat);
+-					add_capability(spv::CapabilityStorageImageWriteWithoutFormat);
+-				}
+ 				return convert_image_type(info, format);
+ 			default:
+ 				assert(false);

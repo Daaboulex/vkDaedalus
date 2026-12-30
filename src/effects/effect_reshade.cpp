@@ -196,13 +196,6 @@ namespace vkBasalt
             }
         }
 
-        if (!module.storages.empty() && !pLogicalDevice->supportsStorageImageWithoutFormat)
-        {
-            Logger::err(effectName + ": compute passes need shaderStorageImageReadWithoutFormat and"
-                        " shaderStorageImageWriteWithoutFormat, which this device does not support");
-            throw std::runtime_error("device lacks format-less storage image access: " + effectName);
-        }
-
         const auto usedAsStorage = [this](const std::string& textureName) -> VkImageUsageFlags {
             return std::find(storageTextureNames.begin(), storageTextureNames.end(), textureName) != storageTextureNames.end()
                        ? VK_IMAGE_USAGE_STORAGE_BIT
@@ -1788,6 +1781,10 @@ namespace vkBasalt
                 if (const std::string problem = threadGroupLimitProblem(pLogicalDevice->limits, *localSize); !problem.empty())
                     throw DeviceRefusal(effectName + " is left out on this GPU: its compute shader " + entryPointName + " " + problem);
             }
+
+            if (const std::string problem = formatLessAccessProblem(words, pLogicalDevice->readsStorageWithoutFormat, pLogicalDevice->writesStorageWithoutFormat);
+                !problem.empty())
+                throw DeviceRefusal(effectName + " is left out on this GPU: its shader " + entryPointName + " " + problem);
 
             VkShaderModuleCreateInfo shaderCreateInfo;
             shaderCreateInfo.sType    = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;

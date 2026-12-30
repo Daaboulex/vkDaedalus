@@ -1416,6 +1416,18 @@
                     || { echo "the compute SPIR-V this compiler emits is invalid: $spv"; exit 1; }
                 done
 
+                cp ${./test/effects/compute_writes_passed.fx} shaders/compute_writes_passed.fx
+                vkdaedalus-test-shaders --dump-spirv "$PWD" shaders > /dev/null
+                declares() { spirv-dis "$1" | grep -c "OpCapability StorageImage$2WithoutFormat" || true; }
+                accesses="$(declares compute_smoke__*SmokeCS*.spv Read)$(declares compute_smoke__*SmokeCS*.spv Write)"
+                accesses+=" $(declares compute_writes_passed__*PassedCS*.spv Read)$(declares compute_writes_passed__*PassedCS*.spv Write)"
+                [ "$accesses" = "11 01" ] \
+                  || { echo "a shader asks for access to images without a format that its code never makes, so a GPU without that feature leaves the effect out: got $accesses for read and write, want 11 01"; exit 1; }
+                for spv in compute_writes_passed__*.spv; do
+                  spirv-val --target-env vulkan1.1 "$spv" \
+                    || { echo "a shader accesses an image without a format and does not ask for it: $spv"; exit 1; }
+                done
+
                 cat compute_smoke__*.spv > /dev/null
                 spirv-dis compute_smoke__*SmokeCS*.spv > dis.txt
                 grep -q 'OpEntryPoint GLCompute' dis.txt \

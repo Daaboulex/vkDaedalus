@@ -204,8 +204,9 @@ namespace vkBasalt
             request.vki.GetPhysicalDeviceQueueFamilyProperties(request.gpu.physical, &familyCount, families.data());
             d.timestampValidBits = *family < familyCount ? families[*family].timestampValidBits : 0;
         }
-        d.supportsStorageImageWithoutFormat = features.shaderStorageImageWriteWithoutFormat && features.shaderStorageImageReadWithoutFormat;
-        d.supportsIndependentBlend          = features.independentBlend;
+        d.readsStorageWithoutFormat  = features.shaderStorageImageReadWithoutFormat;
+        d.writesStorageWithoutFormat = features.shaderStorageImageWriteWithoutFormat;
+        d.supportsIndependentBlend   = features.independentBlend;
 
         VkCommandPoolCreateInfo pool{};
         pool.sType               = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
