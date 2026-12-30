@@ -36,6 +36,17 @@ int main()
     expect(formatTexelBytes(VK_FORMAT_R5G6B5_UNORM_PACK16) == 0 && formatTexelBytes(VK_FORMAT_UNDEFINED) == 0,
            "a format whose texel size the hand-off does not know is refused, not guessed");
 
+    constexpr VkColorSpaceKHR scRgb = VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT;
+    expect(holdsValuesBeyondOne(VK_FORMAT_R16G16B16A16_SFLOAT, scRgb) && holdsValuesBeyondOne(VK_FORMAT_B10G11R11_UFLOAT_PACK32, scRgb)
+               && holdsValuesBeyondOne(VK_FORMAT_R16G16B16A16_SFLOAT, VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT),
+           "a float swapchain in an extended colour space holds values beyond 0 to 1, which an effect made for that range would cut off");
+    expect(!holdsValuesBeyondOne(VK_FORMAT_R16G16B16A16_SFLOAT, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+               && !holdsValuesBeyondOne(VK_FORMAT_R16G16B16A16_SFLOAT, VK_COLOR_SPACE_HDR10_ST2084_EXT),
+           "a float swapchain in plain sRGB or in PQ keeps to 0 to 1");
+    expect(!holdsValuesBeyondOne(VK_FORMAT_A2B10G10R10_UNORM_PACK32, scRgb) && !holdsValuesBeyondOne(VK_FORMAT_B8G8R8A8_SRGB, scRgb)
+               && !holdsValuesBeyondOne(VK_FORMAT_R16G16B16A16_UNORM, scRgb),
+           "a normalised format cannot store a value beyond 0 to 1");
+
     if (failures != 0)
         return 1;
     std::printf("OK: each format is filtered and mipped only as the GPU allows\n");

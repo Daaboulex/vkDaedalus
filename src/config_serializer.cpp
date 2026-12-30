@@ -338,6 +338,8 @@ namespace vkBasalt
                 readSettingInt(settings.overlayOpacityPercent, key, value, OVERLAY_OPACITY_PERCENT_RANGE);
             else if (key == "overlaySize")
                 readSettingInt(settings.overlaySizePercent, key, value, OVERLAY_SIZE_PERCENT_RANGE);
+            else if (key == "overlaySdrWhite")
+                readSettingInt(settings.overlaySdrWhiteNits, key, value, OVERLAY_SDR_WHITE_NITS_RANGE);
             else if (key == "enableOnLaunch")
                 readSettingBool(settings.enableOnLaunch, key, value);
             else if (key == "depthCapture")
@@ -420,6 +422,7 @@ namespace vkBasalt
         file << "\n# Overlay look\n";
         file << "overlayOpacity = " << settings.overlayOpacityPercent << "\n";
         file << "overlaySize = " << settings.overlaySizePercent << "\n";
+        file << "overlaySdrWhite = " << settings.overlaySdrWhiteNits << "\n";
 
         file << "\n# Startup behavior\n";
         file << "enableOnLaunch = " << (settings.enableOnLaunch ? "true" : "false") << "\n";

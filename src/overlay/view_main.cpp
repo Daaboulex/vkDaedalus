@@ -827,7 +827,7 @@ namespace vkBasalt
             const ImVec4      ink         = !marked ? palette.text : effectFailed ? palette.bad : palette.warn;
             const std::string onGpu       = onDevice.gpu > gameGpu ? "GPU " + std::to_string(onDevice.gpu) : "this GPU";
             const std::string mark        = effectFailed      ? "failed"
-                                          : !leftOut.empty() ? (onDevice.readsDepth ? "blocked by Safe Anti-Cheat" : "left out on " + onGpu)
+                                          : !leftOut.empty() ? (onDevice.readsDepth ? "blocked by Safe Anti-Cheat" : onDevice.becauseOfSwapchain ? "left out on this swapchain" : "left out on " + onGpu)
                                           : !notes.empty()   ? "runs differently on " + onGpu
                                           : refusedHere      ? "on GPU 1"
                                                              : "";

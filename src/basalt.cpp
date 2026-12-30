@@ -536,6 +536,14 @@ namespace vkBasalt
 
         if (const auto* def = BuiltInEffects::instance().getDef(effectType))
         {
+            if (def->cutsValuesToUnitRange && holdsValuesBeyondOne(pLogicalSwapchain->format, pLogicalSwapchain->swapchainCreateInfo.imageColorSpace))
+            {
+                const std::string reason = effectName + " is left out on this swapchain: it holds values beyond 0 to 1, as scRGB does, and " + effectType
+                                         + " cuts every value to that range";
+                Logger::warn(reason);
+                effectRegistry.setEffectOnDevice(effectName, shownOn, {reason, false, {}, gpu, gpuRefusal, true});
+                return nullptr;
+            }
             for (auto* param : effectRegistry.getParametersForEffect(effectName))
             {
                 for (const auto& [suffix, value] : param->serialize())

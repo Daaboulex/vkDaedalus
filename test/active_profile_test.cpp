@@ -294,6 +294,7 @@ int main(int argc, char** argv)
     everyOther.frameGenerationKey    = "F5";
     everyOther.overlayOpacityPercent = 97;
     everyOther.overlaySizePercent    = 150;
+    everyOther.overlaySdrWhiteNits   = 250;
     everyOther.enableOnLaunch        = !defaults.enableOnLaunch;
     everyOther.depthCapture          = !defaults.depthCapture;
     everyOther.autoApply             = !defaults.autoApply;

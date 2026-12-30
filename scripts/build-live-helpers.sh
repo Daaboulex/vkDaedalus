@@ -20,6 +20,7 @@ mkdir -p "$out/bin" "$out/lib" "$out/share/vulkan/implicit_layer.d" "$out/share/
 "$cc" -O2 -Wall -Werror -o "$out/bin/close-window" "$test/close-window/close_window.c" -lX11
 "$cc" -O2 -Wall -Werror -o "$out/bin/multi-gpu-probe" "$test/multi-gpu-probe/multi_gpu_probe.c" -lvulkan
 "$cc" -O2 -Wall -Werror -o "$out/bin/gpu-choice-probe" "$test/gpu-choice-probe/gpu_choice_probe.c" -lvulkan -lxcb
+"$cc" -O2 -Wall -Werror -o "$out/bin/frame-values" "$test/frame-dump/frame_values.c"
 install -m 755 "$test/held-input/held-input-verdict.sh" "$out/bin/held-input-verdict"
 
 if command -v wayland-scanner >/dev/null && pkg-config --exists wayland-client wayland-protocols xkbcommon; then
@@ -34,6 +35,8 @@ if command -v wayland-scanner >/dev/null && pkg-config --exists wayland-client w
     read -r -a wayland_flags <<<"$(pkg-config --cflags --libs wayland-client xkbcommon)"
     "$cc" -O2 -Wall -Werror -I"$gen" -o "$out/bin/wayland-input-probe" "$test/wayland-input/wayland_input_probe.c" "$gen/xdg-shell-protocol.c" \
         "$gen/pointer-constraints-unstable-v1-protocol.c" "$gen/relative-pointer-unstable-v1-protocol.c" "${wayland_flags[@]}" -lvulkan
+    "$cc" -O2 -Wall -Werror -I"$gen" -o "$out/bin/colour-probe" "$test/colour-probe/colour_probe.c" "$gen/xdg-shell-protocol.c" \
+        "${wayland_flags[@]}" -lvulkan -lxcb -lm
     "$cc" -O2 -Wall -Werror -I"$gen" -o "$out/bin/wayland-inject" "$test/wayland-input/wayland_inject.c" "$gen/fake-input-protocol.c" \
         "$gen/virtual-keyboard-unstable-v1-protocol.c" "$gen/wlr-virtual-pointer-unstable-v1-protocol.c" "${wayland_flags[@]}"
     rm -rf "${gen:?}"
@@ -50,7 +53,7 @@ rm "$out/lib/libvkdaedalus-test-absent.so"
 
 test_layer() {
     local library=$1 folder=$2 manifests=$3 name=$4 description=$5 extra=$6
-    "$cc" -shared -fPIC -O2 -Wall -Werror -o "$out/lib/lib$library.so" "$test/$folder/$library.c" -ldl
+    "$cc" -shared -fPIC -O2 -Wall -Werror -o "$out/lib/lib$library.so" "$test/$folder/$library.c" -ldl -lm
     printf '{"file_format_version": "1.1.0", "layer": {"name": "%s", "type": "GLOBAL", "library_path": "%s", "api_version": "1.3.0", "implementation_version": "1", "description": "%s"%s}}\n' \
         "$name" "$out/lib/lib$library.so" "$description" "$extra" >"$out/share/vulkan/$manifests/$library.json"
 }
@@ -58,3 +61,5 @@ test_layer mock_framegen mock-framegen implicit_layer.d VK_LAYER_MOCK_framegen "
     ', "disable_environment": {"DISABLE_MOCK_FRAMEGEN": "1"}'
 test_layer fault_inject fault-inject explicit_layer.d VK_LAYER_VKBASALT_TEST_fault_inject \
     "fails one named Vulkan call when the named library makes it" ''
+test_layer frame_dump frame-dump explicit_layer.d VK_LAYER_VKBASALT_TEST_frame_dump \
+    "writes one presented frame, as its stored channel values, to a file" ''

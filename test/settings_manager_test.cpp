@@ -1,10 +1,13 @@
 #include "settings_manager.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
+#include <vector>
 
 using namespace vkBasalt;
 namespace fs = std::filesystem;
@@ -41,6 +44,16 @@ namespace
         fs::last_write_time(settingsFile(), written);
     }
 
+    std::vector<std::string> settingsLines()
+    {
+        std::vector<std::string> lines;
+        std::ifstream            file(settingsFile());
+        for (std::string line; std::getline(file, line);)
+            if (line.find(" = ") != std::string::npos)
+                lines.push_back(line);
+        return lines;
+    }
+
     void changeEverySetting(SettingsManager& game)
     {
         const VkBasaltSettings now = game.getSettings();
@@ -52,6 +65,7 @@ namespace
         game.setFrameGenerationKey("F5");
         game.setOverlayOpacityPercent(now.overlayOpacityPercent + 1);
         game.setOverlaySizePercent(150);
+        game.setSdrWhiteNits(now.overlaySdrWhiteNits + 1);
         game.setEnableOnLaunch(!now.enableOnLaunch);
         game.setDepthCapture(!now.depthCapture);
         game.setAutoApply(!now.autoApply);
@@ -87,6 +101,17 @@ int main(int argc, char** argv)
         const VkBasaltSettings both = ConfigSerializer::loadSettings();
         expect(both.palette == "steel" && both.hud, "two games that run at once and each save a setting keep both");
         expect(second.getPalette() == "steel", "a game that saves takes over what the other saved before it");
+    }
+    {
+        expect(ConfigSerializer::saveSettings(VkBasaltSettings{}), "the settings save as they are by default");
+        const std::vector<std::string> before = settingsLines();
+        SettingsManager                game   = startedGame();
+        changeEverySetting(game);
+        saveLaterThanBefore(game);
+        const std::vector<std::string> after = settingsLines();
+        expect(!before.empty(), "settings.conf holds the settings as they are by default");
+        for (const std::string& line : before)
+            expect(std::find(after.begin(), after.end(), line) == after.end(), ("a game changed every setting and saved, yet settings.conf still says " + line).c_str());
     }
     {
         SettingsManager running = startedGame(), other = startedGame();

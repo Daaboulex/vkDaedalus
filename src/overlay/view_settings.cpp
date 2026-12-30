@@ -185,6 +185,22 @@ namespace vkBasalt
             saveOverlaySettings();
         }
 
+        int               sdrWhite      = settingsManager.getSdrWhiteNits();
+        const std::string sdrWhiteShown = std::to_string(sdrWhite) + " nits";
+        ui::sliderRowBegin("HDR brightness", sdrWhiteShown.c_str());
+        if (ui::sliderInt("##overlaySdrWhite", &sdrWhite, OVERLAY_SDR_WHITE_NITS_RANGE.lowest, OVERLAY_SDR_WHITE_NITS_RANGE.highest, ImGuiSliderFlags_AlwaysClamp))
+            settingsManager.setSdrWhiteNits(sdrWhite);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            saveOverlaySettings();
+        ImGui::SetItemTooltip("How bright the overlay's white is in an HDR game, in nits. Vulkan does not report the display's own level for SDR white,\n"
+                              "so the default is 203, the reference white of ITU-R BT.2408. An SDR game does not use it.");
+        ui::sliderRowEnd(sdrWhiteShown.c_str());
+        if (ui::resetMark("HDR brightness", sdrWhite != VkBasaltSettings{}.overlaySdrWhiteNits, std::to_string(VkBasaltSettings{}.overlaySdrWhiteNits) + " nits"))
+        {
+            settingsManager.setSdrWhiteNits(VkBasaltSettings{}.overlaySdrWhiteNits);
+            saveOverlaySettings();
+        }
+
         const LaunchNotice notice      = settingsManager.getLaunchNotice();
         const char*        noticeShown = launchNoticeChoices[0].shown;
         for (const auto& [choice, words] : launchNoticeChoices)

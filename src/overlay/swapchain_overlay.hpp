@@ -3,6 +3,7 @@
 
 #include <vector>
 
+#include "overlay/overlay_colour.hpp"
 #include "vulkan_include.hpp"
 
 namespace vkBasalt
@@ -30,6 +31,7 @@ namespace vkBasalt
     {
         VkCommandPool            commandPool = VK_NULL_HANDLE;
         VkFormat                 format      = VK_FORMAT_UNDEFINED;
+        OverlayEncoding          encoding    = OverlayEncoding::Srgb;
         VkExtent2D               extent      = {0, 0};
         std::vector<OverlayDraw> draws;
 

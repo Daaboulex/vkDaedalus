@@ -40,6 +40,7 @@ namespace vkBasalt
         std::string typeName;
         std::string purpose;
         bool usesSrgbFormat;
+        bool cutsValuesToUnitRange = false;
         std::vector<ParamDef> params;
         EffectFactory factory;
     };

@@ -15,7 +15,7 @@ namespace vkBasalt
             for (const auto field : {&Settings::toggleKey, &Settings::frameGenerationKey, &Settings::reloadKey, &Settings::overlayKey, &Settings::previewKey,
                                      &Settings::hudItems, &Settings::palette, &Settings::accent, &Settings::logLevel})
                 visit(field);
-            for (const auto field : {&Settings::overlayOpacityPercent, &Settings::overlaySizePercent, &Settings::autoApplyDelayMs})
+            for (const auto field : {&Settings::overlayOpacityPercent, &Settings::overlaySizePercent, &Settings::overlaySdrWhiteNits, &Settings::autoApplyDelayMs})
                 visit(field);
             for (const auto field : {&Settings::autoApply, &Settings::hud})
                 visit(field);

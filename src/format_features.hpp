@@ -39,6 +39,22 @@ namespace vkBasalt
         }
     }
 
+    inline bool holdsValuesBeyondOne(VkFormat format, VkColorSpaceKHR colourSpace)
+    {
+        if (colourSpace != VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT && colourSpace != VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT)
+            return false;
+        switch (format)
+        {
+            case VK_FORMAT_R16G16B16_SFLOAT:
+            case VK_FORMAT_R16G16B16A16_SFLOAT:
+            case VK_FORMAT_R32G32B32_SFLOAT:
+            case VK_FORMAT_R32G32B32A32_SFLOAT:
+            case VK_FORMAT_B10G11R11_UFLOAT_PACK32:
+            case VK_FORMAT_E5B9G9R9_UFLOAT_PACK32: return true;
+            default: return false;
+        }
+    }
+
     inline bool blitsMipLevels(VkFormatFeatureFlags features)
     {
         constexpr VkFormatFeatureFlags blit = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;

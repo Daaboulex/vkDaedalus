@@ -36,6 +36,7 @@ namespace vkBasalt
         std::vector<std::string> notices;
         uint32_t                 gpu = 1;
         std::string              gpuRefusal;
+        bool                     becauseOfSwapchain = false;
     };
 
     struct EffectConfig

@@ -2254,9 +2254,11 @@
                       ./test/api-probe
                       ./test/clear-presenter
                       ./test/close-window
+                      ./test/colour-probe
                       ./test/exit-probe
                       ./test/fault-inject
                       ./test/focus-loss
+                      ./test/frame-dump
                       ./test/gpu-choice-probe
                       ./test/headless-probe
                       ./test/held-input

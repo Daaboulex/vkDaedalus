@@ -31,6 +31,8 @@ namespace vkBasalt
     constexpr SettingRange AUTO_APPLY_DELAY_MS_RANGE = {20, 1000};
     constexpr SettingRange OVERLAY_OPACITY_PERCENT_RANGE = {90, 100};
     constexpr SettingRange OVERLAY_SIZE_PERCENT_RANGE     = {0, 300};
+    constexpr SettingRange OVERLAY_SDR_WHITE_NITS_RANGE   = {80, 1000};
+    constexpr int          BT2408_REFERENCE_WHITE_NITS    = 203;
 
     struct VkBasaltSettings
     {
@@ -42,6 +44,7 @@ namespace vkBasalt
         std::string frameGenerationKey = "Insert";
         int overlayOpacityPercent = 95;
         int overlaySizePercent = 0;
+        int overlaySdrWhiteNits = BT2408_REFERENCE_WHITE_NITS;
         bool enableOnLaunch = true;
         bool depthCapture = false;
         bool autoApply = true;

@@ -29,6 +29,12 @@ namespace vkBasalt
         constexpr uint32_t     textureSetCapacity = 8;
         constexpr VkDeviceSize minimumBufferBytes = 64 * 1024;
 
+        struct EncodingPush
+        {
+            int32_t encoding;
+            float   sdrWhiteNits;
+        };
+
         VkRenderPass createOverlayRenderPass(LogicalDevice& device, VkFormat format)
         {
             VkAttachmentDescription attachment = {};
@@ -228,17 +234,20 @@ namespace vkBasalt
         sampler   = createSampler(&device);
         setLayout = createImageSamplerDescriptorSetLayout(&device, 1);
 
-        VkPushConstantRange transform = {};
-        transform.stageFlags          = VK_SHADER_STAGE_VERTEX_BIT;
-        transform.offset              = 0;
-        transform.size                = sizeof(float) * 4;
+        VkPushConstantRange pushed[2] = {};
+        pushed[0].stageFlags          = VK_SHADER_STAGE_VERTEX_BIT;
+        pushed[0].offset              = 0;
+        pushed[0].size                = sizeof(float) * 4;
+        pushed[1].stageFlags          = VK_SHADER_STAGE_FRAGMENT_BIT;
+        pushed[1].offset              = sizeof(float) * 4;
+        pushed[1].size                = sizeof(EncodingPush);
 
         VkPipelineLayoutCreateInfo layoutInfo = {};
         layoutInfo.sType                      = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
         layoutInfo.setLayoutCount             = 1;
         layoutInfo.pSetLayouts                = &setLayout;
-        layoutInfo.pushConstantRangeCount     = 1;
-        layoutInfo.pPushConstantRanges        = &transform;
+        layoutInfo.pushConstantRangeCount     = 2;
+        layoutInfo.pPushConstantRanges        = pushed;
         VkPipelineLayout layout               = VK_NULL_HANDLE;
         const VkResult   laidOut              = device.vkd.CreatePipelineLayout(device.device, &layoutInfo, nullptr, &layout);
         ASSERT_VULKAN(laidOut);
@@ -299,7 +308,8 @@ namespace vkBasalt
         return pipelines.back();
     }
 
-    void OverlayRenderer::prepare(SwapchainOverlay& overlay, VkFormat format, VkExtent2D extent, const std::vector<VkImageView>& views)
+    void OverlayRenderer::prepare(SwapchainOverlay& overlay, VkFormat format, OverlayEncoding encoding, VkExtent2D extent,
+                                  const std::vector<VkImageView>& views)
     {
         if (std::find(views.begin(), views.end(), VK_NULL_HANDLE) != views.end())
             throw std::runtime_error("a swapchain image has no view to draw on");
@@ -314,6 +324,7 @@ namespace vkBasalt
         ASSERT_VULKAN(pooled);
         overlay.commandPool = pool;
         overlay.format      = format;
+        overlay.encoding    = encoding;
         overlay.extent      = extent;
         overlay.draws.resize(views.size());
         if (views.empty())
@@ -524,7 +535,7 @@ namespace vkBasalt
         buffer = grown;
     }
 
-    void OverlayRenderer::record(OverlayDraw& draw, const SwapchainOverlay& overlay, const ImDrawData& drawData)
+    void OverlayRenderer::record(OverlayDraw& draw, const SwapchainOverlay& overlay, const ImDrawData& drawData, float sdrWhiteNits)
     {
         const FormatPipeline& pipeline = pipelineFor(overlay.format);
         if (drawData.TotalVtxCount > 0)
@@ -571,6 +582,8 @@ namespace vkBasalt
             const float scaleY       = 2.0f / drawData.DisplaySize.y;
             const float transform[4] = {scaleX, scaleY, -1.0f - drawData.DisplayPos.x * scaleX, -1.0f - drawData.DisplayPos.y * scaleY};
             device.vkd.CmdPushConstants(draw.commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(transform), transform);
+            const EncodingPush encoding = {static_cast<int32_t>(overlay.encoding), sdrWhiteNits};
+            device.vkd.CmdPushConstants(draw.commandBuffer, pipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(transform), sizeof(encoding), &encoding);
 
             VkDescriptorSet bound        = VK_NULL_HANDLE;
             uint32_t        vertexOffset = 0;

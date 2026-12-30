@@ -20,9 +20,9 @@ namespace vkBasalt
         OverlayRenderer(const OverlayRenderer&)            = delete;
         OverlayRenderer& operator=(const OverlayRenderer&) = delete;
 
-        void prepare(SwapchainOverlay& overlay, VkFormat format, VkExtent2D extent, const std::vector<VkImageView>& views);
+        void prepare(SwapchainOverlay& overlay, VkFormat format, OverlayEncoding encoding, VkExtent2D extent, const std::vector<VkImageView>& views);
         void updateTextures(ImDrawData& drawData);
-        void record(OverlayDraw& draw, const SwapchainOverlay& overlay, const ImDrawData& drawData);
+        void record(OverlayDraw& draw, const SwapchainOverlay& overlay, const ImDrawData& drawData, float sdrWhiteNits);
         void releaseTextures(ImTextureData* const* textures, int count);
 
         static bool texturesPending(const ImDrawData& drawData);

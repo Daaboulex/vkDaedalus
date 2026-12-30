@@ -417,6 +417,11 @@ if get_option('with_so')
         include_directories : include_directories('src'))
     test('hud', hud_test)
 
+    overlay_colour_test = executable('overlay-colour-test',
+        'test/overlay_colour_test.cpp',
+        include_directories : include_directories('src'))
+    test('overlay-colour', overlay_colour_test)
+
     launch_notice_test = executable('launch-notice-test',
         'test/launch_notice_test.cpp',
         include_directories : include_directories('src'))

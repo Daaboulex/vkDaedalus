@@ -11,6 +11,7 @@
 #include "input_blocker.hpp"
 #include "config_serializer.hpp"
 #include "profile_undo.hpp"
+#include "format.hpp"
 #include "wayland_input_common.hpp"
 #include "overlay/hud.hpp"
 #include "util.hpp"
@@ -452,7 +453,12 @@ namespace vkBasalt
             return;
         try
         {
-            renderer->prepare(swapchain.overlay, swapchain.format, swapchain.imageExtent, swapchain.overlayImageViews);
+            const VkColorSpaceKHR                colourSpace = swapchain.swapchainCreateInfo.imageColorSpace;
+            const std::optional<OverlayEncoding> encoding    = overlayEncodingFor(isSRGB(swapchain.format), colourSpace);
+            if (!encoding && unconvertedColourSpaces.insert(colourSpace).second)
+                Logger::warn("the overlay does not know colour space " + std::to_string(colourSpace)
+                             + ", so its sRGB colours reach that swapchain unconverted and may look too bright or too dark");
+            renderer->prepare(swapchain.overlay, swapchain.format, encoding.value_or(OverlayEncoding::Srgb), swapchain.imageExtent, swapchain.overlayImageViews);
         }
         catch (const std::exception& e)
         {
@@ -691,7 +697,7 @@ namespace vkBasalt
                 waitForAllDraws();
                 renderer->updateTextures(*drawData);
             }
-            renderer->record(draw, overlay, *drawData);
+            renderer->record(draw, overlay, *drawData, static_cast<float>(settingsManager.getSdrWhiteNits()));
         }
         catch (const std::exception& e)
         {

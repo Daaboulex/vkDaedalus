@@ -62,6 +62,7 @@ namespace vkBasalt
         const std::string& getPreviewKey() const { return settings.previewKey; }
         int                getOverlayOpacityPercent() const { return settings.overlayOpacityPercent; }
         int                getOverlaySizePercent() const { return settings.overlaySizePercent; }
+        int                getSdrWhiteNits() const { return settings.overlaySdrWhiteNits; }
         bool getEnableOnLaunch() const { return settings.enableOnLaunch; }
         bool getDepthCapture() const { return settings.depthCapture && !safeAntiCheat; }
         bool getAutoApply() const { return settings.autoApply; }
@@ -84,6 +85,7 @@ namespace vkBasalt
         void setPreviewKey(const std::string& value) { settings.previewKey = value; }
         void setOverlayOpacityPercent(int value) { settings.overlayOpacityPercent = value; }
         void setOverlaySizePercent(int value) { settings.overlaySizePercent = value; }
+        void setSdrWhiteNits(int value) { settings.overlaySdrWhiteNits = value; }
         void setEnableOnLaunch(bool value) { settings.enableOnLaunch = value; }
         void setDepthCapture(bool value) { settings.depthCapture = value; }
         void setAutoApply(bool value) { settings.autoApply = value; }

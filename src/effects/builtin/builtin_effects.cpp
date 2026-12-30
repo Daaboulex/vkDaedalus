@@ -42,6 +42,7 @@ namespace vkBasalt
             .typeName = "cas",
             .purpose = "Sharpening (AMD FidelityFX CAS)",
             .usesSrgbFormat = false,
+            .cutsValuesToUnitRange = true,
             .params = {
                 {"casSharpness", "Sharpness", ParamType::Float, 0.4f, 0.0f, 1.0f}
             },
@@ -55,6 +56,7 @@ namespace vkBasalt
             .typeName = "rcas",
             .purpose = "Sharpening (AMD FSR RCAS)",
             .usesSrgbFormat = false,
+            .cutsValuesToUnitRange = true,
             .params = {
                 {"rcasSharpness", "Sharpness", ParamType::Float, 0.4f, 0.0f, 1.0f}
             },
@@ -130,6 +132,7 @@ namespace vkBasalt
             .typeName = "lut",
             .purpose = "Colour grading from a lookup table (LUT)",
             .usesSrgbFormat = false,
+            .cutsValuesToUnitRange = true,
             .params = {},
             .factory = [](LogicalDevice* dev, VkFormat fmt, VkExtent2D ext,
                           std::vector<VkImage> in, std::vector<VkImage> out, Config* cfg) {

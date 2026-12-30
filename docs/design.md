@@ -227,6 +227,26 @@ check's message or a test already says is not repeated here.
   launch badge only while the saved value differs from the one the run started with. A row keeps no
   empty room for it.
 
+## Colour spaces
+
+- The overlay's colours are sRGB, and its fragment shader turns them into what the swapchain stores:
+  linear values for a format that encodes sRGB on write, linear values scaled to the SDR white for
+  scRGB, and BT.2020 values in PQ at the SDR white for HDR10. Written as they are, its white was
+  10000 nits on HDR10, 80 nits and read as linear on scRGB, and encoded twice in an sRGB format.
+- Vulkan does not report the display's level for SDR white, so that level is a setting. Its default
+  is 203 nits, the reference white of ITU-R BT.2408.
+- A colour space with no conversion gets the overlay's colours as they are, and the log names it.
+- A built-in effect works on the values the swapchain stores. On a 10-bit swapchain those stay
+  within 0 to 1, in sRGB and in PQ alike, and every built-in keeps a flat field as it is.
+- cas, rcas and lut cut every value to 0 to 1, so they are left out in scRGB, whose float format holds
+  values above 1 and below 0. A float format in plain sRGB keeps to 0 to 1, and there they run.
+  Scaling to that range and back was declined: it needs a peak that no call reports, and it loses the
+  negative values of a wide gamut.
+- weston's Vulkan renderer has no colour manager, and only the colour manager offers a client an
+  HDR colour space. So the colour lane runs a session of its own on weston's GL renderer.
+- Headless weston has no keyboard. The colour probe also makes a Vulkan surface for an X11 window,
+  as a game under gamescope's WSI layer has, so the overlay key reaches it over X11.
+
 ## Safe Anti-Cheat
 
 - It is on by default, so that no game causes a ban by accident.

@@ -34,6 +34,16 @@ MAKO_SHOTS=120,121,122,123
 FAULT=VK_LAYER_VKBASALT_TEST_fault_inject
 SCREENSHOT=VK_LAYER_LUNARG_screenshot
 COUNTER=VK_LAYER_VKDAEDALUS_present_counter
+DUMP=VK_LAYER_VKBASALT_TEST_frame_dump
+COLOUR_WAYLAND=vkdaedalus-live-colour
+COLOUR_SWAPCHAINS=("a2b10g10r10 srgb" "b8g8r8a8-srgb srgb" "a2b10g10r10 hdr10" "a2r10g10b10 hdr10" "r16g16b16a16f srgb" "r16g16b16a16f scrgb")
+COLOUR_EFFECTS=(cas rcas dls fxaa smaa deband lut)
+COLOUR_FRAMES=90
+COLOUR_READ_FRAME=60
+COLOUR_OVERLAY_FRAMES=420
+COLOUR_OVERLAY_READ_FRAME=360
+COLOUR_DEFAULT_WHITE=203
+COLOUR_OTHER_WHITE=100
 FAULT_FRAMES=90
 FAULT_CALLS=(vkCreateImage vkCreateImageView vkCreateBuffer vkAllocateMemory vkCreateSampler vkCreateDescriptorPool
     vkCreateDescriptorSetLayout vkCreatePipelineLayout vkCreateShaderModule vkCreateRenderPass vkCreateFramebuffer
@@ -54,7 +64,7 @@ fi
 ICD_DIRS=(/run/opengl-driver/share/vulkan/icd.d "${XDG_CONFIG_HOME:-$HOME/.config}/vulkan/icd.d" /etc/xdg/vulkan/icd.d /etc/vulkan/icd.d
     "${XDG_DATA_HOME:-$HOME/.local/share}/vulkan/icd.d" /usr/local/share/vulkan/icd.d /usr/share/vulkan/icd.d)
 LANES=(lane_e2e lane_framegen lane_surfaces lane_overlay lane_ui lane_focus lane_controls lane_config lane_pixels lane_pass_states lane_settings_reach_shaders lane_faults
-    lane_offload lane_layers lane_wayland_input)
+    lane_colour lane_offload lane_layers lane_wayland_input)
 LANES_RUN_ALONE=(lane_measure)
 CORES_A_LANE=2
 MB_A_LANE=512
@@ -3155,6 +3165,12 @@ drive_settings() {
         ui_result "$ui_log" PASS "Settings: the auto-apply delay" "350 typed into it reached settings.conf"
     else
         ui_result "$ui_log" FAIL "Settings: the auto-apply delay" "350 typed into it never reached settings.conf"
+    fi
+    ui_set_value "$map" "##overlaySdrWhite" 250 "$log" || true
+    if file_says "$settings" '^overlaySdrWhite = 250$'; then
+        ui_result "$ui_log" PASS "Settings: HDR brightness" "250 typed into it reached settings.conf"
+    else
+        ui_result "$ui_log" FAIL "Settings: HDR brightness" "250 typed into it never reached settings.conf"
     fi
     ui_state "$map" set-04-auto-apply "$ui_log"
     ui_click "$map" "Keys" 1 "$log" || true
@@ -6879,6 +6895,214 @@ frame_variance() {
         return 1
     fi
     awk '{ print $5 + $6 + $7 }' "$log.pixels"
+}
+
+start_colour_session() {
+    local logs="$1" icd="$2"
+    printf '[core]\nidle-time=0\ncolor-management=true\n' >"$logs/weston-colour.ini"
+    env -u DISPLAY -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$PRIVATE_RUNTIME" VK_DRIVER_FILES="$icd" "${DEVICE_SELECT[@]}" \
+        VK_LOADER_LAYERS_DISABLE='~implicit~' weston --backend=headless --renderer=gl \
+        --width=1296 --height=784 --socket="$COLOUR_WAYLAND" --config="$logs/weston-colour.ini" >"$logs/weston-colour.log" 2>&1 &
+    colour_session_pid=$!
+    compositor_pids+=("$colour_session_pid")
+    wait_for_socket "$PRIVATE_RUNTIME/$COLOUR_WAYLAND"
+}
+
+stop_colour_session() {
+    local pid
+    local -a kept=()
+    stop_process "$colour_session_pid"
+    for pid in "${compositor_pids[@]}"; do
+        if [ "$pid" != "$colour_session_pid" ]; then kept+=("$pid"); fi
+    done
+    compositor_pids=("${kept[@]}")
+}
+
+colour_patches() {
+    local frame="$1" layout="$2" tolerance="$3" name x y w h r g b values
+    while read -r _ _ name x y w h r g b; do
+        if ! values=$(frame-values "$frame" "$((x + w / 3))" "$((y + h / 3))" "$((w / 3))" "$((h / 3))" 2>&1); then
+            echo "unread $name: $values"
+            continue
+        fi
+        awk -v name="$name" -v t="$tolerance" -v r="$r" -v g="$g" -v b="$b" '{
+            split(r " " g " " b, want, " ")
+            off = 0
+            for (c = 1; c <= 3; c++) if ($(5 + c) < want[c] - t || $(8 + c) > want[c] + t) off = 1
+            printf "%s %s %.4f %.4f %.4f for %.4f %.4f %.4f\n", off ? "changed" : "kept", name, $3, $4, $5, want[1], want[2], want[3]
+        }' <<<"$values"
+    done < <(awk '$2 == "patch"' "$layout")
+}
+
+colour_edges() {
+    local frame="$1" layout="$2" name x y w h low high values
+    while read -r _ _ name x y w h low high; do
+        if ! values=$(frame-values "$frame" "$x" "$y" "$w" "$h" 2>&1); then
+            echo "unread $name: $values"
+            continue
+        fi
+        awk -v name="$name" -v low="$low" -v high="$high" '{ printf "the %s of %s and %s reads %.4f to %.4f\n", name, low + 0, high + 0, $6, $9 }' <<<"$values"
+    done < <(awk '$2 == "edge"' "$layout")
+}
+
+colour_named() {
+    awk -v kind="$1" '$1 == kind { $1 = ""; sub(/^ /, ""); printf "%s%s", n++ ? ", " : "", $0 }' <<<"$2"
+}
+
+colour_encoded() {
+    awk -v space="$1" -v white="$2" -v rgb="$3" '
+        function linear(v) { return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ^ 2.4 }
+        function pq(nits,    y) { y = (nits / 10000) ^ 0.1593017578125; return ((0.8359375 + 18.8515625 * y) / (1 + 18.6875 * y)) ^ 78.84375 }
+        BEGIN {
+            split(rgb, c, " ")
+            for (i = 1; i <= 3; i++) { s[i] = c[i]; l[i] = linear(s[i]) }
+            if (space == "srgb") printf "%.5f %.5f %.5f\n", s[1], s[2], s[3]
+            else if (space == "scrgb") printf "%.5f %.5f %.5f\n", l[1] * white / 80, l[2] * white / 80, l[3] * white / 80
+            else printf "%.5f %.5f %.5f\n", pq(white * (0.627404 * l[1] + 0.329283 * l[2] + 0.043313 * l[3])),
+                     pq(white * (0.069097 * l[1] + 0.919540 * l[2] + 0.011362 * l[3])), pq(white * (0.016391 * l[1] + 0.088013 * l[2] + 0.895595 * l[3]))
+        }'
+}
+
+colour_near() {
+    awk -v have="$1" -v want="$2" 'BEGIN {
+        split(have, h, " "); split(want, w, " ")
+        for (i = 1; i <= 3; i++) { d = h[i] - w[i]; if (d < 0) d = -d; if (d > 0.02 * w[i] + 0.004) exit 1 }
+    }'
+}
+
+colour_is_the_overlays() {
+    awk -v peak="$1" -v fill="$2" 'BEGIN {
+        split(peak, p, " "); split(fill, f, " ")
+        low = high = p[1]
+        for (i = 2; i <= 3; i++) { if (p[i] < low) low = p[i]; if (p[i] > high) high = p[i] }
+        exit (low >= 0.9 && high - low <= 0.02 && f[1] + f[2] + f[3] > 0.3 && f[1] + f[2] + f[3] < 2.7) ? 0 : 1
+    }'
+}
+
+colour_overlay_case() {
+    local icd="$1" dir="$2" format="$3" space="$4" control="$5" white="$6" name="$7"
+    local slug="$format-$space-overlay-$white" log home frame map presser why whole button peak fill want_white want_fill
+    local -a box=() extent_seen=()
+    log="$dir/colour-$slug.log" home="$dir/colour-$slug-home" frame="$dir/colour-$slug.frame" map="$dir/colour-$slug.map"
+    fresh_home "$home" cas
+    printf 'overlayKey = %s\n' "$OVERLAY_KEY" >"$home/.config/vkdaedalus/settings.conf"
+    if [ "$white" != default ]; then printf 'overlaySdrWhite = %s\n' "$white" >>"$home/.config/vkdaedalus/settings.conf"; fi
+    background press_overlay_key "$log"
+    presser=$!
+    run "$log" "$home" "$icd" "$BASALT:$DUMP:$VALIDATION" 1 1 -- env WAYLAND_DISPLAY="$COLOUR_WAYLAND" VKDAEDALUS_UI_MAP="$map" \
+        FRAME_DUMP_FRAME="$COLOUR_OVERLAY_READ_FRAME" FRAME_DUMP_FILE="$frame" colour-probe "$format" "$space" "$COLOUR_OVERLAY_FRAMES" black x11-window
+    if ! wait "$presser"; then
+        record FAIL "$name" "the overlay never opened: the probe did not reach 30 presents, or the held key went unseen"
+        return
+    fi
+    if ! why=$(plain_verdict "$log" "$control"); then
+        record FAIL "$name" "$why"
+        return
+    fi
+    read -r -a box <<<"$(awk -F'\t' 'NR > 1 && $2 == "Apply" { printf "%d %d %d %d\n", $3 + 4, $4 + 4, $5 - $3 - 8, $6 - $4 - 8; exit }' "$map")"
+    if [ "${#box[@]}" -ne 4 ]; then
+        record FAIL "$name" "the item map lists no Apply button to read the overlay's fill from"
+        return
+    fi
+    if [ ! -f "$frame" ]; then
+        record FAIL "$name" "no frame was written: $(sed -n 's/.*frame_dump: present/present/p' "$log" | sed -n 1p)"
+        return
+    fi
+    read -r -a extent_seen <<<"$(sed -n -E '1s/^frame-dump ([0-9]+) ([0-9]+) .*/\1 \2/p;1q' "$frame")"
+    if ! whole=$(frame-values "$frame" 0 0 "${extent_seen[@]}" 2>&1) || ! button=$(frame-values "$frame" "${box[@]}" 2>&1); then
+        record FAIL "$name" "the frame could not be read: $whole ${button:-}"
+        return
+    fi
+    if [ "$white" = default ]; then white=$COLOUR_DEFAULT_WHITE; fi
+    peak=$(cut -d' ' -f9-11 <<<"$whole") fill=$(cut -d' ' -f12-14 <<<"$button")
+    if [ -z "$overlay_peak" ]; then
+        if [ "$space" != srgb ] || ! colour_is_the_overlays "$peak" "$fill"; then
+            record FAIL "$name" "over black the overlay's brightest texel reads $peak and its Apply button $fill, not a near white and a colour of its own to compare the other colour spaces with"
+            return
+        fi
+        overlay_peak=$peak overlay_fill=$fill
+        record PASS "$name" "over black the overlay's brightest texel reads $peak and its Apply button $fill, the sRGB values the other colour spaces are held to, validation clean"
+        return
+    fi
+    want_white=$(colour_encoded "$space" "$white" "$overlay_peak") want_fill=$(colour_encoded "$space" "$white" "$overlay_fill")
+    if ! colour_near "$peak" "$want_white" || ! colour_near "$fill" "$want_fill"; then
+        record FAIL "$name" "over black the overlay's brightest texel reads $peak and its Apply button $fill; sRGB $overlay_peak and $overlay_fill at $white nits are $want_white and $want_fill in $space"
+    else
+        record PASS "$name" "over black the overlay's white reads $peak and its Apply button $fill, which sRGB $overlay_peak and $overlay_fill at $white nits are in $space, validation clean"
+    fi
+}
+
+half_a_step() {
+    local levels=1023
+    if [[ "$1" == b8* ]]; then levels=255; fi
+    awk -v l="$levels" 'BEGIN { print 0.5 / l + 0.0001 }'
+}
+
+colour_swapchain_cases() {
+    local icd="$1" dir="$2" format="$3" space="$4" slug="$3-$4" effect log home frame why report edges changed left tolerance=0.004
+    local control="$dir/colour-$slug-control.log" layout="$dir/colour-$slug-control.log.stdout" name="colour: $3 in $4"
+    run "$control" "$dir/colour-$slug-control-home" "$icd" "$DUMP:$VALIDATION" 0 1 -- env WAYLAND_DISPLAY="$COLOUR_WAYLAND" \
+        FRAME_DUMP_FRAME="$COLOUR_READ_FRAME" FRAME_DUMP_FILE="$control.frame" colour-probe "$format" "$space" "$COLOUR_FRAMES" pattern
+    if [ "$(cat "$control.rc")" = 77 ]; then
+        record SKIP "$name" "$(tail -1 "$layout")"
+        return
+    fi
+    if ! why=$(exited_cleanly "$control"); then
+        record FAIL "$name: control" "$why"
+        return
+    fi
+    report=$(colour_patches "$control.frame" "$layout" "$(half_a_step "$format")")
+    changed=$(colour_named changed "$report")$(colour_named unread "$report")
+    if [ -z "$report" ] || [ -n "$changed" ]; then
+        record FAIL "$name: the probe's frame reads back" "without the layer: ${changed:-no patch was read}"
+        return
+    fi
+    record PASS "$name: the probe's frame reads back" "without the layer every patch reads as presented: $(colour_named kept "$report")"
+
+    for effect in "${COLOUR_EFFECTS[@]}"; do
+        log="$dir/colour-$slug-$effect.log" home="$dir/colour-$slug-$effect-home" frame="$dir/colour-$slug-$effect.frame"
+        fresh_home "$home" "$effect"
+        run "$log" "$home" "$icd" "$BASALT:$DUMP:$VALIDATION" 1 1 -- env WAYLAND_DISPLAY="$COLOUR_WAYLAND" \
+            FRAME_DUMP_FRAME="$COLOUR_READ_FRAME" FRAME_DUMP_FILE="$frame" colour-probe "$format" "$space" "$COLOUR_FRAMES" pattern
+        if ! why=$(plain_verdict "$log" "$control"); then
+            record FAIL "$name, $effect" "$why"
+            continue
+        fi
+        report=$(colour_patches "$frame" "$layout" "$tolerance")
+        edges=$(colour_edges "$frame" "$layout" | paste -sd ';' -)
+        changed=$(colour_named changed "$report")$(colour_named unread "$report")
+        left=$(sed -n -E "s/.*vkDaedalus warn: +($effect is left out on this swapchain: .*)/\1/p" "$log" | sed -n 1p)
+        if [ -z "$report" ] || [ -n "$changed" ]; then
+            record FAIL "$name, $effect" "a flat patch came out changed by more than $tolerance: ${changed:-no patch was read}; $edges"
+        elif [ -n "$left" ] && [ "$space" != scrgb ]; then
+            record FAIL "$name, $effect" "$space keeps to 0 to 1, yet $left"
+        elif [ -n "$left" ]; then
+            record PASS "$name, $effect" "$left; every patch reads as presented, validation clean"
+        elif [ "$(count "creating effect 0: $effect\$" "$log")" -lt 1 ]; then
+            record FAIL "$name, $effect" "the log neither builds $effect nor says why it is left out"
+        else
+            record PASS "$name, $effect" "every flat patch is kept within $tolerance: $(colour_named kept "$report"); $edges; validation clean"
+        fi
+    done
+
+    colour_overlay_case "$icd" "$dir" "$format" "$space" "$control" default "$name, the overlay"
+    if [ "$space" != srgb ]; then
+        colour_overlay_case "$icd" "$dir" "$format" "$space" "$control" "$COLOUR_OTHER_WHITE" "$name, the overlay at $COLOUR_OTHER_WHITE nits"
+    fi
+}
+
+lane_colour() {
+    local icd="$1" dir="$2" pair overlay_peak="" overlay_fill="" colour_session_pid
+    if ! start_colour_session "$dir" "$icd"; then
+        record SKIP "colour: a colour-managed session" "weston's GL renderer with color-management=true did not come up: $(tail -3 "$dir/weston-colour.log" | paste -sd ' ' -)"
+        stop_colour_session
+        return
+    fi
+    echo "colour-managed session: weston on $(sed -n -E 's/.*GL renderer: (.*)/\1/p' "$dir/weston-colour.log" | sed -n 1p), as $COLOUR_WAYLAND"
+    for pair in "${COLOUR_SWAPCHAINS[@]}"; do
+        colour_swapchain_cases "$icd" "$dir" "${pair% *}" "${pair#* }"
+    done
+    stop_colour_session
 }
 
 lane_settings_reach_shaders() {
