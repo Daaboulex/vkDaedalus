@@ -201,6 +201,13 @@ namespace vkBasalt
     inline constexpr std::chrono::milliseconds fpsWindow{1000};
     inline constexpr std::chrono::milliseconds statsWindow{10000};
 
+    inline std::optional<double> loggedFps(uint64_t intervals, double milliseconds)
+    {
+        if (intervals == 0 || milliseconds < std::chrono::duration<double, std::milli>(fpsWindow).count())
+            return std::nullopt;
+        return static_cast<double>(intervals) * 1000.0 / milliseconds;
+    }
+
     class PresentIntervals
     {
     public:

@@ -2590,11 +2590,12 @@ namespace vkBasalt
     static void logFrameRates(LogicalDevice& device, VkExtent2D extent, const std::string& over, uint64_t intervals, double milliseconds,
                               const std::optional<PresentTotals>& counted)
     {
-        if (intervals == 0 || milliseconds <= 0.0 || (Logger::logLevel() > LogLevel::Info && !Logger::isHistoryEnabled()))
+        const std::optional<double> overTheWindow = loggedFps(intervals, milliseconds);
+        if (!overTheWindow || (Logger::logLevel() > LogLevel::Info && !Logger::isHistoryEnabled()))
             return;
         if (device.imguiOverlay)
             device.imguiOverlay->followSwapchain(extent);
-        const double                        timed      = static_cast<double>(intervals) * 1000.0 / milliseconds;
+        const double                        timed      = *overTheWindow;
         const std::optional<uint32_t>       multiplier = device.imguiOverlay ? device.imguiOverlay->frameGenerationMultiplierHere() : std::nullopt;
         const std::optional<AdaptiveTarget> adaptive   = device.imguiOverlay ? device.imguiOverlay->frameGenerationAdaptiveHere() : std::nullopt;
         const bool                          after      = effectsRunAfterFrameGeneration(device.frameGenerationPlace);

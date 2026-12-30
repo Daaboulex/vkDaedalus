@@ -299,6 +299,16 @@ int main(int argc, char** argv)
         check(!vkBasalt::adaptiveShownFps(60.0, vkBasalt::AdaptiveTarget{238, true, 3}),
               "while MAKO follows a refresh the layer does not know, no shown rate is estimated");
     }
+    {
+        const double second = std::chrono::duration<double, std::milli>(vkBasalt::fpsWindow).count();
+        check(!vkBasalt::loggedFps(0, 0.0) && !vkBasalt::loggedFps(0, 5.0 * second), "no interval gives no frame rate to log");
+        check(!vkBasalt::loggedFps(1, 8.33), "one 8.33 ms interval is not logged as 120 FPS");
+        check(!vkBasalt::loggedFps(100, second - 1.0), "intervals covering less than the second the overlay counts FPS over give no frame rate to log");
+        const std::optional<double> whole = vkBasalt::loggedFps(120, second);
+        check(whole && *whole == 120.0, "120 intervals over one second are logged as 120 FPS");
+        const std::optional<double> slow = vkBasalt::loggedFps(1, 2.0 * second);
+        check(slow && *slow == 0.5, "one interval of two seconds is logged as 0.5 FPS, counted over more than a second");
+    }
     if (argc == 2)
         checkDocument(argv[1]);
     return failures == 0 ? 0 : 1;
