@@ -32,10 +32,13 @@ int main()
         close(fds[0]);
         const int                out     = fds[1];
         static std::atomic<bool> started = false;
+        static std::atomic<bool> exiting = false;
         EffectCompileJobs*       jobs    = new EffectCompileJobs();
         jobs->start({{{"exiting", "dls_fx", "/fx/exiting.fx"}}, std::nullopt},
                     {[out] {
                          started = true;
+                         while (!exiting)
+                             std::this_thread::sleep_for(std::chrono::milliseconds(1));
                          std::this_thread::sleep_for(std::chrono::milliseconds(200));
                          if (write(out, "first\n", 6) != 6)
                              std::abort();
@@ -46,6 +49,7 @@ int main()
                      }});
         while (!started)
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        exiting = true;
         std::exit(0);
     }
     close(fds[1]);

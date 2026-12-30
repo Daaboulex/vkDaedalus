@@ -66,11 +66,12 @@ int main(int argc, char** argv)
     expect(QTest::qWaitFor([&] { return !portal.wishes().highContrast; }), "high contrast is switched off again");
 
     desktop.has(scheme, 1U);
-    desktop.answersAfterMilliseconds = 700;
+    desktop.holdsItsAnswer = true;
     QElapsedTimer took;
     took.start();
     const DesktopPortal slow;
-    expect(!slow.wishes().dark && took.elapsed() < 700, "a portal that takes long does not hold the window back");
+    expect(!slow.wishes().dark && took.elapsed() < 10'000, "a portal that takes long does not hold the window back");
+    desktop.holdsItsAnswer = false;
     expect(QTest::qWaitFor([&] { return slow.wishes().dark == true; }), "and is followed once it answers");
 
     if (failures == 0)

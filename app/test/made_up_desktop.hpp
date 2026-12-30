@@ -101,7 +101,7 @@ public:
         });
     }
 
-    std::atomic<int> answersAfterMilliseconds = 0;
+    std::atomic<bool> holdsItsAnswer = false;
 
     QString introspect(const QString&) const override
     {
@@ -112,7 +112,8 @@ public:
     {
         if (message.member() != QLatin1String("ReadAll"))
             return false;
-        QThread::msleep(static_cast<unsigned long>(answersAfterMilliseconds.load()));
+        while (holdsItsAnswer)
+            QThread::msleep(1);
         const QMap<QString, QVariantMap> spaces = {{QStringLiteral("org.freedesktop.appearance"), settings}};
         return asked.send(message.createReply(QVariant::fromValue(spaces)));
     }
