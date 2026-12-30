@@ -4,6 +4,7 @@ if [ -z "${VKB_CLEAN:-}" ]; then
         if [ -n "${!name+set}" ]; then kept+=("$name=${!name}"); fi
     done
     if [ -n "${XDG_RUNTIME_DIR:-}" ]; then kept+=(SESSION_RUNTIME="$XDG_RUNTIME_DIR"); fi
+    echo "machine: $(uname -m), Linux $(uname -r), $(nproc) cores, load $(cut -d' ' -f1-3 /proc/loadavg) at the start"
     echo "the runs start from an empty environment: $(($(env | grep -c '^[A-Za-z_][A-Za-z0-9_]*=') - ${#kept[@]} + 1)) variables of this session are left out"
     exec env -i "${kept[@]}" "$BASH" -euo pipefail "$0" "$@"
 fi
