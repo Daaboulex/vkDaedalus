@@ -4,7 +4,11 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <map>
 #include <set>
+#include <string>
+#include <vector>
 
 using namespace vkBasalt;
 namespace fs = std::filesystem;
@@ -17,6 +21,12 @@ static void expect(bool condition, const char* what)
         return;
     std::printf("FAIL: %s\n", what);
     failures++;
+}
+
+static std::string textOf(const fs::path& file)
+{
+    std::ifstream stream(file);
+    return std::string(std::istreambuf_iterator<char>(stream), {});
 }
 
 int main(int argc, char** argv)
@@ -125,6 +135,28 @@ int main(int argc, char** argv)
     expect(numberConfig.getOption<uint32_t>("maxEffects", 10) == 10, "a negative count override keeps the default");
     numberConfig.setOverride("count", "9");
     expect(numberConfig.getOption<int32_t>("count", 7) == 9, "a whole number override is read");
+
+    const fs::path                           named = dir / "named.conf";
+    const std::vector<std::string>           names = {"DINN - BASE", "Film #2", "cas", "Fisheye Vertical"};
+    const std::map<std::string, std::string> files = {{"DINN - BASE", "/packs/DINN - BASE.fx"}, {"Film #2", "/packs/Film #2.fx"}};
+    const std::vector<ConfigParam>           knobs = {{"DINN - BASE", "Strength", "0.7"}};
+    const std::vector<PreprocessorDefinition> macros = {{"TAPS", "4", "2", "Film #2"}};
+    const auto saveNamed = [&] { return ConfigSerializer::saveToPath(named.string(), names, {"Fisheye Vertical"}, knobs, files, macros); };
+    expect(saveNamed(), "a profile whose effects have spaces and a # in their names is saved");
+    Config namedConfig(named.string());
+    expect(namedConfig.getOption<std::vector<std::string>>("effects", {}) == names,
+           "the effects of a saved profile read back under their own names, spaces and # included, in order");
+    expect(namedConfig.getOption<std::vector<std::string>>("disabledEffects", {}) == std::vector<std::string>{"Fisheye Vertical"},
+           "a disabled effect with a space in its name reads back as the same effect");
+    expect(namedConfig.getOption<std::string>("DINN - BASE", "") == "/packs/DINN - BASE.fx"
+               && namedConfig.getOption<std::string>("Film #2", "") == "/packs/Film #2.fx",
+           "the shader file of an effect with a space or a # in its name is found under that name");
+    expect(namedConfig.getOption<std::string>("DINN - BASE.Strength", "") == "0.7",
+           "a value of an effect with a space in its name is found under that name");
+    expect(namedConfig.getOption<std::string>("Film #2@TAPS", "") == "4",
+           "a definition of an effect with a # in its name is found under that name");
+    const std::string savedOnce = textOf(named);
+    expect(saveNamed() && textOf(named) == savedOnce, "saving the same profile again writes the same file, with no line carried over twice");
 
     if (failures != 0)
     {

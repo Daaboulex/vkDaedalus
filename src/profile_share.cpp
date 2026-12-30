@@ -1,5 +1,7 @@
 #include "profile_share.hpp"
 
+#include "config_line.hpp"
+
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -30,13 +32,14 @@ namespace vkBasalt
         std::optional<Setting> settingOf(std::string_view line)
         {
             const std::string_view content = trimmed(line);
-            const size_t           equals  = content.find('=');
+            const size_t           quote   = content.starts_with('"') ? content.find('"', 1) : 0;
+            const size_t           equals  = content.find('=', quote);
             if (content.empty() || content.front() == '#' || equals == std::string_view::npos)
                 return std::nullopt;
             std::string_view value = trimmed(content.substr(equals + 1));
             if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
                 value = value.substr(1, value.size() - 2);
-            const std::string_view key = trimmed(content.substr(0, equals));
+            const std::string_view key = quote != 0 ? content.substr(1, quote - 1) : trimmed(content.substr(0, equals));
             if (key.empty())
                 return std::nullopt;
             return Setting{key, value};
@@ -44,8 +47,7 @@ namespace vkBasalt
 
         std::string settingLine(std::string_view key, std::string_view value)
         {
-            const bool quoted = value.find_first_of(" \t#") != std::string_view::npos;
-            return std::string(key) + " = " + (quoted ? "\"" : "") + std::string(value) + (quoted ? "\"" : "");
+            return quoteForConfig(key) + " = " + quoteForConfig(value);
         }
 
         std::string_view fileNameOf(std::string_view path)

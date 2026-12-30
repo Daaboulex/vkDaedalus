@@ -72,7 +72,7 @@ namespace vkBasalt
         Config*                                      pFallback = nullptr;
         std::chrono::steady_clock::time_point        lastConfigCheckTime{};
 
-        void readConfigLine(std::string line);
+        void readConfigLine(const std::string& line);
         void readConfigFile(std::ifstream& stream);
         void updateLastModifiedTime();
 

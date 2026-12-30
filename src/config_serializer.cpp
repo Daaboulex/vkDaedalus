@@ -1,4 +1,5 @@
 #include "config_serializer.hpp"
+#include "config_line.hpp"
 #include "config_paths.hpp"
 #include "config_value.hpp"
 #include "chain_rows.hpp"
@@ -180,11 +181,10 @@ namespace vkBasalt
             {
                 if (!line.empty() && line.back() == '\r')
                     line.pop_back();
-                const size_t start  = line.find_first_not_of(" \t");
-                const size_t equals = line.find('=');
-                if (start == std::string::npos || line[start] == '#' || equals == std::string::npos || equals <= start)
+                const std::optional<ConfigLine> read = configLineOf(line);
+                if (!read)
                     continue;
-                const std::string key = line.substr(start, line.find_last_not_of(" \t", equals - 1) - start + 1);
+                const std::string& key = read->key;
                 if (key.find('@') != std::string::npos || written.count(key) != 0)
                     continue;
                 if (key.find('.') != std::string::npos && !keepsHiddenParameter(key, effects, liveParameterKeys))
@@ -192,18 +192,6 @@ namespace vkBasalt
                 carried.push_back(line);
             }
             return carried;
-        }
-
-        std::string quoteForConfig(const std::string& value)
-        {
-            if (value.find_first_of(" \t#\"") == std::string::npos)
-                return value;
-            std::string quoted = "\"";
-            for (char c : value)
-                if (c != '"')
-                    quoted += c;
-            quoted += '"';
-            return quoted;
         }
     }
 
@@ -1276,14 +1264,14 @@ namespace vkBasalt
             file << "# " << effectName << "\n";
             auto pathIt = effectPaths.find(effectName);
             if (pathIt != effectPaths.end() && !pathIt->second.empty())
-                file << effectName << " = " << quoteForConfig(pathIt->second) << "\n";
+                file << quoteForConfig(effectName) << " = " << quoteForConfig(pathIt->second) << "\n";
             for (const auto* param : effectParams)
-                file << param->effectName << "." << param->paramName << " = " << param->value << "\n";
+                file << quoteForConfig(param->effectName + "." + param->paramName) << " = " << param->value << "\n";
             auto defsIt = defsByEffect.find(effectName);
             if (defsIt != defsByEffect.end())
             {
                 for (const auto* def : defsIt->second)
-                    file << def->effectName << "@" << def->name << " = " << quoteForConfig(def->value) << "\n";
+                    file << quoteForConfig(def->effectName + "@" + def->name) << " = " << quoteForConfig(def->value) << "\n";
             }
             file << "\n";
         }
@@ -1295,9 +1283,9 @@ namespace vkBasalt
             file << "# " << effectName << "\n";
             auto pathIt = effectPaths.find(effectName);
             if (pathIt != effectPaths.end() && !pathIt->second.empty())
-                file << effectName << " = " << quoteForConfig(pathIt->second) << "\n";
+                file << quoteForConfig(effectName) << " = " << quoteForConfig(pathIt->second) << "\n";
             for (const auto* def : effectDefs)
-                file << def->effectName << "@" << def->name << " = " << quoteForConfig(def->value) << "\n";
+                file << quoteForConfig(def->effectName + "@" + def->name) << " = " << quoteForConfig(def->value) << "\n";
             file << "\n";
         }
 
@@ -1308,14 +1296,14 @@ namespace vkBasalt
                 defsByEffect.find(effectName) == defsByEffect.end())
             {
                 file << "# " << effectName << "\n";
-                file << effectName << " = " << quoteForConfig(path) << "\n\n";
+                file << quoteForConfig(effectName) << " = " << quoteForConfig(path) << "\n\n";
             }
         }
 
-        file << "effects = " << joinEffects(effects) << "\n";
+        file << "effects = " << quoteForConfig(joinEffects(effects)) << "\n";
 
         if (!disabledEffects.empty())
-            file << "disabledEffects = " << joinEffects(disabledEffects) << "\n";
+            file << "disabledEffects = " << quoteForConfig(joinEffects(disabledEffects)) << "\n";
 
         file.close();
 

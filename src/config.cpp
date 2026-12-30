@@ -1,4 +1,6 @@
 #include "config.hpp"
+
+#include "config_line.hpp"
 #include "config_paths.hpp"
 #include "config_serializer.hpp"
 #include "config_value.hpp"
@@ -134,47 +136,13 @@ namespace vkBasalt
             readConfigLine(line);
     }
 
-    void Config::readConfigLine(std::string line)
+    void Config::readConfigLine(const std::string& line)
     {
-        std::string key;
-        std::string value;
-        bool inQuotes    = false;
-        bool foundEquals = false;
-
-        auto appendChar = [&key, &value, &foundEquals](const char& c) {
-            if (foundEquals)
-                value += c;
-            else
-                key += c;
-        };
-
-        for (const char& c : line)
-        {
-            if (inQuotes)
-            {
-                if (c == '"')
-                    inQuotes = false;
-                else
-                    appendChar(c);
-                continue;
-            }
-            switch (c)
-            {
-                case '#': goto DONE;
-                case '"': inQuotes = true; break;
-                case '\t':
-                case ' ': break;
-                case '=': foundEquals = true; break;
-                default: appendChar(c); break;
-            }
-        }
-
-    DONE:
-        if (!key.empty() && (!value.empty() || foundEquals))
-        {
-            Logger::info(key + " = " + value);
-            options[key] = value;
-        }
+        const std::optional<ConfigLine> read = configLineOf(line);
+        if (!read)
+            return;
+        Logger::info(read->key + " = " + read->value);
+        options[read->key] = read->value;
     }
 
     void Config::parseOption(const std::string& option, int32_t& result)

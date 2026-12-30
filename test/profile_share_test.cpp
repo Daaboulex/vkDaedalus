@@ -76,6 +76,16 @@ int main()
     expect(blanks.text == "effects = cas\ncasSharpness = 0.4\n" && blanks.missing.empty(), "a profile naming no file is taken as it is");
     expect(profileForSharing("").text.empty() && profileForSharing("").files.empty(), "an empty profile shares as empty");
 
+    const std::string named = "\"DINN - BASE\" = \"/home/someone/packs/DINN - BASE.fx\"\n"
+                              "\"Film #2\" = \"/home/someone/packs/Film #2.fx\"\n"
+                              "effects = \"DINN - BASE:Film #2:cas\"\n";
+    const SharedProfile   namedShared   = profileForSharing(named);
+    const ReceivedProfile namedReceived = profileFromSharing(namedShared.text, [](const std::string& file) { return "/usr/share/shaders/" + file; });
+    expect(namedShared.files == std::vector<std::string>({"DINN - BASE.fx", "Film #2.fx"}), "the files of effects with a space or a # in their names are named");
+    expect(namedReceived.text.find("\"DINN - BASE\" = \"/usr/share/shaders/DINN - BASE.fx\"\n") != std::string::npos
+               && namedReceived.text.find("\"Film #2\" = \"/usr/share/shaders/Film #2.fx\"\n") != std::string::npos,
+           "an effect with a space or a # in its name finds its file on the machine that receives it");
+
     if (failures == 0)
         std::printf("profile share: all cases passed\n");
     return failures == 0 ? 0 : 1;
